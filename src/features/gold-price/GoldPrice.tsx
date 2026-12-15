@@ -1,12 +1,12 @@
-import { useSyncExternalStore } from "react";
-import { Clock3, Coins, RefreshCw } from "lucide-react";
+import { useState, useSyncExternalStore } from "react";
+import { Bell, BellRing, Clock3, Coins, RefreshCw } from "lucide-react";
 import { useTranslation } from "../../i18n";
-import { getGoldQuote } from "./api";
-import { createGoldFeed } from "./feed";
+import { goldFeed as feed } from "./goldFeed";
+import { GoldAlertForm } from "./GoldAlertForm";
+import { useGoldAlerts } from "./useGoldAlerts";
 import { quoteChange, quotePosition, quoteTime } from "./quote";
 import "./GoldPrice.css";
 
-const feed = createGoldFeed(getGoldQuote);
 const inactive = () => () => {};
 
 function watchVisiblePrice(notify: () => void) {
@@ -50,13 +50,35 @@ export function CollapsedGoldPrice({ active, onOpen }: { active: boolean; onOpen
 }
 
 export function GoldPricePanel({ active }: { active: boolean }) {
-  const { quote, change, t, status, pending } = usePrice(active);
+  return <PriceCard key={active ? "open" : "closed"} active={active} />;
+}
+
+function PriceCard({ active }: { active: boolean }) {
+  const { quote, change, t, status, pending, stale } = usePrice(active);
+  const settings = useGoldAlerts();
+  const [editing, setEditing] = useState(false);
+  const limits = [
+    settings.upper !== null && "≥ " + settings.upper.toFixed(2),
+    settings.lower !== null && "≤ " + settings.lower.toFixed(2),
+  ].filter(Boolean).join(" · ");
+  const summary = settings.enabled ? limits : t.alerts;
+  if (editing) return (
+    <section className="gold-price">
+      <GoldAlertForm settings={settings} price={stale ? undefined : quote?.price} onClose={() => setEditing(false)} />
+    </section>
+  );
   return (
     <section className="gold-price">
       <div className="gold-price__card">
         <div className="gold-price__row">
           <span className="gold-price__instrument"><Coins size="1.2em" />Au99.99</span>
-          <button type="button" title={t.refresh} aria-label={t.refresh} disabled={pending || !active}
+          <button type="button" className="gold-price__alerts" disabled={!active} data-enabled={settings.enabled}
+            aria-label={t.alerts} title={settings.enabled ? t.alerts + " · " + limits : t.alerts}
+            onClick={() => setEditing(true)}>
+            {settings.enabled ? <BellRing size="1.1em" /> : <Bell size="1.1em" />}
+            <span>{summary}</span>
+          </button>
+          <button type="button" className="gold-price__icon" title={t.refresh} aria-label={t.refresh} disabled={pending || !active}
             onClick={() => void feed.refresh()}><RefreshCw size="1.15em" /></button>
         </div>
         {quote && change && (

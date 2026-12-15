@@ -121,6 +121,8 @@ WebView2 localStorage 的 `fly-island-native-plugins` 记录安装的内置插�
 
 `goldPrice` 使用现有 `fly-island-native-plugins`、`fly-island-native-plugins-disabled` 和岛上排列设置。报价仅在当前主窗口内存中保留，每次启动重新获取。请求只包含固定品种，不上传用户设置。
 
+主窗口通过 `features/gold-price/storage.ts` 读写本地 `fly-island-gold-alerts`，保存启用状态、阈值、提醒方式和上次已提醒的方向。只在用户保存或报价所在区间变化时写入。关闭提醒保留输入，重启后同方向持续达标不重复提醒。
+
 ## 时间与天气（2026-11-19）
 
 前端 `features/weather/storage.ts` 通过安全读写保存 WebView2 localStorage。`fly-island-clock-weather` 存显示与降雨提醒开关和用户选择的城市名、经纬度。`fly-island-weather-cache` 存当前观测，超过三小时不显示。`fly-island-weather-forecast` 存所选城市最近一份预报和获取时间。安装记录沿用 `fly-island-native-plugins` 的 `clockWeather` id。卸载保留城市、偏好和缓存。重装打开两个显示开关，降雨提醒沿用用户选择。

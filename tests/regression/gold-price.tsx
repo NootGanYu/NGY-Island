@@ -36,7 +36,7 @@ async function render(mode: "off" | "bar" | "panel" | "preview") {
     </I18nProvider></StrictMode>);
   });
 }
-const refresh = () => act(async () => { fixture.querySelector<HTMLButtonElement>(".gold-price button")!.click(); });
+const refresh = () => act(async () => { fixture.querySelector<HTMLButtonElement>(".gold-price .gold-price__icon")!.click(); });
 const bar = () => fixture.querySelector<HTMLButtonElement>(".gold-price-bar")!;
 try {
   await render("off");

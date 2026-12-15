@@ -367,3 +367,5 @@ wireless-battery 清单新增非秘密 text 偏好 speaker-output / headset-outp
 
 - 内置插件、收起栏布局位和岛内页均使用 `goldPrice`，沿用现有布局顺序、隐藏及抽屉设置。
 - `get_gold_quote()` 无参数，读取新浪财经 `gds_AU9999`，返回 `{ price, prevClose, high, low, quotedAt }`。金额均为人民币元/克，分别表示最新价、昨收、当日最高及最低。时间为数据源北京时间转换的 Unix 毫秒数。请求或解析失败返回 `gold_quote_unavailable`。不接受自定义地址，也不执行响应脚本。
+- `fly-island-gold-alerts` 存储 `{ enabled, upper, lower, popup, sound, band }`。上下限为正数或 `null`，单位元/克，最多两位小数。只填一侧即可，同时填写时上限须高于下限。至少选择一种提醒方式。初始关闭，数据无效时回退到关闭状态。
+- `band` 为 `upper`、`lower` 或 `null`，对应当前已提醒的上限、下限或未达标。等于限价也触发。有效新报价回到区间后重置，直接跨到另一侧也会触发。修改价格或关闭提醒会重置，单改提醒方式不会重置。请求失败或过期的报价不参与判断。
