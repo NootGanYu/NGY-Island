@@ -93,7 +93,10 @@ const click = (selector: string) => act(async () => {
   if (!button) throw new Error(`Missing ${selector}`);
   button.click();
 });
-const open = () => click(".island__open-button");
+const open = async () => {
+  await click(".island__open-button");
+  if (document.querySelector(".todo-calendar")) await click(".todo-view-switch__segment[data-view='today']");
+};
 const start = (id: string) => click(`[data-todo-id="${id}"] .todo-start`);
 // 等岛屿展开动画结束再点怀表：动画中怀表还在移动，迟到的滚动事件会被当成真滚动而关掉设置。
 const settle = async () => {

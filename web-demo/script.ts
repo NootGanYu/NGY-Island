@@ -110,6 +110,7 @@ export const segments: Segment[] = [
     page: "todo",
     async run(actor, data) {
       await enter(actor, "todo");
+      if (document.querySelector(".todo-calendar")) await actor.click(".todo-view-switch__segment[data-view='today']");
       // A later round: take the task off the list again first, so the list stays the same length.
       const old = todoRow(data.tour.todo);
       if (old) {

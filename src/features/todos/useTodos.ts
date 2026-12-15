@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getLocalDateString } from "../../utils/date";
 import { createTodoId, loadCurrentTodoDate, loadDailyNote, saveCurrentTodoDate, saveDailyNote } from "./storage";
 import type { TodoItem, TodoPageMode } from "./types";
 import type { TodoTimer } from "./timer";
@@ -10,6 +11,8 @@ import { useTodoSaving } from "./useTodoSaving";
 import { normalizeReminderAt, reminderAt } from "./scheduledReminder";
 import { useAgentTodoSync } from "./useAgentTodoSync";
 import { useScheduledReminders } from "./useScheduledReminders";
+
+const DEFAULT_TODO_PAGE: TodoPageMode = "calendar";
 
 type TodosOptions = {
   carryOverIncompleteTodos: boolean;
@@ -42,20 +45,25 @@ export function useTodos({
   onScheduledReminder,
   onMissingSaveDirectory,
 }: TodosOptions) {
-  const [todoPageMode, setTodoPageMode] = useState<TodoPageMode>("today");
-  const handleTimerExpired = useCallback(() => {
+  const [todoPageMode, setTodoPageMode] = useState<TodoPageMode>(DEFAULT_TODO_PAGE);
+  const alertDate = useRef<string | null>(null);
+  const showAlert = useCallback(() => {
+    alertDate.current = getLocalDateString();
     setTodoPageMode("today");
+  }, []);
+  const handleTimerExpired = useCallback(() => {
+    showAlert();
     onTimerExpired?.();
-  }, [onTimerExpired]);
+  }, [onTimerExpired, showAlert]);
   const list = useTodoList(onStartTodo, handleTimerExpired, todoTimerEnabled, rotateTodos, onTimerReminder, timerReminder);
   const timerTodoIds = useMemo(() => list.timers.map((timer) => timer.todoId), [list.timers]);
   const { todos, setTodos, setDraftTodo, activeTodoId, setActiveTodoIds } = list;
   const [reminderTitles, setReminderTitles] = useState<string[]>([]);
   const notifyScheduled = useCallback((titles: string[]) => {
     setReminderTitles(titles);
-    setTodoPageMode("today");
+    showAlert();
     onScheduledReminder?.();
-  }, [onScheduledReminder]);
+  }, [onScheduledReminder, showAlert]);
   useScheduledReminders(todos, scheduledReminders, setTodos, notifyScheduled);
   useEffect(() => {
     if (reminderTitles.length === 0) return;
@@ -142,7 +150,8 @@ export function useTodos({
       setDailyNote("");
       setActiveTodoIds((ids) => ids.filter((id) => list.timers.some((timer) => timer.todoId === id) && carriedTodos.some((todo) => todo.id === id)));
       setCurrentTodoDate(nextDate);
-      setTodoPageMode("today");
+      // On startup an overdue timer can open its actions before yesterday's archive finishes.
+      if (alertDate.current !== nextDate) setTodoPageMode(DEFAULT_TODO_PAGE);
     },
     [list.timers, setActiveTodoIds, setTodos],
   );

@@ -80,6 +80,8 @@ async function fits() {
 try {
   await update(() => { root.render(<StrictMode><I18nProvider><IslandApp /></I18nProvider></StrictMode>); });
   await click(".island__open-button");
+  check(document.querySelector(".todo-day-detail")?.getAttribute("data-date") === today, "First open shows today's calendar detail");
+  await click(".todo-view-switch__segment[data-view='today']");
   await settle();
   if (manual) {
     await click(".todo-date-picker__button");
@@ -135,6 +137,7 @@ try {
       window.dispatchEvent(new StorageEvent("storage", { key: "fly-island-settings" }));
     });
     await click(".island__open-button");
+    check(document.querySelector(".todo-form"), "Reopening keeps the manually selected list");
     await click(".todo-date-picker__button");
     const tomorrow = addDays(today, 1);
     await click(`[data-date="${tomorrow}"]`);

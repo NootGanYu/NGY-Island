@@ -229,8 +229,8 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
     check(panel().dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 100 })), "展开态的滚轮不被岛拦下");
     if (query.has("update")) {
       await click(".dot-button--todo");
-      check(document.querySelector(".dot-button--todo .island-update-dot") && document.querySelector(".todo-update-dot"),
-        "进入待办后入口红点和更新按钮红点都保留，直到安装");
+      await click(".todo-view-switch__segment[data-view='today']");
+      check(document.querySelector(".dot-button--todo .island-update-dot") && document.querySelector(".todo-update-dot"), "进入待办列表后入口红点和更新按钮红点都保留，直到安装");
     }
     checkShapeMotion(0.56);
     if (query.has("theme") || query.has("bg")) checkTone(check, query.get("theme") === "light" || (query.get("bg") ?? "").toUpperCase() === "FFFFFF");
