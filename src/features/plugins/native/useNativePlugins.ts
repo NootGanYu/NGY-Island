@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { PLUGIN_MARKET_ENABLED } from "../../releaseFlags.ts";
 import { NATIVE_PLUGIN_IDS, type NativePluginId } from "./catalog.ts";
 import {
-  DISABLED_NATIVE_PLUGINS_KEY, NATIVE_PLUGINS_KEY, loadNativePluginStates, normalizeNativePluginStates,
+  BASIC_PLUGIN_IDS, type BuiltinId, DISABLED_NATIVE_PLUGINS_KEY, NATIVE_PLUGINS_KEY, loadNativePluginStates, normalizeNativePluginStates,
   saveNativePluginEnabled, saveNativePluginInstalled, type NativePluginStates,
 } from "./storage.ts";
 
@@ -18,7 +18,7 @@ function snapshot() {
 function reread() {
   const next = loadNativePluginStates();
   const previous = current;
-  if (previous && NATIVE_PLUGIN_IDS.every((id) =>
+  if (previous && BASIC_PLUGIN_IDS.every((id) => next.basics.has(id) === previous.basics.has(id)) && NATIVE_PLUGIN_IDS.every((id) =>
     next.installed[id] === previous.installed[id] && next.enabled[id] === previous.enabled[id])) return;
   current = next;
   listeners.forEach((listener) => listener());
@@ -62,7 +62,7 @@ export function useNativePlugins() {
   return useNativePluginStates().enabled;
 }
 
-export function setNativePluginInstalled(id: NativePluginId, installed: boolean) {
+export function setNativePluginInstalled(id: BuiltinId, installed: boolean) {
   saveNativePluginInstalled(id, installed);
   reread();
 }

@@ -54,6 +54,7 @@ import { useMessageView } from "./useMessageView";
 import { useSettingsPageHeight } from "./useSettingsPageHeight";
 import { useIslandMemoryPressure } from "./useIslandMemoryPressure";
 import { useIslandPickerOpen } from "../../lib/islandPicker";
+import { IslandGoldAlerts } from "./IslandGoldAlerts";
 import { usePluginAlerts } from "./usePluginAlerts";
 import { useClockWeather, useForecast, useRainAlert, rainAlertText } from "../../features/weather";
 import { useExternalStorageAlerts } from "./useExternalStorageAlerts";
@@ -357,6 +358,8 @@ export function IslandApp() {
         onClickTucked={tuckedHover.clickTucked}
         onPageChange={(target) => target === "clipboard" && settings.clipboardDetached ? openEnabledPage(target) : setPage(target)}
       >
+        {features.goldPrice && <IslandGoldAlerts quiet={game.quiet} expanded={mode === "expanded"}
+          onOpen={() => openIslandPage("goldPrice", "plugin_alert")} />}
         <IslandPages
           page={page}
           mode={mode}

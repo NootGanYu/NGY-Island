@@ -127,6 +127,10 @@ try {
   // The view switch.
   const segments = $$(".todo-view-switch__segment");
   check(segments.map((element) => element.getAttribute("aria-label")).join("/") === "待办/笔记/日历", "分段控件依次是待办 / 笔记 / 日历");
+  check(segment("calendar").getAttribute("aria-selected") === "true" && detail().dataset.date === today,
+    "首次打开默认选中日历和本地当天");
+  check($(".todo-calendar__add input") && !$(".todo-form"), "首次打开可在日历上直接添加待办");
+  await click(segment("today"));
   check(segment("today").textContent === "待办" && segments.slice(1).every((element) => element.textContent === ""), "只有当前一段显示文字，其余只有图标");
   check($(".todo-page-toggle:not(.todo-page-toggle--count)") === null, "旧的笔记 / 历史 / 日历单独按钮已去掉");
   check($(".todo-date-picker") !== null && $(".todo-page-toggle--count") !== null, "待办页右上有已安排数量，输入框旁有日期按钮");

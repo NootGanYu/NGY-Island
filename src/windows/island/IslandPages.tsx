@@ -1,3 +1,4 @@
+import { GoldPricePanel } from "../../features/gold-price/GoldPrice";
 import type { SessionRemoval } from "../../features/agent-status/useHiddenSessions";
 import { lazy, Suspense, type ReactNode } from "react";
 import { MessagesPanel } from "../../features/messages/Messages";
@@ -206,6 +207,7 @@ export function IslandPages({
           : page === "plugin:externalStorage"
             ? isPageEnabled(page, features) && <ExternalStorageIslandPanel />
             : isPluginPage(page) && <PluginPanel key={page} pluginId={pluginIdOfPage(page)} />}
+      {page === "goldPrice" && features.goldPrice && <GoldPricePanel active={mode === "expanded"} />}
       {page === "offWorkCountdown" && <OffWorkCountdownPanel isOpen={mode === "expanded"} />}
       {page === "todo" && (
         <TodoNotebook

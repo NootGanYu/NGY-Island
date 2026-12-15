@@ -77,7 +77,7 @@ export const en: SettingsLyricsText = {
   collapsedAdditional: "Additional collapsed lyrics",
   collapsedAdditionalHint: "Show a translation below the original line when available. It moves with the Text slot and works with all lyric sources.",
   lxEnabled: "Read local LX Music lyrics",
-  lxEnabledHint: "First enable Open API in LX Music’s settings. If local lyrics are unavailable, Fly Island searches online only when Find lyrics online is enabled.",
+  lxEnabledHint: "First enable Open API in LX Music’s settings. If local lyrics are unavailable, ngy-island searches online only when Find lyrics online is enabled.",
   lxPort: "LX Music local API port",
   lxPortHint: "Match the port in LX Music’s Settings → Open API. The default is 23330.",
   title: "Lyrics",

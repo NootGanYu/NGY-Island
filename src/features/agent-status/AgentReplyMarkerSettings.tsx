@@ -51,7 +51,7 @@ export function AgentReplyMarkerSettings({ indexing = false }: { indexing?: bool
       {(state || indexing) ? (
         <details className="agent-reply-marker__preview" data-settings-search-title={text.preview} data-settings-row="reply-preview">
           <summary>{text.preview}</summary>
-          <p className="agent-reply-marker__hint">{text.hint(state?.path ?? "~/.claude/rules/fly-island-reply-marker.md")}</p>
+          <p className="agent-reply-marker__hint">{text.hint(state?.path ?? "~/.claude/rules/ngy-island-reply-marker.md")}</p>
           <pre>{state?.content}</pre>
         </details>
       ) : null}

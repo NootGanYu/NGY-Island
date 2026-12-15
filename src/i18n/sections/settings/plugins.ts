@@ -53,7 +53,7 @@ export const zhCN: SettingsPluginsText = {
     upToDate: "已是最新版本",
     failure: {
       plugin_index_unavailable: "插件目录尚未发布或暂时无法连接，请稍后重试。",
-      plugin_index_incompatible: "插件目录格式不受支持，或插件需要更新版本的 Fly Island。",
+      plugin_index_incompatible: "插件目录格式不受支持，或插件需要更新版本的 ngy-island。",
       plugin_not_listed: "插件尚未上架，请稍后重试。",
       plugin_package_download_failed: "安装包下载失败，请检查网络后重试。",
       plugin_package_integrity_failed: "安装包校验失败，文件大小或校验和不匹配。",
@@ -83,6 +83,7 @@ export const zhCN: SettingsPluginsText = {
       clockWeather: { name: "时间与天气", description: "在收起的岛上显示时间与所选城市的天气，可分别开关和调整位置。" },
       centeredClock: { name: "居中时钟", description: "在折叠小岛中央显示时间与日期，按展示优先级让位。" },
       battery: { name: "笔记本电池", description: "在收起的岛上显示笔记本电量，点开可查看剩余时间、电池健康与电量曲线。" },
+      goldPrice: { name: "实时金价", description: "在岛上查看沪金 Au99.99 每克价格、涨跌幅和日内高低价。" },
       offWorkCountdown: { name: "下班倒计时", description: "在岛上显示距下班倒计时、周末与发薪日倒计时、节假日提醒，可自定义工作日和薪资显示。" },
       dingtalk: { name: "钉钉", description: "钉钉有新消息时岛上提醒，消息页多一个钉钉标签，点一下回到钉钉。" },
       feishu: { name: "飞书", description: "飞书有新消息时岛上提醒，消息页多一个飞书标签，点一下回到飞书。" },
@@ -122,7 +123,7 @@ export const en: SettingsPluginsText = {
     upToDate: "All up to date",
     failure: {
       plugin_index_unavailable: "The plugin catalog is not published or temporarily unreachable. Try again later.",
-      plugin_index_incompatible: "The catalog format is unsupported, or the plugin needs a newer version of Fly Island.",
+      plugin_index_incompatible: "The catalog format is unsupported, or the plugin needs a newer version of ngy-island.",
       plugin_not_listed: "This plugin is not yet listed. Try again later.",
       plugin_package_download_failed: "Download failed. Check your connection and try again.",
       plugin_package_integrity_failed: "The download failed its size or checksum check.",
@@ -152,6 +153,7 @@ export const en: SettingsPluginsText = {
       clockWeather: { name: "Clock & Weather", description: "Show the time and your city’s weather on the collapsed island, with separate switches and positions." },
       centeredClock: { name: "Centered Clock", description: "Display the time and date at the center of the collapsed island." },
       battery: { name: "Laptop Battery", description: "Show laptop charge on the collapsed island; open it for time left, battery health, and charge history." },
+      goldPrice: { name: "Gold price", description: "Track Shanghai Au99.99 in CNY per gram, with daily change, high and low." },
       offWorkCountdown: { name: "Off-work Countdown", description: "See the countdown to off work, the weekend, payday and holidays on the island, with configurable workdays and salary." },
       dingtalk: { name: "DingTalk", description: "Get a heads-up on the island for new DingTalk messages, with a DingTalk tab in Messages." },
       feishu: { name: "Feishu", description: "Get a heads-up on the island for new Feishu messages, with a Feishu tab in Messages." },

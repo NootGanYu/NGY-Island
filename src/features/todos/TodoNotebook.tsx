@@ -185,6 +185,7 @@ export function TodoNotebook({
         <ScheduledTodoList todos={scheduledTodos} onDelete={onDeleteScheduledTodo} showReminders={scheduledReminders} />
       ) : calendarTodos ? (
         <TodoCalendar
+          key={currentDate}
           today={currentDate}
           dayTodos={calendarTodos}
           dayNotes={calendarNotes}

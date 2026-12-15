@@ -196,6 +196,8 @@ export function getExpandedIslandHeight({
       : page === "battery"
         // The summary, bar and stats (104px), plus the chart (120px); text grows with the font size.
         ? (showBatteryHistory ? 312 : 192) + Math.round(Math.max(0, fontScale - 1) * (showBatteryHistory ? 90 : 70))
+      : page === "goldPrice"
+        ? Math.min(284 + Math.round(Math.max(0, fontScale - 1) * 120), maxPanelHeight)
       : page === "forecast"
         ? Math.min(getForecastExpandedHeight(forecastDays, fontScale), maxPanelHeight)
       : page === "translation"

@@ -104,6 +104,7 @@ try {
   check(ids().join() === "t1" && timers()[0]?.endsAt === legacy.endsAt && pill() === "04:00", "legacy active ID and timer migrate without resetting the deadline");
   check(document.querySelector('.island__todo-icon svg[data-todo-icon="G"]'), "the default G notebook accompanies the running todo");
   await click(".island__open-button");
+  await click(".todo-view-switch__segment[data-view='today']");
   await start("t2");
   await start("t3");
   check(expanded() && ids().join() === "t1,t2,t3", "Start keeps the island expanded and allows three simultaneous tasks despite the old count field");
@@ -166,6 +167,7 @@ try {
   await mount();
   check(sounds === 1 && timers().length === 3, "expired parallel rounds do not notify twice after restart");
   await click(".island__open-button");
+  await click(".todo-view-switch__segment[data-view='today']");
   await click('.todo-list [data-todo-id="t3"] .todo-timer-actions button:last-child');
   check(expanded() && timers().find(timer => timer.todoId === "t3")?.endsAt === now + 60_000
     && timers().find(timer => timer.todoId === "t2")?.endsAt === secondEnd, "another round restarts only that task and leaves the panel expanded");
@@ -214,6 +216,7 @@ try {
   await mount();
   check(sounds === 4 && timers().every(timer => timer.notified), "merged expiration flags survive restart without duplicate alerts");
   await click(".island__open-button");
+  await click(".todo-view-switch__segment[data-view='today']");
   await click('.todo-list [data-todo-id="t1"] .todo-check');
   await click('.todo-list [data-todo-id="t4"] .todo-check');
   await click(".island__collapse-target");

@@ -1,3 +1,7 @@
+> **ngy-island · Windows development build**
+> This branch uses Fly Island 3.7.0 with classic settings and the 3.3.0 market layout. Built-in modules use their existing switches. No optional market plugins are preinstalled. Run `src-tauri/target/release/ngy-island.exe`. The original project documentation below links to upstream downloads and authors. See the [fork notice](FORK_NOTICE.md).
+> To manage island tasks in Codex, extract the Windows package and run `.\todo-tools\install.ps1` in PowerShell. See the [setup guide in Chinese](docs/todo-agent.md).
+
 <div align="center">
   <img src="src-tauri/icons/mark.svg" alt="Fly Island logo" width="96" height="96">
 

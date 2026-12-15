@@ -18,7 +18,7 @@ fn same_track(playing: (&str, &str, i64), listed: (&str, &str, i64)) -> bool {
 use super::ttml::parse_ttml;
 
 /// Where the user's media token is kept in the Windows Credential Manager.
-const KEYRING_SERVICE: &str = "com.flyisland.app.apple-music-lyrics";
+const KEYRING_SERVICE: &str = "com.ngyisland.shell.dev.apple-music-lyrics";
 const KEYRING_ACCOUNT: &str = "media-user-token";
 
 /// Apple's web app, where the developer token is taken from.

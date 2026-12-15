@@ -3,7 +3,7 @@
 
 import marketPackageIds from "../../../../plugins/market-packages.json" with { type: "json" };
 
-export type NativePluginId = "dingtalk" | "feishu" | "wecom" | "telegram" | "cursor" | "kimiCode" | "codebuddy" | "antigravity" | "zcode" | "hermes" | "clockWeather" | "calendarMarks" | "battery" | "centeredClock" | "relay" | "appleMusicLyrics" | "screenshot" | "offWorkCountdown" | "window-topmost" | "externalStorage";
+export type NativePluginId = "dingtalk" | "feishu" | "wecom" | "telegram" | "cursor" | "kimiCode" | "codebuddy" | "antigravity" | "zcode" | "hermes" | "clockWeather" | "calendarMarks" | "battery" | "centeredClock" | "relay" | "appleMusicLyrics" | "screenshot" | "offWorkCountdown" | "goldPrice" | "window-topmost" | "externalStorage";
 
 /** Where an installed plugin shows up: the Messages page, the Agent page or the collapsed island. */
 export type NativePluginKind = "messages" | "agent" | "island";
@@ -11,7 +11,7 @@ export type NativePluginKind = "messages" | "agent" | "island";
 export type PluginAuthor = { name: string; url: string };
 
 const FLYLIU: PluginAuthor = { name: "flyliu", url: "https://github.com/flyl1u" };
-const OWN: readonly PluginAuthor[] = [FLYLIU];
+export const OWN: readonly PluginAuthor[] = [FLYLIU];
 
 /** Someone else's plugin: its contributor first, then flyliu, who helped it land and fixed it. */
 function contributed(login: string, name = login): readonly PluginAuthor[] {
@@ -71,6 +71,7 @@ export const NATIVE_PLUGINS: readonly NativePlugin[] = [
   { id: "clockWeather", kind: "island", accent: "#63b9b6", authors: OWN, settings: { placement: "standalone", category: "clockWeather" } },
   { id: "battery", kind: "island", accent: "#8fd9a8", authors: contributed("QXiaoLingShang"), settings: { placement: "standalone", category: "battery" } },
   { id: "offWorkCountdown", kind: "island", accent: "#f0a35e", authors: contributed("yiumanlenong"), settings: { placement: "standalone" } },
+  { id: "goldPrice", kind: "island", accent: "#efb647", authors: [{ name: "NootGanYu", url: "https://github.com/NootGanYu" }], settings: null },
   { id: "externalStorage", kind: "island", accent: "#6fb6a8", authors: contributed("ChenWooong"), settings: { placement: "standalone" } },
 ];
 

@@ -92,6 +92,7 @@ const editTitle = (value: string) => act(async () => {
 
 try {
   await act(async () => root.render(<StrictMode><I18nProvider><Harness /></I18nProvider></StrictMode>));
+  await click(".todo-view-switch__segment[data-view='today']");
   await tick();
   check(reads === 0 && writes === 0, "Default off: no read command or new writer runs");
   await act(async () => saveTodoFileSync(true));
@@ -135,10 +136,13 @@ try {
 
   await act(async () => saveTodoFileSync(true));
   await stable();
+  await click(".todo-view-switch__segment[data-view='calendar']");
   now += 86400000;
   await tick(30000);
   await stable();
   check(model!.notebookProps.currentDate !== today && paths.some(path => path.endsWith(model!.notebookProps.currentDate)), "Rollover switches the watcher to the new daily filename");
+  check(document.querySelector(".todo-day-detail")?.getAttribute("data-date") === model!.notebookProps.currentDate,
+    "An open calendar follows the new day at rollover");
   await act(async () => saveSaveDirectory("D:/other-notes"));
   await stable();
   check(paths[paths.length - 1]?.startsWith("D:/other-notes/"), "A saved path change restarts sync in the new folder, including embedded settings");

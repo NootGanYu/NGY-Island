@@ -54,7 +54,7 @@ export function SettingsWindow() {
 
   useEffect(() => {
     void getCurrentWindow()
-      .setTitle(`fly-island ${t.settings.title}`)
+      .setTitle(`ngy-island ${t.settings.title}`)
       .catch((error) => {
         console.error("Failed to set settings window title", error);
       });

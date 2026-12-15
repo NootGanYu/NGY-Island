@@ -17,7 +17,7 @@ src/
 │   ├── pinned-image/        # 桌面贴图、OCR 文本层与原生菜单动作
 │   └── translation/         # 快捷翻译窗口
 ├── features/                # 业务领域，每个领域自包含
-│   ├── todos/               # 待办、每日笔记、归档、Markdown 导出及可选反向同步；icons/ 为待办图标和自定义 SVG
+│   ├── todos/               # 待办、每日笔记、归档、Codex 本地同步（agentSnapshot、useAgentTodoSync）、Markdown 导出及可选反向同步；icons/ 为待办图标和自定义 SVG
 │   ├── media/               # 媒体控制、全局快捷键（useMusicShortcuts）、波形、播放器诊断卡片与兼容性设置；lyrics/ 为同步歌词（解析 LRC、跟随进度、点击校准、设置项）
 │   ├── clipboard/           # 剪贴板历史、快捷键
 │   ├── config-transfer/     # 配置备份 / 迁移：格式校验、前缀过滤、批量存储恢复、原生对话框与启动恢复
@@ -28,6 +28,7 @@ src/
 │   ├── appearance/          # 外观设置、布局编辑器、预设；岛屿设置（fly-island-settings）的范围在 settingsLimits.ts、首次启动值在 settingsDefaults.ts、读取按领域在 normalizeLayout / Agent / BehaviorSettings.ts，新设置加在这几个文件里，settings.ts 只做入口
 │   ├── translation/         # 快捷翻译：服务与模型设置、凭据、快捷键的类型化封装，请求与自动翻译 hook，岛内翻译页
 │   ├── screenshot/          # 截图 IPC、独立插件偏好、能力查询、标注算法、选区几何与取色、显示器坐标换算与普通/长截图共用的批量翻译队列
+│   ├── gold-price/          # 实时金价内置插件，收起读数、行情面板、共享轮询与到价提醒。主岛通知组件为 IslandGoldAlerts
 │   ├── weather/             # 时间与天气内置插件：城市设置/缓存、Open-Meteo IPC、WMO映射、叶子时间与天气、共享低频刷新
 │   ├── centered-clock/      # 居中时钟内置插件：本地格式化、独立偏好、设置控件和叶子显示
 │   └── updater/             # 自动更新

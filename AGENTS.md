@@ -1,5 +1,9 @@
 # AGENTS.md
 
+## ngy-island Windows 分支
+
+本分支产品名与可执行文件名用 `ngy-island`，标识为 `com.ngyisland.shell.dev`。下文的 Fly Island 命名与发行说明属于上游。请保留上游署名、插件协议和导入格式，遵循 [分支契约](docs/architecture/contracts.md)。本地试用使用 `pnpm tauri build --no-bundle`。运行原生测试前先用 `cargo build --locked --manifest-path plugins/example-hello/Cargo.toml` 构建测试样例，不将样例装入应用。
+
 本文件是仓库的总规则，面向在本仓库工作的 AI 编程代理和协作者。规则按目录就近生效：
 
 - 修改 `src/` 时还须遵守 [src/AGENTS.md](src/AGENTS.md)（前端规则）。

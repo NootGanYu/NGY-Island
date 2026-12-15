@@ -37,7 +37,7 @@ impl Host {
             std::fs::create_dir_all(root.join("plugin-logs")).map_err(|e| e.to_string())?;
             storage::load(&root)
         } else { Registry::default() };
-        let index_public_key = app.as_ref().and_then(index_signature::public_key);
+        let index_public_key = app.as_ref().map(|_| index_signature::MARKET_PUBLIC_KEY.to_owned());
         Ok(Self { enabled, approved: None, device_battery: Mutex::new(None), root, registry: Mutex::new(registry), workers: Mutex::new(Default::default()), live: Arc::new(Mutex::new(Default::default())), operation: tokio::sync::Mutex::new(()), jobs: Jobs::new(app.clone()), limits: Default::default(), index_public_key, app })
     }
 
@@ -294,7 +294,7 @@ impl Host {
         let entry = entries.into_iter().find(|entry| entry.id == id)
             .ok_or_else(|| self.failure(Some(id), "plugin_not_listed", "Package is missing from the index"))?;
         if !entry.compatible() {
-            return Err(self.failure(Some(id), "plugin_index_incompatible", &format!("Requires Fly Island {}", entry.min_app_version)));
+            return Err(self.failure(Some(id), "plugin_index_incompatible", &format!("Requires ngy-island {}", entry.min_app_version)));
         }
         job.size(entry.size);
         download::package(&entry, local, archive, self.limits, &job.token(), &|received| job.downloaded(received), &|| job.phase(Phase::Verifying)).await

@@ -5,12 +5,11 @@ import { resolve } from "node:path";
 const LEGACY_PATTERN = /focus[\s_-]?d(?![a-z])/gi;
 const LOCKFILE = "pnpm-lock.yaml";
 const ALLOWLIST = new Map([
-  ["src-tauri/src/legacy_migration/mod.rs", 23],
+  ["src-tauri/src/legacy_migration/mod.rs", 3],
   ["src/shared/storage/legacyMigration.ts", 4],
   ["src-tauri/nsis/installer-hooks.nsh", 2],
   ["scripts/check-legacy-name.mjs", 0],
   ["tests/scripts/check-legacy-name.test.mjs", 5],
-  ["scripts/stop-running-island.mjs", 1],
 ]);
 const BINARY_EXTENSIONS = new Set([
   ".7z", ".bmp", ".dll", ".exe", ".gif", ".ico", ".icns", ".jpeg", ".jpg", ".mp3", ".mp4",

@@ -1,3 +1,4 @@
+import type { AgentRow } from "./agentSnapshot";
 import { invoke } from "@tauri-apps/api/core";
 
 // 对应 src-tauri/src/system/todo_export.rs 的 SaveTodoMarkdownResult。
@@ -37,4 +38,12 @@ export function pickFolder(initialDirectory: string, title: string) {
 
 export function saveTodoIconTemplate(title: string) {
   return invoke<string | null>("save_todo_icon_template", { title });
+}
+
+export function getAgentTodoRevision() {
+  return invoke<string | null>("agent_todo_revision");
+}
+
+export function syncAgentTodos(request: { date: string; reminders: boolean; local: AgentRow[]; base: AgentRow[] }) {
+  return invoke<string>("sync_agent_todos", { input: JSON.stringify(request) });
 }

@@ -119,6 +119,8 @@ else {
     await act(async () => { changeLocale!("constructor" as "en"); });
     check(document.documentElement.lang === "en", "Invalid locale cannot break the mounted interface");
     await click(".dot-button--todo");
+    check(document.querySelector(".todo-view-switch__segment--active")?.textContent === TRANSLATIONS.en.notebook.calendarTab, "The default calendar tab follows the selected language");
+    await click(".todo-view-switch__segment[data-view='today']");
     check(document.querySelector(".todo-title")?.textContent?.includes("保留用户任务 Привет"), "User task content stays as written");
     check(document.querySelectorAll(".todo-spine-button").length === 0, "The obsolete today, save and archive buttons are removed");
     await click(".todo-view-switch__segment[data-view='daily']");

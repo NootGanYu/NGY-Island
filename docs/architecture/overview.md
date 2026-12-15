@@ -1,5 +1,13 @@
 # 架构总览
 
+## ngy-island Windows 开发分支
+
+本分支直接基于 Fly Island 3.7.0 的原版主窗口、透明浮岛、托盘和设置窗口。经典插件页沿用 3.3.0 的卡片、顺序和图标。保留 3.7.0 的安装进度和签名校验。下文上游架构中涉及发行、跨产品迁移和命名的内容以本节及 [契约](contracts.md) 为准。
+
+`SettingsPanel` 将原有控制器交给 `BasicPluginCards`，通过 `PluginMarketCard` 统一安装、启停、卸载与设置跳转。待办、音乐、翻译、文件中转、邮箱和 AI 状态使用原有设置字段，剪贴板、QQ、微信和 Windows 通知捕获调用各自的原生控制器。具体功能保留在原功能模块中，基础插件随宿主编译。打包型插件继续使用原版进程和签名协议。未引入第二套 SDK。
+
+Windows 原生实现与上一版跨平台实验分支 `codex/windows-foundation-fixes` 分开维护。此分支尚无 macOS 宿主。
+
 本文描述 Fly Island 的运行时架构、目标代码结构、从现有文件到目标位置的迁移映射，以及对外契约清单。编码规则见 [AGENTS.md](../../AGENTS.md)、[src/AGENTS.md](../../src/AGENTS.md) 和 [src-tauri/AGENTS.md](../../src-tauri/AGENTS.md)，历史迁移步骤见 [refactor-plan.md](../archive/architecture/refactor-plan.md)，插件 API v1 架构见 [plugins.md](plugins.md)（进程树清理由 `win32/process_job.rs` 封装）。
 
 ## 运行时架构
@@ -26,6 +34,8 @@
 新用户默认偏好由 `features/onboarding/` 的静态快照与存储初始化负责；`windows/island/initializeDefaults.ts` 在配置恢复后、React 挂载及设置读取前用 Web Lock 协调各窗口，仅主窗口应用原生偏好。`features/appearance/index.ts` 公开 `FIRST_LAUNCH_SETTINGS`；老配置 normalize 继续使用独立的兼容默认值。任何现有应用键均阻止初始化，避免更新改动老用户配置。
 
 外观设置选择本机字体时，`features/appearance/api.ts` 经 `system/fonts.rs` 异步调用 `win32/fonts.rs` 枚举已安装字体。字体名称随外观设置保存，主岛和设置预览复用 `features/appearance/localFont.ts` 生成的字体栈。
+
+[Windows 聊天待办](../todo-agent.md)由 skills/ngy-island 提供 Codex 入口。scripts/todo-bridge 在构建时引入 GoldTodo 的 CLI 任务命令、时间解析、校验与 SQLite 引擎。主窗口的 features/todos/useAgentTodoSync 通过 system/agent_todos 调用同一份本机工具。任务按 ID 绑定到原有列表，按上次同步的各字段合并，保留本地排序。没有额外常驻服务，提醒仍由 useScheduledReminders 处理。
 
 待办每日 Markdown 的可选反向同步由 `features/todos/todoMarkdownSync.ts` 串行协调（稳定采样、三方合并、防回环），`useTodoFileSync.ts` 负责日期/目录生命周期和低频轮询；Rust `system/todo_sync.rs` 提供受限读取及版本比较写入。默认关闭时仍走原 `todo_export.rs` 单向导出。偏好、恢复副本与数据流见 [data-storage.md](data-storage.md)，命令契约见 [contracts.md](contracts.md)。
 
@@ -93,6 +103,14 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 
 `media_control/diagnostics.rs` 只读枚举 SMTC 会话及已知播放器进程，复用 `timeline.rs` 的可信时间戳判断和 `win32/process*.rs` 的安全进程查询，文件版本读取封装在 `win32/file_version.rs`。前端 `useMediaDiagnostics.ts` 按打开面板、切换播放器与媒体事件触发五秒节流刷新，独立于媒体轮询；`MediaDiagnosticsCard` 和 `MediaCompatibilitySection` 分别显示面板提示及设置行。无时间线的歌词点击通过 `useMediaState.calibrate` 校准 `trackClock`，不改变播放器状态与 `positionAnchor`。
 - `src-tauri/src/media_plugins/`：网易云精准进度插件的只读探测、固定版本下载校验、显式安装 / 卸载与安装记录；受限提权调用封装在 `win32/media_plugin_elevation.rs`，注册表探测封装在 `win32/media_plugin_registry.rs`。
+
+## 实时金价
+
+可选内置插件 `goldPrice` 沿用原有安装、停用和排列机制，默认未安装。收起栏的价格按钮和展开的金价页都使用 `features/gold-price/`，两个视图共用一个请求和计时器。收起栏隐藏金价后仍可从页签打开。未开启价格提醒时，没有可见的订阅者就停止轮询。开启后，主窗口的 `IslandGoldAlerts` 与界面共用行情订阅，切页、贴边或隐藏读数时仍可监测。停用或卸载插件会取消订阅。
+
+当新鲜报价达到上下限时，按选择播放提示音或在岛上弹出 8 秒提示。小岛已展开时保留当前页，收起或贴边时打开金价页。隐藏到托盘时不拉起窗口。全屏游戏勿扰期间静音且不弹出，退出勿扰后按仍有效的行情重新判断。
+
+`src-tauri/src/gold_price.rs` 通过 HTTPS 读取新浪财经沪金 Au99.99 行情，沿用现有代理发现逻辑。按北京时间的常规日盘、夜盘时段每 5 秒请求一次，其余时段每 60 秒一次。此策略不判断节假日。失败时逐步延长间隔至 60 秒。连续 3 分钟没有新报价会标记最近报价，请求失败会标记旧价。没有报价时不显示价格。详情显示源时间，第三方数据可能延迟。
 
 ## 时间与天气及排列预览（2026-11-19）
 

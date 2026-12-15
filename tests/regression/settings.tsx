@@ -12,6 +12,7 @@ import { I18nProvider, LOCALE_STORAGE_KEY } from "../../src/i18n";
 import { commands, mailCalls, REPLY_MARKER, replyMarkerCalls, translationShortcutCalls } from "./settingsMocks";
 import { checkAppearance, prepareColorRegression } from "./settingsAppearance";
 import { checkQuotaSettings } from "./settingsQuota";
+import { checkBasicPlugins } from "./settingsBasicPlugins";
 import { checkGeneralControls } from "./settingsGeneral";
 import { checkGroups } from "./settingsGroups";
 import { checkTodoRotation } from "./settingsTodoRotation";
@@ -21,7 +22,7 @@ import { checkMessagePreview } from "./settingsMessagePreview";
 import { checkNotificationAppDropdown } from "./settingsNotificationAppDropdown";
 import { checkMusicShortcuts } from "./settingsMusicShortcuts";
 import { checkClockWeatherSettingsPage, prepareClockWeatherSettings } from "./clockWeatherSettings";
-import { PLUGINS_ENABLED } from "../../src/features/releaseFlags.ts";
+import { PLUGINS_ENABLED, PLUGIN_MARKET_ENABLED } from "../../src/features/releaseFlags.ts";
 const query = new URLSearchParams(location.search);
 const automated = query.has("test");
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: automated });
@@ -105,10 +106,6 @@ if (!automated) {
       check(panel.scrollWidth <= panel.clientWidth, `${category}: nothing overflows horizontally`);
       check(!panel.querySelector("input[type=number]"), `${category}: no native number inputs`);
       const rowCount = panel.querySelectorAll(".settings-row").length;
-      // General 11 -> 14: the three independent keep-visible switches requested 2026-11-13.
-      // Appearance +1: optional top-edge curves (2026-11-13); the size row is hidden by default.
-      // Appearance 14 -> 16: the colour scheme and the material the owner asked for on 2026-11-14
-      // (the glass strength row shows only with a glass).
       await checkGroups(category, panel, check);
       if (category === "todos") {
         await checkTodoIcons(panel, check);
@@ -151,6 +148,7 @@ if (!automated) {
     }
     check(settingsCategoryFor("sounds") === "agents" && settingsCategoryFor("agentAlerts") === "agents" && settingsCategoryFor("agentApprovals") === "agents" && settingsCategoryFor("agentConnect") === "agents"
       && settingsCategoryFor("shelf") === "clipboard" && settingsCategoryFor("weather") === "clockWeather", "Old names of merged pages open the page they became");
+    if (PLUGIN_MARKET_ENABLED && locale === "zh-CN") await checkBasicPlugins(openPage, check);
     if (query.has("clockWeather")) await checkClockWeatherSettingsPage(locale, openPage, click, check);
     if (PLUGINS_ENABLED) {
       await openPage("plugins");

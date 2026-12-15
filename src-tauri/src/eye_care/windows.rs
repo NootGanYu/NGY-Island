@@ -119,9 +119,9 @@ fn create(app: &AppHandle, runtime: &mut Runtime) -> Result<(), String> {
         .as_ref()
         .is_some_and(|snapshot| snapshot.language == "en")
     {
-        "Fly Island · Eye Care"
+        "ngy-island · Eye Care"
     } else {
-        "Fly Island · 护眼提醒"
+        "ngy-island · 护眼提醒"
     };
     for (index, screen) in runtime.layout.iter().enumerate() {
         let label = format!("{WINDOW_PREFIX}{}-{index}", runtime.serial);

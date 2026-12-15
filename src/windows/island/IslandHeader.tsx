@@ -6,7 +6,7 @@ import { isPluginBarPage } from "../../features/appearance/barRegistry";
 import type { PageBarControls } from "../../features/appearance/barLayout";
 import { usePageButtonLabels } from "../../features/appearance/usePageButtonLabels";
 import type { PageButtonStyle, PageDot } from "../../features/appearance/types";
-import { Bot, CircleDot, CircleMinus, RotateCcw, Settings } from "lucide-react";
+import { Bot, CircleMinus, RotateCcw, Settings } from "lucide-react";
 import type { AgentVisualState } from "../../features/agent-status/status";
 import { useCommunityInvite } from "../../features/updater/useCommunityInvite";
 import { useUpdatePending } from "../../features/updater/useUpdatePending";
@@ -51,9 +51,8 @@ type IslandHeaderProps = {
   onDragHeader?: () => void;
 };
 
-function IslandHeaderAgent({ style, enabled, active, state, statusLabel, onOpen }: {
+function IslandHeaderAgent({ style, active, state, statusLabel, onOpen }: {
   style: PageButtonStyle;
-  enabled: boolean;
   active: boolean;
   state: AgentVisualState;
   statusLabel: string;
@@ -63,12 +62,6 @@ function IslandHeaderAgent({ style, enabled, active, state, statusLabel, onOpen 
   const iconClass = `island__agent-status-icon island__agent-status-icon--${state}`;
   const capsule = style === "capsule";
   const labeled = style === "iconLabel";
-
-  if (!enabled) {
-    return capsule
-      ? <span className={`island__agent-capsule ${iconClass}`} role="img" aria-label={statusLabel} />
-      : <CircleDot className={iconClass} size={16} strokeWidth={1.5} absoluteStrokeWidth aria-label={statusLabel} />;
-  }
 
   return (
     <button
@@ -175,21 +168,19 @@ export function IslandHeader({
       }} />;
   };
 
-  const agent = (
+  const agent = features.agents && (
     <IslandHeaderAgent
       style={pageButtonStyle}
-      enabled={features.agents}
       active={page === "agents"}
       state={agentVisualState}
       statusLabel={agentStatusLabel}
       onOpen={() => onPageChange("agents")}
     />
   );
-  const agentInRow = labeled && features.agents;
-  const title = (
+  const title = (showTitle || (!labeled && features.agents)) && (
     <div className="island__title" data-page-button-fixed={labeled ? "" : undefined}>
-      {!agentInRow && agent}
-      {showTitle && <span>fly-island</span>}
+      {!labeled && agent}
+      {showTitle && <span>ngy-island</span>}
     </div>
   );
   const collapseTarget = (
@@ -220,8 +211,8 @@ export function IslandHeader({
         {...labelRowProps}
         ref={dotsRef}
       >
-        {agentInRow && agent}
-        {labeled && (!agentInRow || showTitle) && title}
+        {labeled && agent}
+        {labeled && title}
         {pageBar.bar.map((dot) => renderDot(dot))}
         {pageBar.hasDrawer && <IslandPageButton ref={drawer.triggerRef} idForPage="drawer" kind="drawer" Icon={DRAWER_ICON}
           label={t.island.drawer} styleMode={labeled ? "iconLabel" : "icon"} active={drawer.open || drawerActive || dragOverZone === "drawer"}

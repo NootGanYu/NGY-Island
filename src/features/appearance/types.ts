@@ -57,9 +57,9 @@ export type CollapsedItem = "agent" | "lyrics" | "todo" | "centeredClock";
  * the new-mail badge, files on the shelf, the music waveform, running Agent sessions (or the tuck
  * dot). Icons before the text sit on its left.
  */
-export type CollapsedSlot = "pulse" | "todoIcon" | "text" | "centeredClock" | "mail" | "shelf" | "music" | "agents" | "clock" | "weather" | "battery" | "offWorkCountdown";
+export type CollapsedSlot = "pulse" | "todoIcon" | "text" | "centeredClock" | "mail" | "shelf" | "music" | "agents" | "clock" | "weather" | "battery" | "offWorkCountdown" | "goldPrice";
 /** The page dots in the expanded island's header, which the user can drag into any order. */
-export type BuiltinPageDot = "todo" | "music" | "clipboard" | "shelf" | "translation" | "battery" | "offWorkCountdown" | "history" | "forecast" | "qq";
+export type BuiltinPageDot = "todo" | "music" | "clipboard" | "shelf" | "translation" | "battery" | "offWorkCountdown" | "goldPrice" | "history" | "forecast" | "qq";
 export type PluginPageDot = `plugin:${string}`;
 export type PageDot = BuiltinPageDot | PluginPageDot;
 
@@ -165,7 +165,7 @@ export type IslandSettings = BatteryPreferences & {
   customTodoIconSvg: string;
   /** Every uploaded custom SVG, newest first. */
   customTodoIconSvgs: string[];
-  /** Custom text for the idle collapsed island; empty keeps "fly-island" (idleText.ts). */
+  /** Custom text for the idle collapsed island; empty keeps "ngy-island" (idleText.ts). */
   idleText: string;
   /** What shows when todos are pending but none is started. */
   todoPendingDisplay: TodoPendingDisplay;

@@ -146,7 +146,7 @@ pub(crate) async fn screenshot_scroll_start(
             if !matches!(result, Ok(true)) { store::remove(&id); }
             if let Err(error) = result {
                 use tauri_plugin_dialog::DialogExt;
-                app.dialog().message(error).title("Fly Island")
+                app.dialog().message(error).title("ngy-island")
                     .kind(tauri_plugin_dialog::MessageDialogKind::Error).show(|_| {});
             }
         });
@@ -259,7 +259,7 @@ fn open_document(app: &tauri::AppHandle, id: &str, region: ScreenRect) -> Result
                 (width, height, Some(pos))
             });
             let mut builder = tauri::WebviewWindowBuilder::new(&handle, &label, tauri::WebviewUrl::App("index.html?window=screenshot-document".into()))
-                .title("Fly Island").inner_size(width, height).min_inner_size(180.0, 200.0).decorations(false)
+                .title("ngy-island").inner_size(width, height).min_inner_size(180.0, 200.0).decorations(false)
                 .always_on_top(true).skip_taskbar(true);
             if position.is_none() { builder = builder.center(); }
             let window = builder.build().map_err(|error| error.to_string())?;

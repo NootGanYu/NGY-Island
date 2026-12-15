@@ -81,7 +81,7 @@ fn executable_entry(path: &Path) -> Option<(String, String)> {
     let stem = path.file_stem()?.to_str()?;
     let key = file.to_ascii_lowercase();
     if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("exe"))
-        && !matches!(key.as_str(), "fly-island.exe" | "applicationframehost.exe"
+        && !matches!(key.as_str(), "ngy-island.exe" | "fly-island.exe" | "applicationframehost.exe"
             | "rundll32.exe" | "update.exe" | "uninstall.exe" | "unins000.exe")
     {
         Some((key, stem.to_owned()))

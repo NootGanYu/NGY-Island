@@ -229,8 +229,8 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
     check(panel().dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 100 })), "展开态的滚轮不被岛拦下");
     if (query.has("update")) {
       await click(".dot-button--todo");
-      check(document.querySelector(".dot-button--todo .island-update-dot") && document.querySelector(".todo-update-dot"),
-        "进入待办后入口红点和更新按钮红点都保留，直到安装");
+      await click(".todo-view-switch__segment[data-view='today']");
+      check(document.querySelector(".dot-button--todo .island-update-dot") && document.querySelector(".todo-update-dot"), "进入待办列表后入口红点和更新按钮红点都保留，直到安装");
     }
     checkShapeMotion(0.56);
     if (query.has("theme") || query.has("bg")) checkTone(check, query.get("theme") === "light" || (query.get("bg") ?? "").toUpperCase() === "FFFFFF");
@@ -364,7 +364,7 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
       });
     }
     const savedLayout = JSON.parse(localStorage.getItem("fly-island-settings") ?? "{}").collapsedLayout as string[] | undefined;
-    check(savedLayout?.filter((slot) => slot !== "centeredClock" && slot !== "offWorkCountdown").join() === "music,pulse,todoIcon,text,mail,shelf,agents,clock,weather,battery" && collapsedBarOrder().replace("island__todo-icon,", "").startsWith("music-wave-button,island__agent-light,island__text-slot"),
+    check(savedLayout?.filter((slot) => slot !== "centeredClock" && slot !== "offWorkCountdown" && slot !== "goldPrice").join() === "music,pulse,todoIcon,text,mail,shelf,agents,clock,weather,battery" && collapsedBarOrder().replace("island__todo-icon,", "").startsWith("music-wave-button,island__agent-light,island__text-slot"),
       `岛上的排列：音乐波形移到文字左边，收起的岛也跟着变（${collapsedBarOrder()}）`);
     await click(".settings-sidebar__item[data-category='general']");
     const lockSwitch = () => [...document.querySelectorAll<HTMLElement>(".settings-row")]

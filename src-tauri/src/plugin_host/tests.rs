@@ -261,7 +261,7 @@ fn market_install_errors_report_the_failing_stage() {
     assert_eq!(install_error(), "plugin_package_invalid");
     let log = std::fs::read_to_string(host.root.join("plugin-logs/catalog.log")).unwrap();
     assert!(log.contains("plugin_package_integrity_failed: Plugin SHA-256 or size mismatch"));
-    assert!(log.contains("Requires Fly Island 999.0.0"));
+    assert!(log.contains("Requires ngy-island 999.0.0"));
     assert!(host.snapshot().registry.installed.is_empty());
     assert!(!host.root.join("plugins/.staging-example-hello").exists());
     drop(host);

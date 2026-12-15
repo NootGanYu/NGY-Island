@@ -17,6 +17,7 @@ export const PAGE_BUTTONS: Record<IslandPage, string> = {
   translation: ".dot-button--translation, .island-translate-button",
   agents: ".island__agent-button",
   battery: ".dot-button--battery",
+  goldPrice: ".dot-button--goldPrice",
   offWorkCountdown: ".dot-button--offWorkCountdown",
   forecast: ".dot-button--forecast",
   history: ".dot-button--history",
@@ -109,6 +110,7 @@ export const segments: Segment[] = [
     page: "todo",
     async run(actor, data) {
       await enter(actor, "todo");
+      if (document.querySelector(".todo-calendar")) await actor.click(".todo-view-switch__segment[data-view='today']");
       // A later round: take the task off the list again first, so the list stays the same length.
       const old = todoRow(data.tour.todo);
       if (old) {

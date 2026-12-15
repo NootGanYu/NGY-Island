@@ -10,6 +10,10 @@
   border-right: 1px solid var(--color-white-a08);
 }
 
+.settings-sidebar--legacy {
+  grid-template-rows: minmax(0, 1fr);
+}
+
 .settings-sidebar__list {
   /* Positioned so the island can measure its content (useSettingsContentHeight). */
   position: relative;

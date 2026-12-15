@@ -42,7 +42,9 @@ try {
   check(JSON.parse(values.get("fly-island-translation-settings") ?? "null").shortcut === "Alt+V", "translation uses captured shortcut");
   check(JSON.parse(values.get("fly-island-translation-settings") ?? "null").provider === "mymemory", "translation starts on keyless MyMemory");
   check(loadSettings().agentQuotaSources.join() === "claudeCode,codex,dsh,antigravity", "Claude, Codex, DSH and Antigravity quota rings start on");
-  check(JSON.parse(values.get("fly-island-native-plugins") ?? "[]").includes("antigravity"), "the Antigravity plugin comes installed for its quota ring");
+  check(!values.has("fly-island-native-plugins") && !values.has("fly-island-native-plugins-disabled"),
+    "no optional market plugins are installed on first launch");
+  check(values.get("fly-island-settings-legacy-ui") === "true", "classic settings open by default");
 
   values.set("fly-island-settings", '{"todoTimerEnabled":false}');
   values.set("fly-island-wechat-message-preview-enabled", "true");

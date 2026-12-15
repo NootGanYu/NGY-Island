@@ -1,4 +1,4 @@
-import { Bell, Clipboard, CloudSun, FolderInput, History, Languages, LayoutGrid, ListChecks, Music2, Puzzle, Timer, type LucideIcon } from "lucide-react";
+import { Bell, Coins, Clipboard, CloudSun, FolderInput, History, Languages, LayoutGrid, ListChecks, Music2, Puzzle, Timer, type LucideIcon } from "lucide-react";
 import { NotebookBatteryIcon } from "../battery/NotebookBatteryIcon";
 import { HardDiskIcon } from "../external-storage/DeviceIcons";
 import { PLUGIN_PANEL_ICONS } from "../plugins/panel";
@@ -16,6 +16,7 @@ export const PAGE_ICONS: Record<BuiltinPageDot, LucideIcon> = {
   // outline belongs to "设备电量与音频".
   battery: NotebookBatteryIcon,
   offWorkCountdown: Timer,
+  goldPrice: Coins,
   history: History,
   forecast: CloudSun,
   qq: Bell,

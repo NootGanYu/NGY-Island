@@ -14,7 +14,8 @@ import { builtinToolAnchor, hookRepairTarget, reportedToolAnchor } from "./agent
 import type { SettingsSearchTarget } from "./useSettingsSearch";
 
 /** Shared preferences first, then one card for every built-in or installed AI tool. */
-export function AgentSettingsPage({ settings, onSettingsChange, placed, target, onReveal, onOpenMarket, indexing = false }: {
+export function AgentSettingsPage({ settings, onSettingsChange, placed, target, onReveal, onOpenMarket, indexing = false, section = "all" }: {
+  section?: "all" | "sessions" | "tools";
   settings: IslandSettings;
   onSettingsChange: (settings: IslandSettings) => void;
   placed: readonly PlacedPlugin[];
@@ -32,6 +33,9 @@ export function AgentSettingsPage({ settings, onSettingsChange, placed, target, 
   const hookSummary = (["claudeCode", "codex"] as const).map((provider) =>
     `${AGENT_PROVIDER_LABELS[provider]}: ${hooks ? text.tools.hookState[hooks[provider]] : text.tools.hookUnknown}`).join(" · ");
 
+  const tools = <AgentToolList settings={settings} onSettingsChange={onSettingsChange} placed={placed} controller={controller}
+    target={target} indexing={indexing} onOpenMarket={onOpenMarket} />;
+  if (section === "tools") return tools;
   return <>
     <SettingsGroup title={text.tools.display} searchAnchor="ai:display">
       <div data-settings-row="master" data-settings-search-labels={JSON.stringify([text.title, text.currentStatus, ...Object.values(text.tools.hookState), text.hooksMissing, text.hooksOutdated])}>
@@ -58,7 +62,6 @@ export function AgentSettingsPage({ settings, onSettingsChange, placed, target, 
       <AgentAlertSettings settings={settings} onSettingsChange={onSettingsChange} />
       <AgentReplyMarkerSettings indexing={indexing} />
     </SettingsGroup>
-    <AgentToolList settings={settings} onSettingsChange={onSettingsChange} placed={placed} controller={controller}
-      target={target} indexing={indexing} onOpenMarket={onOpenMarket} />
+    {section === "all" && tools}
   </>;
 }

@@ -1,5 +1,11 @@
 # 数据存放位置
 
+## ngy-island Windows 开发版
+
+本分支的漫游数据位于 `%APPDATA%\com.ngyisland.shell.dev`，WebView 数据位于 `%LOCALAPPDATA%\com.ngyisland.shell.dev` 下。凭据服务使用同一标识前缀。下文的上游路径供追溯原实现。应用保留 WebView 内的 `fly-island-*` 键，空壳版本的 `fly-island-shell.*` 偏好原样保留，不阻止首次初始化。新配置不写入可选插件清单。
+
+`fly-island-native-plugins` 中的 `base-*` 标识记录基础插件的安装状态。启用状态以原模块设置和原生服务为准。模块已开启时卡片始终显示已安装，停用卡片保留安装记录，卸载会关闭功能并移除记录。安装和卸载沿用原版开关的行为。
+
 ## 新用户默认偏好（2026-11-27）
 
 `features/onboarding/` 保存本机确认的偏好快照；`appearance/settingsDefaults.ts` 的 `FIRST_LAUNCH_SETTINGS` 保存岛屿配置。仅在配置恢复、更名迁移完成后且 WebView 中没有任何 `fly-island-` 或尚未迁移成功的旧应用键时写入。已有任意应用键（包括损坏的设置、只有语言或待办的旧配置）即跳过，不补写旧配置的缺失字段；`DEFAULT_SETTINGS` 与 normalize 回退保持原样。
@@ -111,6 +117,12 @@ WebView2 localStorage 的 `fly-island-native-plugins` 记录安装的内置插�
 
 `features/off-work-countdown/storage.ts` 用安全读写保存 WebView2 localStorage：`fly-island-off-work-countdown` 存上下班时间、工作日模式（`double` / `single` / `alternate`）、大小周的 `bigWeekAnchor`、发薪日与休息日调整方式（`none` / `previous` / `next`）、倒计时显示开关、薪资开关与月薪、节假日开关和手动补充的假期 / 补班日。节假日主表直接复用 `features/todos/calendar-marks/holidays.ts` 的国务院放假通知数据（2025–2027，维护流程见 `docs/holidays.md`），默认离线、不写应用数据目录；读取时过滤非法日期与字段并回退默认值。用户可在设置里点「从网络更新节假日」：Rust 用系统 `curl.exe` 拉取 `NateScarlet/holiday-cn` 年度 JSON，前端解析后按年份写入 WebView2 localStorage `fly-island-holiday-overrides`（`{ [年份]: { breaks, workdays } }`，年份 2020–2100、日期 YYYY-MM-DD，非法字段丢弃），并通过 `storage` 事件同步到所有窗口；启动时在入口注入覆盖表，覆盖同年份内置数据，清空对象即恢复内置数据。此举同时作用于下班倒计时与待办日历标记；失败时保留现有数据，不在后台自动联网。安装 / 启用状态沿用 `fly-island-native-plugins` 的 `offWorkCountdown` id 和 `fly-island-native-plugins-disabled`，没有自己的开关字段。岛页为 `offWorkCountdown`，设置页为 `plugin:offWorkCountdown`。
 
+## 实时金价
+
+`goldPrice` 使用现有 `fly-island-native-plugins`、`fly-island-native-plugins-disabled` 和岛上排列设置。报价仅在当前主窗口内存中保留，每次启动重新获取。请求只包含固定品种，不上传用户设置。
+
+主窗口通过 `features/gold-price/storage.ts` 读写本地 `fly-island-gold-alerts`，保存启用状态、阈值、提醒方式和上次已提醒的方向。只在用户保存或报价所在区间变化时写入。关闭提醒保留输入，重启后同方向持续达标不重复提醒。
+
 ## 时间与天气（2026-11-19）
 
 前端 `features/weather/storage.ts` 通过安全读写保存 WebView2 localStorage。`fly-island-clock-weather` 存显示与降雨提醒开关和用户选择的城市名、经纬度。`fly-island-weather-cache` 存当前观测，超过三小时不显示。`fly-island-weather-forecast` 存所选城市最近一份预报和获取时间。安装记录沿用 `fly-island-native-plugins` 的 `clockWeather` id。卸载保留城市、偏好和缓存。重装打开两个显示开关，降雨提醒沿用用户选择。
@@ -160,3 +172,15 @@ Apple Music 媒体令牌保存在凭据 service `com.flyisland.app.apple-music-l
 无线设备电量 0.2.4 的 speaker-output / headset-output 是清单声明的非秘密 text 偏好，值为 Windows 活动 render 端点 ID，由宿主既有 plugins-state.json 和插件配置备份保存；默认空串，不自动绑定。设备名称只用于显示，不另写文件；音频快照、错误与 COM 接口仅在插件进程内存中，停用后释放。不新增 localStorage key、用户文件或秘密。
 
 无线设备电量 0.2.5 沿用 `%LOCALAPPDATA%/FlyIslandWirelessBattery/alerts.json` 的 SHA-256 字符串集合（最多 4096 项、读取上限 512 KiB）。新事件只在宿主实际展示并回传匹配回执、文件写入成功后加入集合；临时文件仍为 alerts.pending。未展示的待提醒批次只在插件内存中，重启后从当前读数重新发现，不写入已提醒记录。原有文件直接兼容读取并保留历史标记，无格式迁移或新增用户文件。充电或回升至阈值 +5% 清除对应标记。宿主不新增 localStorage 去重副本。
+
+## Windows 聊天待办
+
+小岛原有 WebView2 列表继续保存当前待办与计划待办。启用本机工具后，另以 fly-island-agent-todo-baseline 保存上次交换的列表供合并。工具使用当前用户 %LOCALAPPDATA%\com.ngyisland.shell.dev\todo-bridge 目录。
+
+| 文件 | 内容 |
+|---|---|
+| island.sqlite 及 SQLite 日志 | 独立 GoldTodo 任务库，含任务、项目、备注、状态、幂等记录与 island_ids 映射。移除的任务保留取消或归档记录。 |
+| revision | 聊天工具最近一次写入的随机标记，不含任务正文。 |
+| island.json | 上次同步时间 syncedAt 和计划待办提醒开关 reminders。 |
+
+[安装与备份说明](../todo-agent.md)。工具和 Codex 技能均按当前用户安装。应用不使用原 GoldTodo 的个人数据库。

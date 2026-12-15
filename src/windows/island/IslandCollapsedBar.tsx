@@ -32,6 +32,8 @@ import { CollapsedClock, CollapsedWeatherButton, RainAlertPopup, useClockWeather
 import { CollapsedCenteredClock, useCenteredClock } from "../../features/centered-clock";
 import { useTranslation } from "../../i18n";
 import { TodoCountdown } from "../../features/todos/TodoCountdown";
+import { CollapsedGoldPrice } from "../../features/gold-price/GoldPrice";
+import { useNativePlugins } from "../../features/plugins";
 import { CollapsedCountdown, useWorkCountdownSettings } from "../../features/off-work-countdown";
 import { isCenteredClockPosition } from "../../features/appearance/collapsedLayout";
 import { useUpdatePending } from "../../features/updater/useUpdatePending";
@@ -148,6 +150,7 @@ export function IslandCollapsedBar({
 }: IslandCollapsedBarProps) {
   const t = useTranslation();
   const offWork = useWorkCountdownSettings();
+  const goldEnabled = useNativePlugins().goldPrice;
   const clockWeather = useClockWeather();
   const centeredClock = useCenteredClock();
   const centeredClockVisible = centeredClock.installed && collapsedLayout.includes("centeredClock")
@@ -224,6 +227,8 @@ export function IslandCollapsedBar({
     ),
     clock: clockWeatherVisible && <CollapsedClock active={!isExpanded && !isTucked} />,
     centeredClock: !centerClock && clock,
+    goldPrice: goldEnabled && !preview && !quotaAlert && !batteryAlert && !rainAlert
+      && <CollapsedGoldPrice active={!isExpanded && !isTucked} onOpen={() => onOpenPage("goldPrice")} />,
     offWorkCountdown: offWork.installed && offWork.settings.showCountdown && !preview && !quotaAlert && !batteryAlert
       && <CollapsedCountdown active={!isExpanded && !isTucked} onOpen={() => onOpenPage("offWorkCountdown")} />,
     todoIcon: todoBadge && !preview && !quotaAlert && !batteryAlert && (

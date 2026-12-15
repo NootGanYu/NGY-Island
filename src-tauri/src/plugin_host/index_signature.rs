@@ -28,11 +28,9 @@ fn verify(index: &[u8], signature: &[u8], key: &PublicKey) -> Result<(), &'stati
     key.verify(index, &signature, true).map_err(|_| "Signature does not match index or public key")
 }
 
-/// The updater public key this build ships with; none in a build that cannot update.
-pub(super) fn public_key(app: &tauri::AppHandle) -> Option<String> {
-    let key = app.config().plugins.0.get("updater")?.get("pubkey")?.as_str()?.trim().to_owned();
-    (!key.is_empty()).then_some(key)
-}
+/// Fly Island 3.3.0 signing key, scoped to the official plugin index only.
+/// The application updater is independent and has no upstream endpoints.
+pub(super) const MARKET_PUBLIC_KEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDk4RUEwRTlDNDEyNjQwRDEKUldUUlFDWkJuQTdxbUV4ekFhVmdjN2JEZGZBSVFoT1NmZHlMMjNxZXZkNmNpbzV1VHIrTTZNeE4K";
 
 /// Preserve the usual download order, with a final direct retry even if there is no proxy.
 /// A failed mirror must never be the last chance to fetch the index.

@@ -10,6 +10,7 @@ const URL: &str = "https://github.com/flyl1u/fly-island/releases/download/plugin
 
 #[test]
 fn a_signed_index_passes_and_any_change_fails() {
+    assert!(parse_key(MARKET_PUBLIC_KEY).is_ok());
     let key = parse_key(KEY).unwrap();
     assert!(verify(INDEX, SIGNATURE, &key).is_ok());
     assert!(verify(b"[]\n", SIGNATURE, &key).is_err());

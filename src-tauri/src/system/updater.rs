@@ -113,12 +113,13 @@ mod tests {
             .expect("plugins.updater must deserialize or the app aborts at startup");
 
         assert_eq!(parsed.pubkey, "");
-        assert!(!parsed.endpoints.is_empty());
+        assert!(parsed.endpoints.is_empty());
     }
 
     #[test]
     fn release_overlay_replaces_the_pubkey_placeholder() {
         let mut update_config = shipped_updater_config();
+        update_config["endpoints"] = json!(["https://example.org/latest.json"]);
         update_config["pubkey"] = json!("RWQtest-only-release-public-key");
 
         let parsed: tauri_plugin_updater::Config = serde_json::from_value(update_config)

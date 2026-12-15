@@ -3,7 +3,7 @@
 use keyring::Entry;
 use serde::{Deserialize, Serialize};
 
-const SERVICE: &str = "com.flyisland.app.zcode-coding-plan";
+const SERVICE: &str = "com.ngyisland.shell.dev.zcode-coding-plan";
 const USER: &str = "usage";
 const SETTINGS_ERROR: &str = "zcode_api_key:storage";
 
@@ -54,7 +54,7 @@ fn credential() -> Result<Entry, String> {
 }
 
 pub(crate) fn read_config() -> Result<ApiKeyConfig, String> {
-    match crate::legacy_migration::read_credential_with_fallback(SERVICE, USER) {
+    match crate::legacy_migration::read_credential(SERVICE, USER) {
         Ok(Some(value)) => serde_json::from_str(&value).map_err(|_| SETTINGS_ERROR.to_string()),
         Ok(None) => Ok(ApiKeyConfig::default()),
         Err(_) => Err(SETTINGS_ERROR.to_string()),

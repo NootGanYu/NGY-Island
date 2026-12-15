@@ -7,7 +7,7 @@ use std::{fs, path::Path};
 
 pub(super) const CONFIG_FILE_NAME: &str = "agent-approval.json";
 /// Tried first; a free port is picked when it is taken.
-pub(super) const PREFERRED_PORT: u16 = 47830;
+pub(super) const PREFERRED_PORT: u16 = 47831;
 const TOKEN_BYTES: usize = 32;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

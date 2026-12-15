@@ -1,0 +1,48 @@
+.gold-price-notice {
+  position: absolute;
+  z-index: 10;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 56px);
+  display: flex;
+  gap: var(--space-md);
+  align-items: center;
+  padding: 6px 8px 6px 14px;
+  border-radius: var(--corner-lg);
+  background: #ffda88;
+  color: #31220b;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 24%);
+  font-family: var(--island-font-family);
+  font-size: var(--island-text-size);
+  font-weight: var(--island-text-weight);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.gold-price-notice svg {
+  flex: none;
+  color: inherit;
+}
+
+.gold-price-notice button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.gold-price-notice button:hover {
+  background: rgb(0 0 0 / 10%);
+}
+
+.gold-price-notice button:focus-visible {
+  outline: 2px solid currentColor;
+}

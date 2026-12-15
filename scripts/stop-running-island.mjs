@@ -3,8 +3,7 @@
 // silently, and a running debug build locks the exe that cargo has to relink.
 import { execFileSync } from "node:child_process";
 
-// Keep terminating the executable from the previous installed build during development.
-const IMAGE_NAMES = ["focusd-island.exe", "fly-island.exe"];
+const IMAGE_NAMES = ["ngy-island.exe"];
 const EXIT_TIMEOUT_MS = 5_000;
 const POLL_INTERVAL_MS = 100;
 

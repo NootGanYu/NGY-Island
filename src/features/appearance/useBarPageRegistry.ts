@@ -12,6 +12,7 @@ export function useBarPageRegistry(): BarPageRegistry {
     const native: NativeBarPage[] = [
       ...(installed.battery ? ["battery" as const] : []),
       ...(installed.offWorkCountdown ? ["offWorkCountdown" as const] : []),
+      ...(installed.goldPrice ? ["goldPrice" as const] : []),
       ...(installed.clockWeather ? ["forecast" as const] : []),
     ];
     const nativePluginPages: BarPluginPage[] = PLUGIN_MARKET_ENABLED && installed.externalStorage

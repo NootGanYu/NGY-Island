@@ -1,3 +1,4 @@
+import * as goldPrice from "../sections/goldPrice.ts";
 import { es as screenshotScroll } from "../sections/screenshotScroll.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
 import { aiTools } from "../sections/settings/aiTools.ts";
@@ -291,6 +292,7 @@ const es: Translations = {
       translation: "Traducir",
       battery: "Batería del portátil",
       offWorkCountdown: "Fin de jornada",
+      goldPrice: "Oro",
       history: "Historial de notificaciones",
       forecast: "Clima",
     },
@@ -451,7 +453,7 @@ const es: Translations = {
         },
         format: {
           short: "no reconocido",
-          detail: "La respuesta del equilibrio no fue reconocida; Es posible que Fly Island necesite una actualización.",
+          detail: "La respuesta del equilibrio no fue reconocida; Es posible que ngy-island necesite una actualización.",
         },
       },
       workbuddy: {
@@ -952,6 +954,7 @@ const es: Translations = {
     rainAlerts: "Mostrar avisos de lluvia en la isla",
   },
   externalStorage: externalStorage.es,
+  goldPrice: goldPrice.es,
   offWorkCountdown: {
     title: "Aguanta ahí, fuera del trabajo",
     collapsed: "fuera del trabajo en",
@@ -1194,7 +1197,7 @@ const es: Translations = {
       exported: "Configuración exportada.",
       busy: "Trabajando…",
       confirm: "Esto reemplazará todas las configuraciones actuales y todos. Primero exporte una copia de seguridad de esta computadora.",
-      confirmAgain: "Confirme nuevamente: Fly Island se reiniciará y reemplazará su configuración, todos, notas y preferencias de complementos con esta copia de seguridad.",
+      confirmAgain: "Confirme nuevamente: ngy-island se reiniciará y reemplazará su configuración, todos, notas y preferencias de complementos con esta copia de seguridad.",
       confirmAction: "Continuar importando",
       restartAction: "Reemplazar y reiniciar",
       success: "Importación de configuración completada.",
@@ -1202,9 +1205,9 @@ const es: Translations = {
       missingPlugins: "Reinstale estas versiones de complementos del mercado de complementos. Se han mantenido sus preferencias no secretas:",
       warnings: "Verifique los siguientes elementos:",
       dismiss: "Lo tengo",
-      invalidJson: "Este no es JSON válido. Elija una copia de seguridad de la configuración exportada por Fly Island.",
-      wrongApp: "Esta no es una copia de seguridad de la configuración de Fly Island.",
-      unsupportedVersion: "Esta versión de copia de seguridad o formato de tema heredado no es compatible. Actualice Fly Island o exporte una nueva copia de seguridad de la configuración.",
+      invalidJson: "Este no es JSON válido. Elija una copia de seguridad de la configuración exportada por ngy-island.",
+      wrongApp: "Esta no es una copia de seguridad de la configuración de ngy-island.",
+      unsupportedVersion: "Esta versión de copia de seguridad o formato de tema heredado no es compatible. Actualice ngy-island o exporte una nueva copia de seguridad de la configuración.",
       invalidStructure: "La copia de seguridad está incompleta o contiene datos no válidos. No se importó nada.",
       tooLarge: "La copia de seguridad supera los 256 MB. Exportar nuevamente sin historial del portapapeles.",
       storageUnavailable: "No se pudieron escribir las configuraciones locales. Se intentó restaurar la configuración original. Comprueba el espacio libre y vuelve a intentarlo.",
@@ -1212,7 +1215,7 @@ const es: Translations = {
       failed: "Error en la transferencia de configuración: ",
       clipboardIncluded: "Esta copia de seguridad incluye el historial del portapapeles y reemplazará el historial actual.",
       clipboardExcluded: "Esta copia de seguridad excluye el historial del portapapeles. La historia de esta computadora permanecerá; Se actualizarán las preferencias del portapapeles.",
-      startupFailed: "La recuperación de la configuración no pudo finalizar. Reinicie Fly Island y vuelva a intentarlo.",
+      startupFailed: "La recuperación de la configuración no pudo finalizar. Reinicie ngy-island y vuelva a intentarlo.",
     },
     fileShelf: {
       barMode: "Mostrar archivos en la barra de iconos",
@@ -1241,7 +1244,7 @@ const es: Translations = {
       captureFindApp: "Encuentra una aplicación",
       captureRemove: "Eliminar",
       captureSystem: "Abra la configuración de notificaciones de Windows",
-      captureLocalHint: "Fly Island mantiene hasta 200 notificaciones de aplicaciones seleccionadas en este dispositivo. Administre pancartas y sonidos del sistema en Windows.",
+      captureLocalHint: "ngy-island mantiene hasta 200 notificaciones de aplicaciones seleccionadas en este dispositivo. Administre pancartas y sonidos del sistema en Windows.",
       captureEnable: "Habilitar captura de notificaciones",
       captureSave: "Guardar",
       captureReset: "Reiniciar",
@@ -1441,7 +1444,7 @@ const es: Translations = {
         upToDate: "Todo al día",
         failure: {
           plugin_index_unavailable: "El catálogo de complementos no está publicado o es temporalmente inaccesible. Vuelve a intentarlo más tarde.",
-          plugin_index_incompatible: "El formato del catálogo no es compatible o el complemento necesita una versión más reciente de Fly Island.",
+          plugin_index_incompatible: "El formato del catálogo no es compatible o el complemento necesita una versión más reciente de ngy-island.",
           plugin_not_listed: "Este complemento aún no aparece en la lista. Vuelve a intentarlo más tarde.",
           plugin_package_download_failed: "La descarga falló. Comprueba tu conexión y vuelve a intentarlo.",
           plugin_package_integrity_failed: "La descarga no superó la verificación de tamaño o suma de verificación.",
@@ -1504,6 +1507,7 @@ const es: Translations = {
             name: "Batería del portátil",
             description: "Muestra la carga del portátil en la isla colapsada; ábrela para ver el tiempo restante, la salud de la batería y el historial.",
           },
+          goldPrice: { name: "Precio del oro", description: "Consulta Au99.99 de Shanghái en CNY por gramo, su variación, máximo y mínimo." },
           offWorkCountdown: {
             name: "Cuenta regresiva fuera del trabajo",
             description: "Consulta la cuenta atrás para faltar al trabajo, fin de semana, día de pago y festivos en la isla, con días laborables y salario configurables.",
@@ -1560,7 +1564,7 @@ const es: Translations = {
       detachedSettings: "Ventana de configuración separada",
       detachedSettingsHint: "Cuando está desactivado, la configuración se abre como una página de la isla.",
       trayVisible: "Mostrar icono en el área de notificación",
-      trayVisibleHint: "Restáurelo aquí o inicie Fly Island nuevamente para abrir la configuración",
+      trayVisibleHint: "Restáurelo aquí o inicie ngy-island nuevamente para abrir la configuración",
       traySaveFailed: "No se pudo guardar esta preferencia; el icono puede reaparecer la próxima vez",
       trayUpdateFailed: (reason) => `No se pudo cambiar el ícono de la bandeja: ${reason}`,
       settingsWindowTitle: "Ventana de configuración",
@@ -1886,6 +1890,7 @@ const es: Translations = {
             battery: "Batería del portátil",
             centeredClock: "Reloj centrado",
             offWorkCountdown: "Cuenta atrás de la jornada",
+            goldPrice: "Oro",
           },
           textSample: "Tarea de muestra",
           moveLabel: (name) => `Mover "${name}": arrastre o presione las teclas de flecha izquierda y derecha; la flecha hacia abajo lo saca de la isla`,
@@ -1899,7 +1904,7 @@ const es: Translations = {
       title: "Tamaño y posición",
       opacity: "Opacidad",
       launchAtStartup: "Lanzar al inicio",
-      launchAtStartupDisabledHint: "Las aplicaciones de inicio de Windows han desactivado Fly Island; vuelva a habilitarlo en el Administrador de tareas.",
+      launchAtStartupDisabledHint: "Las aplicaciones de inicio de Windows han desactivado ngy-island; vuelva a habilitarlo en el Administrador de tareas.",
       autoTuck: "Métete hasta el borde cuando esté inactivo",
       autoTuckHint: "Después de un tiempo sin uso, la isla colapsada se desliza hasta la parte superior de la pantalla y muestra solo un borde.",
       neverAutoTuck: "Nunca meta automáticamente",

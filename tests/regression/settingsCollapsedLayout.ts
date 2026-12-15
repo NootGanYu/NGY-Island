@@ -119,5 +119,11 @@ export async function checkCollapsedLayout(check: (condition: unknown, message: 
   await drag("offWorkCountdown", centre(box()));
   check(hiddenOrder() === "offWorkCountdown" && saved().collapsedHidden?.includes("offWorkCountdown"),
     "Dragging the countdown to the hidden box saves only its layout visibility");
+  await act(async () => { setNativePluginInstalled("goldPrice", true); });
+  check(order().endsWith("goldPrice"), "Installing the gold price plugin adds a slot");
+  await drag("goldPrice", centre(box()));
+  check(saved().collapsedHidden?.includes("goldPrice"), "The gold price can be dragged into hidden items");
+  await act(async () => { setNativePluginInstalled("goldPrice", false); });
+  check(!hiddenOrder().includes("goldPrice"), "Uninstalling removes the hidden gold price slot");
   await act(async () => { setNativePluginInstalled("offWorkCountdown", false); setNativePluginInstalled("centeredClock", false); });
 }

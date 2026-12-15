@@ -1,3 +1,4 @@
+import * as goldPrice from "../sections/goldPrice.ts";
 import { ja as screenshotScroll } from "../sections/screenshotScroll.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
 import { aiTools } from "../sections/settings/aiTools.ts";
@@ -291,6 +292,7 @@ const ja: Translations = {
       translation: "翻訳する",
       battery: "ノートPCバッテリー",
       offWorkCountdown: "退勤まで",
+      goldPrice: "金価格",
       history: "通知履歴",
       forecast: "天気",
     },
@@ -451,7 +453,7 @@ const ja: Translations = {
         },
         format: {
           short: "認識されない",
-          detail: "バランス応答が認識されませんでした。 Fly Island にはアップデートが必要な場合があります。",
+          detail: "バランス応答が認識されませんでした。 ngy-island にはアップデートが必要な場合があります。",
         },
       },
       workbuddy: {
@@ -952,6 +954,7 @@ const ja: Translations = {
     rainAlerts: "アイランドに降雨の通知を表示",
   },
   externalStorage: externalStorage.ja,
+  goldPrice: goldPrice.ja,
   offWorkCountdown: {
     title: "ちょっと待ってください、仕事はお休みしてください",
     collapsed: "勤務はお休みです",
@@ -1194,7 +1197,7 @@ const ja: Translations = {
       exported: "構成がエクスポートされました。",
       busy: "働いています…",
       confirm: "これにより、現在の設定と ToDo がすべて置き換えられます。まずこのコンピュータのバックアップをエクスポートします。",
-      confirmAgain: "もう一度確認します。Fly Island が再起動し、設定、ToDo、メモ、プラグインの設定がこのバックアップで置き換えられます。",
+      confirmAgain: "もう一度確認します。ngy-island が再起動し、設定、ToDo、メモ、プラグインの設定がこのバックアップで置き換えられます。",
       confirmAction: "インポートを続行する",
       restartAction: "交換して再起動",
       success: "設定のインポートが完了しました。",
@@ -1202,9 +1205,9 @@ const ja: Translations = {
       missingPlugins: "これらのプラグイン バージョンをプラグイン マーケットから再インストールします。彼らの秘密ではない好みは保持されています。",
       warnings: "次の項目を確認してください。",
       dismiss: "わかりました",
-      invalidJson: "これは有効な JSON ではありません。 Fly Island によってエクスポートされた構成バックアップを選択します。",
-      wrongApp: "これは Fly Island 設定のバックアップではありません。",
-      unsupportedVersion: "このバックアップ バージョンまたは従来のテーマ形式はサポートされていません。 Fly Island を更新するか、新しい構成のバックアップをエクスポートします。",
+      invalidJson: "これは有効な JSON ではありません。 ngy-island によってエクスポートされた構成バックアップを選択します。",
+      wrongApp: "これは ngy-island 設定のバックアップではありません。",
+      unsupportedVersion: "このバックアップ バージョンまたは従来のテーマ形式はサポートされていません。 ngy-island を更新するか、新しい構成のバックアップをエクスポートします。",
       invalidStructure: "バックアップが不完全であるか、無効なデータが含まれています。何も輸入されませんでした。",
       tooLarge: "バックアップが 256 MB を超えています。クリップボード履歴なしで再度エクスポートします。",
       storageUnavailable: "ローカル設定を書き込めませんでした。元の構成の復元が試行されました。空き容量を確認して再試行してください。",
@@ -1212,7 +1215,7 @@ const ja: Translations = {
       failed: "構成の転送に失敗しました: ",
       clipboardIncluded: "このバックアップにはクリップボード履歴が含まれており、現在の履歴と置き換えられます。",
       clipboardExcluded: "このバックアップにはクリップボード履歴は含まれません。このコンピュータの履歴は残ります。クリップボードの設定が更新されます。",
-      startupFailed: "構成のリカバリを完了できませんでした。 Fly Island を再起動して、もう一度試してください。",
+      startupFailed: "構成のリカバリを完了できませんでした。 ngy-island を再起動して、もう一度試してください。",
     },
     fileShelf: {
       barMode: "ファイル棚をアイコンバーに表示",
@@ -1241,7 +1244,7 @@ const ja: Translations = {
       captureFindApp: "アプリを探す",
       captureRemove: "削除",
       captureSystem: "Windowsの通知設定を開く",
-      captureLocalHint: "Fly Island は、このデバイス上の選択したアプリからの通知を最大 200 件保持します。 Windows でシステム バナーとサウンドを管理します。",
+      captureLocalHint: "ngy-island は、このデバイス上の選択したアプリからの通知を最大 200 件保持します。 Windows でシステム バナーとサウンドを管理します。",
       captureEnable: "通知キャプチャを有効にする",
       captureSave: "保存",
       captureReset: "リセット",
@@ -1441,7 +1444,7 @@ const ja: Translations = {
         upToDate: "すべて最新です",
         failure: {
           plugin_index_unavailable: "プラグイン カタログが公開されていないか、一時的にアクセスできません。後でもう一度試してください。",
-          plugin_index_incompatible: "カタログ形式がサポートされていないか、プラグインには Fly Island の新しいバージョンが必要です。",
+          plugin_index_incompatible: "カタログ形式がサポートされていないか、プラグインには ngy-island の新しいバージョンが必要です。",
           plugin_not_listed: "このプラグインはまだリストされていません。後でもう一度試してください。",
           plugin_package_download_failed: "ダウンロードに失敗しました。接続を確認して、もう一度試してください。",
           plugin_package_integrity_failed: "ダウンロードはサイズまたはチェックサムのチェックに失敗しました。",
@@ -1504,6 +1507,7 @@ const ja: Translations = {
             name: "ノートPCバッテリー",
             description: "折りたたんだアイランドにノートPCの残量を表示し、開くと残り時間やバッテリーの状態・履歴グラフを確認できます。",
           },
+          goldPrice: { name: "金価格", description: "上海 Au99.99 のグラム単価（人民元）、騰落率、高値と安値を表示します。" },
           offWorkCountdown: {
             name: "オフワークカウントダウン",
             description: "設定可能な勤務日と給与を使用して、島の休日、週末、給料日、休日へのカウントダウンを確認します。",
@@ -1560,7 +1564,7 @@ const ja: Translations = {
       detachedSettings: "別の設定ウィンドウ",
       detachedSettingsHint: "オフの場合、設定は島のページとして開きます",
       trayVisible: "通知領域にアイコンを表示する",
-      trayVisibleHint: "ここで復元するか、Fly Island を再度起動して設定を開きます",
+      trayVisibleHint: "ここで復元するか、ngy-island を再度起動して設定を開きます",
       traySaveFailed: "この設定を保存できませんでした。アイコンは次回再び表示される可能性があります",
       trayUpdateFailed: (reason) => `トレイアイコンを変更できませんでした: ${reason}`,
       settingsWindowTitle: "設定ウィンドウ",
@@ -1886,6 +1890,7 @@ const ja: Translations = {
             battery: "ノートPCバッテリー",
             centeredClock: "中央時計",
             offWorkCountdown: "退勤までのカウントダウン",
+            goldPrice: "金価格",
           },
           textSample: "サンプルタスク",
           moveLabel: (name) => `「${name}」を移動: ドラッグするか、左右の矢印キーを押します。下矢印を押すと島から外れます`,
@@ -1899,7 +1904,7 @@ const ja: Translations = {
       title: "サイズと位置",
       opacity: "不透明度",
       launchAtStartup: "起動時に起動する",
-      launchAtStartupDisabledHint: "Windows スタートアップ アプリは Fly Island を無効にしました。タスクマネージャーで再度有効にします。",
+      launchAtStartupDisabledHint: "Windows スタートアップ アプリは ngy-island を無効にしました。タスクマネージャーで再度有効にします。",
       autoTuck: "アイドル時は端に押し込む",
       autoTuckHint: "After a while without use, the collapsed island slides up to the top of the screen and shows only an edge.",
       neverAutoTuck: "決して自動的に押し込まないでください",

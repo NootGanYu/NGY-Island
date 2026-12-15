@@ -143,7 +143,9 @@ try {
 
   await act(async () => { saveLegacySettingsUi(true); });
   check(localStorage.getItem(LEGACY_SETTINGS_UI_KEY) === "true" && Boolean(host.querySelector(".settings-sidebar--legacy"))
-    && items().length === 14 // Ten fixed entries after the AI pages merge, plus four installed plugins.
+    && items().length === 15 && !host.querySelector(".settings-search-field__input")
+    && element("[data-category='agents']").textContent === "AI 会话"
+    && element("[data-category='agentConnect']").textContent === "接入 AI 工具"
     && items().every((item) => Boolean(item.querySelector(":scope > svg")) && !item.querySelector(".settings-category-icon"))
     && items().every((item) => item.dataset.category === "plugins" || !item.querySelector(":scope > svg.lucide-puzzle"))
     && Boolean(host.querySelector(".settings-sidebar__item--link > svg:not(.settings-sidebar__external)")),

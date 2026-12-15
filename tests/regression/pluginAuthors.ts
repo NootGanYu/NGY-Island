@@ -44,8 +44,9 @@ export async function checkPluginAuthors(
 ) {
   const idByName = new Map(Object.entries(items).map(([id, item]) => [item.name, id]));
   const wrong = cards.filter((card) => {
-    const contributor = CONTRIBUTED[idByName.get(card.querySelector("h3")?.textContent ?? "") ?? ""];
-    const expected = contributor ? [contributor, "flyl1u"] : ["flyl1u"];
+    const id = idByName.get(card.querySelector("h3")?.textContent ?? "") ?? "";
+    const contributor = CONTRIBUTED[id];
+    const expected = id === "goldPrice" ? ["NootGanYu"] : contributor ? [contributor, "flyl1u"] : ["flyl1u"];
     const list = card.querySelector(`ul[aria-label='${listLabel}']`);
     const links = [...(list?.querySelectorAll<HTMLAnchorElement>("a") ?? [])];
     const names = links.map((link) => link.querySelector(".plugin-author__name")?.textContent);

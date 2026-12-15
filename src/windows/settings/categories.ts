@@ -19,7 +19,7 @@ const ALL_SETTINGS_CATEGORIES = [
 
 /** A page with a fixed name; plugins with a page of their own add `plugin:<id>` ones. */
 export type StaticSettingsCategory = (typeof ALL_SETTINGS_CATEGORIES)[number];
-export type SettingsCategory = StaticSettingsCategory | `plugin:${string}`;
+export type SettingsCategory = StaticSettingsCategory | "agentConnect" | `plugin:${string}`;
 export const SETTINGS_CATEGORIES = ALL_SETTINGS_CATEGORIES;
 
 export type SettingsGroup = "basics" | "features" | "agents";

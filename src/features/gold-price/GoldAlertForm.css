@@ -1,0 +1,113 @@
+.gold-alert-form {
+  --gold-accent: #ffda88;
+  gap: 12px;
+  color: var(--text-2);
+}
+
+.gold-alert-form .gold-price__instrument {
+  color: var(--text-1);
+  margin-right: auto;
+}
+
+.gold-alert-form__prices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16em), 1fr));
+  gap: var(--space-lg);
+}
+
+.gold-alert-form label,
+.gold-alert-form__modes,
+.gold-alert-form__footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.gold-alert-form label {
+  white-space: nowrap;
+  min-width: 0;
+  cursor: pointer;
+  padding: 0 10px;
+  border-radius: var(--corner-md);
+  background: var(--color-white-a06);
+  min-height: 32px;
+}
+
+.gold-alert-form label:focus-within,
+.gold-alert-form button:focus-visible {
+  outline: 1px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.gold-alert-form input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  width: 5em;
+  padding: 4px 0;
+  font: inherit;
+  font-size: var(--island-text-size-display);
+  font-variant-numeric: tabular-nums;
+  border: none;
+  background: transparent;
+  color: var(--text-1);
+  text-align: right;
+  outline: none;
+}
+
+.gold-alert-form input::placeholder {
+  font-size: var(--island-text-size-secondary);
+  color: var(--text-3);
+}
+
+.gold-alert-form__modes {
+  flex-wrap: wrap;
+  gap: var(--space-md);
+}
+
+.gold-alert-form__modes label {
+  min-height: 28px;
+  color: var(--text-1);
+}
+
+.gold-alert-form__modes label:has(input:checked) {
+  background: color-mix(in srgb, var(--gold-accent) 13%, transparent);
+}
+
+.gold-alert-form input[type="checkbox"] {
+  accent-color: var(--gold-accent);
+  cursor: pointer;
+  margin: 0;
+}
+
+.gold-alert-form__footer {
+  justify-content: flex-end;
+}
+
+.gold-alert-form__footer span {
+  margin-right: auto;
+  line-height: 1.4;
+}
+
+.gold-alert-form__footer [role="alert"] {
+  color: var(--color-danger, #ff8686);
+}
+
+.gold-alert-form__footer button {
+  flex: none;
+  background: var(--color-white-a08);
+  border-radius: var(--corner-md);
+  padding: 7px 12px;
+  min-height: 28px;
+  font: inherit;
+  font-weight: var(--island-text-weight);
+  color: var(--text-1);
+}
+
+.gold-alert-form__footer button[type="submit"] {
+  background: var(--gold-accent);
+  color: #302009;
+}
+
+.gold-alert-form__footer button:hover {
+  filter: brightness(1.1);
+}

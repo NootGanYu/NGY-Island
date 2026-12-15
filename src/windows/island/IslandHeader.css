@@ -40,10 +40,14 @@
   position: relative;
   z-index: 2;
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-md);
   min-height: 34px;
+}
+
+.island__header:has(> .island__title) {
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
 }
 
 .island__header--icon-label {
@@ -193,6 +197,11 @@
   /* Green, the colour a battery gauge is read in; nothing else on the header uses it. */
   --dot-color: #8fd9a8;
   --dot-glow: rgba(143, 217, 168, 0.46);
+}
+
+.dot-button--goldPrice {
+  --dot-color: #efbd53;
+  --dot-glow: rgba(239, 189, 83, 0.45);
 }
 
 .dot-button--offWorkCountdown {
