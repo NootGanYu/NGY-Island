@@ -64,6 +64,17 @@ export async function checkBarVisibilityTour({ mount, click, settle, check, resu
     await act(async () => mount());
     await settle(800);
     await click(".island__open-button");
+    const header = document.querySelector<HTMLElement>(".island__header")!;
+    for (const pageButtonStyle of ["icon", "capsule", "iconLabel"] as const) {
+      await patch({ pageButtonStyle, agentStatusEnabled: false });
+      check(!header.querySelector(".island__agent-button, .island__agent-status-icon, .island__title")
+        && header.firstElementChild?.classList.contains("editor-dots")
+        && getComputedStyle(header).gridTemplateColumns.split(" ").length === header.childElementCount,
+      `${pageButtonStyle}: disabling AI removes its status and leaves no placeholder`);
+      await patch({ agentStatusEnabled: true });
+      check(header.querySelector("button.island__agent-button"), `${pageButtonStyle}: enabling AI restores the header button`);
+    }
+    await patch({ pageButtonStyle: fresh.pageButtonStyle });
     await click(".dot-button--clipboard");
     check(!bar("translation") && !bar("shelf") && !bar("battery") && !bar("forecast"), "Fresh bar hides all four conditional icons");
     await wheel();
