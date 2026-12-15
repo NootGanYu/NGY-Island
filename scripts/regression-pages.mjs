@@ -3,6 +3,8 @@ import { SCREENSHOT_SCALING_PAGES } from "./screenshot-scaling-cases.mjs";
 
 /** Each page with the query that starts its automated checks. */
 export const PAGES = [
+  "gold-price.html",
+  "gold-price.html?lang=en",
   "wireless-battery-alerts.html",
   "wireless-battery-alerts.html?lang=en",
   "wireless-battery-dashboard.html",

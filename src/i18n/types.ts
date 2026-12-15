@@ -1,3 +1,4 @@
+import type { GoldPriceText } from "./sections/goldPrice";
 import type { CommonText } from "./sections/common";
 import type { MessagesText } from "./sections/messages";
 import type { QqText } from "./sections/qq";
@@ -63,6 +64,7 @@ export type Translations = {
   forecast: ForecastText;
   externalStorage: ExternalStorageText;
   /** The off-work countdown plugin's panel, collapsed readout and settings. */
+  goldPrice: GoldPriceText;
   offWorkCountdown: OffWorkCountdownText;
 
   /** 截图覆盖层：工具、属性面板与出错提示。 */

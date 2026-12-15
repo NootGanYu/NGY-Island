@@ -102,6 +102,12 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 `media_control/diagnostics.rs` 只读枚举 SMTC 会话及已知播放器进程，复用 `timeline.rs` 的可信时间戳判断和 `win32/process*.rs` 的安全进程查询，文件版本读取封装在 `win32/file_version.rs`。前端 `useMediaDiagnostics.ts` 按打开面板、切换播放器与媒体事件触发五秒节流刷新，独立于媒体轮询；`MediaDiagnosticsCard` 和 `MediaCompatibilitySection` 分别显示面板提示及设置行。无时间线的歌词点击通过 `useMediaState.calibrate` 校准 `trackClock`，不改变播放器状态与 `positionAnchor`。
 - `src-tauri/src/media_plugins/`：网易云精准进度插件的只读探测、固定版本下载校验、显式安装 / 卸载与安装记录；受限提权调用封装在 `win32/media_plugin_elevation.rs`，注册表探测封装在 `win32/media_plugin_registry.rs`。
 
+## 实时金价
+
+可选内置插件 `goldPrice` 沿用原有安装、停用和排列机制，默认未安装。收起栏的价格按钮和展开的金价页都使用 `features/gold-price/`，两个视图共用一个请求和计时器。仅显示报价的组件订阅数据。贴边、页面隐藏、停用、卸载或切到其他页面后，没有订阅者就停止轮询。收起栏隐藏金价后仍可从页签打开。
+
+`src-tauri/src/gold_price.rs` 通过 HTTPS 读取新浪财经沪金 Au99.99 行情，沿用现有代理发现逻辑。按北京时间的常规日盘、夜盘时段每 5 秒请求一次，其余时段每 60 秒一次。此策略不判断节假日。失败时逐步延长间隔至 60 秒。连续 3 分钟没有新报价会标记最近报价，请求失败会标记旧价。没有报价时不显示价格。详情显示源时间，第三方数据可能延迟。
+
 ## 时间与天气及排列预览（2026-11-19）
 
 插件设置放在哪一页由插件目录（`features/plugins/native/catalog.ts` 的 `settings`）声明，`features/plugins/placement.ts` 算出已启用插件的栏目与分组（已安装停用的 AI 工具仍留卡），设置面板、侧栏和插件卡片只读这份结果。内置插件 `clockWeather` 通过 `features/plugins/native` 的安装态启用，并声明独立的时间与天气设置页。`features/weather/` 收口城市与缓存存储、IPC、WMO 纯映射及时间/天气叶子组件；`src-tauri/src/weather/` 封装 Open-Meteo 请求。主窗口 `useCollapsedTodo` 低频预留状态位宽度，自动长度时 `useCollapsedChrome` 测量收起栏里文字以外的部分（状态位、留白、间距），`collapsedTextMeasure` 用画布按收起栏字体量文字，宽度本身由纯函数 `collapsedWidth.ts` 计算。时间的分钟状态留在叶子中，不驱动窗口重渲染。数据与契约见对应文档。

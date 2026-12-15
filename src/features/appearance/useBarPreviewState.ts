@@ -68,7 +68,7 @@ export function useBarPreviewState(settings: IslandSettings, live?: BarPageState
     available: {
       todo: settings.todoEnabled, music: settings.musicEnabled, clipboard: clipboard.enabled,
       shelf: settings.shelfEnabled, translation: settings.translationEnabled,
-      battery: native.battery && battery !== null, offWorkCountdown: native.offWorkCountdown,
+      battery: native.battery && battery !== null, offWorkCountdown: native.offWorkCountdown, goldPrice: native.goldPrice,
       history: captureEnabled, forecast: weather.available,
       qq: messagesOn || settings.mailEnabled || telegram || Object.values(office).some(Boolean) || registry.hasPluginMessages,
       ...Object.fromEntries((registry.plugins ?? []).map((plugin) => [plugin.page, plugin.enabled])),

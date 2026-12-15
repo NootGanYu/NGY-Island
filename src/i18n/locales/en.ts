@@ -1,3 +1,4 @@
+import * as goldPrice from "../sections/goldPrice.ts";
 import { en as deviceBattery } from "../sections/deviceBattery.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
 import type { Translations } from "../types";
@@ -56,6 +57,7 @@ const en: Translations = {
   deviceBattery,
   forecast: forecast.en,
   externalStorage: externalStorage.en,
+  goldPrice: goldPrice.en,
   offWorkCountdown: offWorkCountdown.en,
 
   screenshot: screenshot.en,

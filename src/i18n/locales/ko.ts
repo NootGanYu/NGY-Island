@@ -1,3 +1,4 @@
+import * as goldPrice from "../sections/goldPrice.ts";
 import { ko as screenshotScroll } from "../sections/screenshotScroll.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
 import { aiTools } from "../sections/settings/aiTools.ts";
@@ -291,6 +292,7 @@ const ko: Translations = {
       translation: "번역하다",
       battery: "노트북 배터리",
       offWorkCountdown: "퇴근까지",
+      goldPrice: "금 시세",
       history: "알림 기록",
       forecast: "날씨",
     },
@@ -952,6 +954,7 @@ const ko: Translations = {
     rainAlerts: "아일랜드에 강수 알림 표시",
   },
   externalStorage: externalStorage.ko,
+  goldPrice: goldPrice.ko,
   offWorkCountdown: {
     title: "조금만 참아, 퇴근해",
     collapsed: "퇴근 후",
@@ -1504,6 +1507,7 @@ const ko: Translations = {
             name: "노트북 배터리",
             description: "접힌 아일랜드에 노트북 잔량을 표시하고, 열면 남은 시간·배터리 상태·충전 기록 그래프를 확인할 수 있습니다.",
           },
+          goldPrice: { name: "금 시세", description: "상하이 Au99.99의 그램당 위안화 가격, 등락률 및 고가와 저가를 확인합니다." },
           offWorkCountdown: {
             name: "퇴근 카운트다운",
             description: "구성 가능한 근무일과 급여를 통해 퇴근 시간, 주말, 월급날, 섬 휴일까지의 카운트다운을 확인하세요.",
@@ -1886,6 +1890,7 @@ const ko: Translations = {
             battery: "노트북 배터리",
             centeredClock: "중앙 시계",
             offWorkCountdown: "퇴근 카운트다운",
+            goldPrice: "금 시세",
           },
           textSample: "샘플 작업",
           moveLabel: (name) => `"${name}" 이동: 드래그하거나 왼쪽 및 오른쪽 화살표 키를 누릅니다. 아래쪽 화살표를 누르면 섬 밖으로 나옵니다.`,

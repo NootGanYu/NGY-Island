@@ -4,6 +4,7 @@ import relayIcon from "../../../assets/plugins/relay.svg";
 import appleMusicLyricsIcon from "../../../assets/plugins/apple-music-lyrics.svg";
 import windowTopmostIcon from "../../../assets/plugins/window-topmost.svg";
 import screenshotIcon from "../../../assets/plugins/screenshot.svg";
+import goldPriceIcon from "../../../assets/plugins/gold-price.svg";
 import batteryIcon from "../../../assets/plugins/battery.svg";
 import dingtalkIcon from "../../../assets/brands/dingtalk.svg";
 import feishuIcon from "../../../assets/brands/feishu.svg";
@@ -53,6 +54,7 @@ const APP_ICONS: Readonly<Record<MarketPluginId, string>> = {
   "eye-care": eyeCareIcon,
   "wireless-battery": wirelessBatteryIcon,
   offWorkCountdown: offWorkCountdownIcon,
+  goldPrice: goldPriceIcon,
   "externalStorage": externalStorageIcon,
 };
 

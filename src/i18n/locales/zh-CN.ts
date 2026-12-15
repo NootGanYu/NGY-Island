@@ -1,3 +1,4 @@
+import * as goldPrice from "../sections/goldPrice.ts";
 import { zhCN as deviceBattery } from "../sections/deviceBattery.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
 import type { Translations } from "../types";
@@ -59,6 +60,7 @@ const zhCN: Translations = {
   deviceBattery,
   forecast: forecast.zhCN,
   externalStorage: externalStorage.zhCN,
+  goldPrice: goldPrice.zhCN,
   offWorkCountdown: offWorkCountdown.zhCN,
 
   screenshot: screenshot.zhCN,

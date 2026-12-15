@@ -1,3 +1,4 @@
+import * as goldPrice from "../sections/goldPrice.ts";
 import { es as screenshotScroll } from "../sections/screenshotScroll.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
 import { aiTools } from "../sections/settings/aiTools.ts";
@@ -291,6 +292,7 @@ const es: Translations = {
       translation: "Traducir",
       battery: "Batería del portátil",
       offWorkCountdown: "Fin de jornada",
+      goldPrice: "Oro",
       history: "Historial de notificaciones",
       forecast: "Clima",
     },
@@ -952,6 +954,7 @@ const es: Translations = {
     rainAlerts: "Mostrar avisos de lluvia en la isla",
   },
   externalStorage: externalStorage.es,
+  goldPrice: goldPrice.es,
   offWorkCountdown: {
     title: "Aguanta ahí, fuera del trabajo",
     collapsed: "fuera del trabajo en",
@@ -1504,6 +1507,7 @@ const es: Translations = {
             name: "Batería del portátil",
             description: "Muestra la carga del portátil en la isla colapsada; ábrela para ver el tiempo restante, la salud de la batería y el historial.",
           },
+          goldPrice: { name: "Precio del oro", description: "Consulta Au99.99 de Shanghái en CNY por gramo, su variación, máximo y mínimo." },
           offWorkCountdown: {
             name: "Cuenta regresiva fuera del trabajo",
             description: "Consulta la cuenta atrás para faltar al trabajo, fin de semana, día de pago y festivos en la isla, con días laborables y salario configurables.",
@@ -1886,6 +1890,7 @@ const es: Translations = {
             battery: "Batería del portátil",
             centeredClock: "Reloj centrado",
             offWorkCountdown: "Cuenta atrás de la jornada",
+            goldPrice: "Oro",
           },
           textSample: "Tarea de muestra",
           moveLabel: (name) => `Mover "${name}": arrastre o presione las teclas de flecha izquierda y derecha; la flecha hacia abajo lo saca de la isla`,

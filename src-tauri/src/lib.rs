@@ -6,6 +6,7 @@ mod clipboard_window;
 mod config_transfer;
 mod file_icons;
 mod file_shelf;
+mod gold_price;
 mod holidays;
 mod island;
 mod lyrics;
@@ -176,6 +177,7 @@ pub fn run() {
             ; clipboard_window
             ; app_log
             ; config_transfer
+            ; gold_price
             ; weather
             ; screenshot
             ; holidays

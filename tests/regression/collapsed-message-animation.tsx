@@ -18,7 +18,7 @@ import type { MessageSource } from "../../src/features/messages/messagePreview";
 import type { MediaState } from "../../src/features/media/api";
 import type { AgentSession } from "../../src/features/agent-status/session";
 import { MAIL_OTP_ENABLED } from "../../src/features/releaseFlags.ts";
-import { setNativePluginInstalled } from "../../src/features/plugins/native";
+import { checkCollapsedPlugins } from "./checkCollapsedPlugins";
 import { checkCoverTransitions } from "./collapsed-message-cover";
 
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: true });
@@ -54,6 +54,7 @@ let mail: MailSnapshot = {
 };
 mockIPC((command, payload) => {
   commands.push(command);
+  if (command === "get_gold_quote") return { price: 798.11, prevClose: 797.51, high: 801, low: 788, quotedAt: Date.now() };
   const args = (payload ?? {}) as Record<string, unknown>;
   if (command === "copy_mail_otp") { copiedCodes.push(String(args.code)); return; }
   if (command === "request_qq_notification_access") return "allowed";
@@ -122,7 +123,7 @@ function Fixture() {
     <IslandShell expandedCtrlDrag={true} qqNotifications={qq} wechatReminders={wechat} qqMail={qqMail} preview={preview} notice={notice} batteryDisplay="percent" batteryReadoutStyle="inverted"
       mode={mode} page="todo" expandedHeight={306} isTucked={tucked} tuckStyle="edge" topEdgeShoulders={false} positionLocked={false} isDetached={true} showTitle={title} brandText={title ? "fly-island" : null} pendingText={null}
       showCollapsedText={true} collapsedTaskTitle={task ?? `剩余${count}个待办`} collapsedTodoCount={null} agentSession={agent} activeAgentSessionCount={agentCount}
-      collapsedItem={music ? "lyrics" : agent ? "agent" : "todo"} collapsedLayout={["pulse", "text", "mail", "shelf", "music", "agents", ...(countdownHidden ? [] : ["offWorkCountdown" as const])]} collapsedCover={music ? "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" : null} lyricsSettings={{ lyricsFolder: "", lyricsOnline: false, lyricsOffsetMs: 0 }}
+      collapsedItem={music ? "lyrics" : agent ? "agent" : "todo"} collapsedLayout={["pulse", "text", "mail", "shelf", "music", "agents", "goldPrice", ...(countdownHidden ? [] : ["offWorkCountdown" as const])]} collapsedCover={music ? "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" : null} lyricsSettings={{ lyricsFolder: "", lyricsOnline: false, lyricsOffsetMs: 0 }}
       pageBar={{ bar: ["todo", "music", "clipboard", "shelf", "qq"], drawer: [], hasDrawer: false, onReorder: () => {}, onMove: () => {} }}
       pageButtonStyle="capsule"
       material="classic" nativeGlassState="disabled" agentVisualState="idle" agentStatusLabel="AI Agent 空闲或已完成"
@@ -186,13 +187,8 @@ async function runChecks() {
   try {
     check(incoming().textContent?.includes("剩余3个待办"), "初始待办直接可读，无首次闪动");
     await checkCoverTransitions({ changeMusic, changeAlert, notify: () => notify("qq"), settle, summary, incoming, button, check });
-    await update(() => { setNativePluginInstalled("offWorkCountdown", true); });
-    const countdown = () => document.querySelector<HTMLButtonElement>(".island__status-slot .off-work-countdown__collapsed");
-    await update(() => countdown()?.click());
-    check(openedPage === "offWorkCountdown" && !button().contains(countdown()), "倒计时使用独立布局位并可打开插件页");
-    await update(() => hideCountdown(true));
-    check(!countdown(), "隐藏布局位后岛上不渲染倒计时");
-    await update(() => { setNativePluginInstalled("offWorkCountdown", false); hideCountdown(false); openedPage = null; });
+    await checkCollapsedPlugins(update, check, commands, () => openedPage, hideCountdown, button);
+    openedPage = null;
     const width = document.querySelector(".island")!.getBoundingClientRect().width;
     await notify("qq", true);
     check(summary().children.length === 2 && summary().firstElementChild?.textContent?.includes("剩余3个待办"), "待办退场时保留原文字");

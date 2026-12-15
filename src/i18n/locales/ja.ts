@@ -1,3 +1,4 @@
+import * as goldPrice from "../sections/goldPrice.ts";
 import { ja as screenshotScroll } from "../sections/screenshotScroll.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
 import { aiTools } from "../sections/settings/aiTools.ts";
@@ -291,6 +292,7 @@ const ja: Translations = {
       translation: "翻訳する",
       battery: "ノートPCバッテリー",
       offWorkCountdown: "退勤まで",
+      goldPrice: "金価格",
       history: "通知履歴",
       forecast: "天気",
     },
@@ -952,6 +954,7 @@ const ja: Translations = {
     rainAlerts: "アイランドに降雨の通知を表示",
   },
   externalStorage: externalStorage.ja,
+  goldPrice: goldPrice.ja,
   offWorkCountdown: {
     title: "ちょっと待ってください、仕事はお休みしてください",
     collapsed: "勤務はお休みです",
@@ -1504,6 +1507,7 @@ const ja: Translations = {
             name: "ノートPCバッテリー",
             description: "折りたたんだアイランドにノートPCの残量を表示し、開くと残り時間やバッテリーの状態・履歴グラフを確認できます。",
           },
+          goldPrice: { name: "金価格", description: "上海 Au99.99 のグラム単価（人民元）、騰落率、高値と安値を表示します。" },
           offWorkCountdown: {
             name: "オフワークカウントダウン",
             description: "設定可能な勤務日と給与を使用して、島の休日、週末、給料日、休日へのカウントダウンを確認します。",
@@ -1886,6 +1890,7 @@ const ja: Translations = {
             battery: "ノートPCバッテリー",
             centeredClock: "中央時計",
             offWorkCountdown: "退勤までのカウントダウン",
+            goldPrice: "金価格",
           },
           textSample: "サンプルタスク",
           moveLabel: (name) => `「${name}」を移動: ドラッグするか、左右の矢印キーを押します。下矢印を押すと島から外れます`,
