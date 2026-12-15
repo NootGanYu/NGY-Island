@@ -1,7 +1,7 @@
 /** The collapsed island's own text when nothing else claims it, and what "todos left" shows. */
 
 export const IDLE_TEXT_MAX_LENGTH = 40;
-export const DEFAULT_IDLE_LABEL = "fly-island";
+export const DEFAULT_IDLE_LABEL = "ngy-island";
 
 export const TODO_PENDING_DISPLAYS = ["pendingCount", "idleText"] as const;
 export type TodoPendingDisplay = (typeof TODO_PENDING_DISPLAYS)[number];
@@ -25,7 +25,7 @@ export function idleLabel(idleText: string): string {
 type IdleTextState = { showTitle: boolean; idleText: string; todoPendingDisplay: TodoPendingDisplay };
 
 /**
- * What the bar shows besides the item: `brand` is the title text (the "fly-island" title when
+ * What the bar shows besides the item: `brand` is the title text (the "ngy-island" title when
  * `showTitle` is on, a custom idle text even when it is off, but only while nothing else is
  * shown), and `pending` replaces the "N todos left" line when the user chose the idle text for it.
  * Saved settings without the new fields behave as before: no custom text, the count.

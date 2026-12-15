@@ -328,7 +328,7 @@ pub(super) fn claude_code_status_hook_entry(script_path: &Path, phase: &str) -> 
     )
 }
 
-/// The session script (fly-island-agent-session.ps1) for SessionStart (`start`) or SessionEnd (`end`).
+/// The session script (ngy-island-agent-session.ps1) for SessionStart (`start`) or SessionEnd (`end`).
 pub(super) fn claude_code_session_hook_entry(script_path: &Path, event: &str) -> Value {
     claude_code_hook_entry(
         "powershell.exe",
@@ -364,7 +364,7 @@ mod tests {
 
     #[test]
     fn running_hook_passes_script_path_as_unquoted_argument() {
-        let path = Path::new(r"C:\Users\a b\fly-island-agent-running.cmd");
+        let path = Path::new(r"C:\Users\a b\ngy-island-agent-running.cmd");
         let entry = claude_code_running_hook_entry(path);
         let args = entry["hooks"][0]["args"].as_array().unwrap();
 
@@ -373,7 +373,7 @@ mod tests {
             &vec![
                 json!("/d"),
                 json!("/c"),
-                json!(r"C:\Users\a b\fly-island-agent-running.cmd"),
+                json!(r"C:\Users\a b\ngy-island-agent-running.cmd"),
                 json!("claudeCode"),
             ]
         );
@@ -382,8 +382,8 @@ mod tests {
 
     #[test]
     fn only_waiting_notifications_save_their_input() {
-        let running = Path::new(r"C:\fly-island-agent-running.cmd");
-        let status = Path::new(r"C:\fly-island-agent-status.ps1");
+        let running = Path::new(r"C:\ngy-island-agent-running.cmd");
+        let status = Path::new(r"C:\ngy-island-agent-status.ps1");
         let mut hooks = Map::new();
         install_claude_code_hook_events(&mut hooks, claude_code_hook_entries(running, status));
 
@@ -412,15 +412,15 @@ mod tests {
         assert!(hooks["SessionEnd"][0]["hooks"][0].get("async").is_none());
         assert!(hooks["SessionStart"][0]["hooks"][0]["args"][4]
             .as_str()
-            .is_some_and(|path| path.ends_with("fly-island-agent-session.ps1")));
+            .is_some_and(|path| path.ends_with("ngy-island-agent-session.ps1")));
         assert_eq!(last_arg("PermissionRequest"), Some(json!("notification")));
         assert!(hooks["PermissionRequest"][0].get("matcher").is_none());
     }
 
     #[test]
     fn approval_hook_sits_beside_the_status_hook_and_repair_replaces_it() {
-        let running = Path::new(r"C:\fly-island-agent-running.cmd");
-        let status = Path::new(r"C:\fly-island-agent-status.ps1");
+        let running = Path::new(r"C:\ngy-island-agent-running.cmd");
+        let status = Path::new(r"C:\ngy-island-agent-status.ps1");
         let approval = |port: u16| ApprovalHook {
             url: format!("http://127.0.0.1:{port}/claude/permission-request"),
             question_url: Some(format!("http://127.0.0.1:{port}/claude/ask-user-question")),

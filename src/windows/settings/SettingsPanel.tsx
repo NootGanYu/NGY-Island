@@ -7,6 +7,8 @@ import { ClipboardSettingsPage } from "./ClipboardSettingsPage";
 import { LayoutEditor } from "./LayoutEditor";
 import { MusicSettingsPage } from "./MusicSettingsPage";
 import { MessagesSettingsPage } from "./MessagesSettingsPage";
+import { useLegacySettingsUi } from "./legacyUi";
+import { BasicPluginCards } from "./BasicPluginCards";
 import { PluginsSettingsPage } from "./PluginsSettingsPage";
 import { DeviceBatterySettings } from "../../features/device-battery/DeviceBatterySettings";
 import { standalonePages } from "../../features/plugins/placement.ts";
@@ -92,6 +94,7 @@ export function SettingsPanel({
 }) {
   const { locale, setLocale } = useLocale();
   const t = useTranslation();
+  const classic = useLegacySettingsUi();
   const setSettings = onSettingsChange;
   const onPreview = useSettingsPanelPreview(standalone);
   const updateFeatureSettings: PluginSettingsPageProps["onSettingsChange"] = (next) => {
@@ -111,9 +114,11 @@ export function SettingsPanel({
     [pluginPages],
   );
   const revealSetting = useCallback((target: SettingsSearchTarget) => {
-    setSearchTarget(target);
-    setCategory(target.category);
-  }, []);
+    const tool = classic && target.category === "agents" && /^(builtin|native|package):/.test(target.anchor ?? "");
+    const page = tool ? "agentConnect" : target.category;
+    setSearchTarget({ ...target, category: page });
+    setCategory(page);
+  }, [classic]);
   const openPluginSettings = useOpenPluginSettings(setCategory, revealSetting);
 
   const pageFor = (entry: SettingsCategory, indexing = false) => {
@@ -149,12 +154,16 @@ export function SettingsPanel({
         {entry === "translation" && <TranslationSettingsPage settings={settings} onSettingsChange={updateFeatureSettings} onPreview={onPreview} />}
         {entry === "clipboard" && <ClipboardSettingsPage settings={settings} onSettingsChange={updateFeatureSettings} />}
         {entry === "music" && <MusicSettingsPage settings={settings} onSettingsChange={updateFeatureSettings} standalone={standalone} />}
-        {entry === "agents" && <AgentSettingsPage settings={settings} onSettingsChange={updateFeatureSettings}
+        {(entry === "agents" || entry === "agentConnect") && <AgentSettingsPage
+          section={classic && !indexing ? (entry === "agents" ? "sessions" : "tools") : "all"} settings={settings} onSettingsChange={updateFeatureSettings}
           placed={placed} target={indexing ? null : searchTarget} indexing={indexing}
           onReveal={revealSetting} onOpenMarket={() => changeCategory("plugins")} />}
         {pluginPage && CustomPage && <CustomPage settings={settings} onSettingsChange={setSettings} onPreview={onPreview} liveBarState={liveBarState} />}
         {pluginPage && <PluginPageGroups page={pluginPage.category} />}
-        {entry === "plugins" && <PluginsSettingsPage settings={settings} onSettingsChange={setSettings} onOpenSettings={openPluginSettings} />}
+        {entry === "plugins" && <PluginsSettingsPage settings={settings} onSettingsChange={setSettings} onOpenSettings={openPluginSettings}>
+          {!indexing && <BasicPluginCards settings={settings} onSettingsChange={updateFeatureSettings}
+            qq={qqNotifications} wechat={wechatReminders} onOpen={setCategory} />}
+        </PluginsSettingsPage>}
         {entry === "about" && <AboutSettingsPage />}
       </>
     );

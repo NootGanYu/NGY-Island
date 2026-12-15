@@ -10,6 +10,8 @@ function hasExistingProfile(): boolean {
     const storage = window.localStorage;
     for (let index = 0; index < storage.length; index++) {
       const key = storage.key(index);
+      // The earlier empty shell used the same WebView profile but no Fly module settings.
+      if (key?.startsWith("fly-island-shell.")) continue;
       if (key && (key.startsWith("fly-island-") || isLegacyStorageKey(key))) return true;
     }
     return false;

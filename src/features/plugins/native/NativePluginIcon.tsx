@@ -1,3 +1,4 @@
+import { CalendarDays, CloudSun } from "lucide-react";
 import centeredClockIcon from "../../../assets/plugins/centered-clock.svg";
 import relayIcon from "../../../assets/plugins/relay.svg";
 import appleMusicLyricsIcon from "../../../assets/plugins/apple-music-lyrics.svg";
@@ -63,7 +64,11 @@ export function hasPluginAppIcon(id: string): id is MarketPluginId {
 }
 
 /** A plugin's square app tile, rounded like the WeChat and Agent icons. */
-export function NativePluginIcon({ id, size = 16, className = "" }: { id: MarketPluginId; size?: number; className?: string }) {
+export function NativePluginIcon({ id, size = 16, className = "", classic = false }: { id: MarketPluginId; classic?: boolean; size?: number; className?: string }) {
+  if (classic && id === "calendarMarks") return <span className={`native-plugin-icon native-plugin-icon--calendar ${className}`.trim()}
+    style={{ width: size, height: size }} aria-hidden="true"><CalendarDays size={size * 0.72} strokeWidth={1.5} /></span>;
+  if (classic && id === "clockWeather") return <span className={`native-plugin-icon native-plugin-icon--weather ${className}`.trim()}
+    style={{ width: size, height: size }} aria-hidden="true"><CloudSun size={size * 0.72} strokeWidth={1.5} /></span>;
   const round = ROUND_ICONS.has(id) ? " native-plugin-icon--round" : "";
   return <img className={`native-plugin-icon${round} ${className}`.trim()} src={APP_ICONS[id]} alt="" aria-hidden="true"
     data-plugin-icon={id} width={size} height={size} draggable={false} />;

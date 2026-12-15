@@ -16,9 +16,9 @@ if defined FLY_ISLAND_AGENT_STATUS_DIR (
   set "STATUS_DIR=%FLY_ISLAND_AGENT_STATUS_DIR%"
 ) else (
   if defined APPDATA (
-    set "STATUS_DIR=%APPDATA%\com.flyisland.app"
+    set "STATUS_DIR=%APPDATA%\com.ngyisland.shell.dev"
   ) else (
-    set "STATUS_DIR=%LOCALAPPDATA%\com.flyisland.app"
+    set "STATUS_DIR=%LOCALAPPDATA%\com.ngyisland.shell.dev"
   )
 )
 

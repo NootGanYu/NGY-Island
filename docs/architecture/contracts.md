@@ -1,5 +1,11 @@
 # 对外契约清单
 
+## ngy-island Windows 开发版契约
+
+本节优先于下文保留的上游契约。应用名与 Windows 自启动项为 `ngy-island`，标识为 `com.ngyisland.shell.dev`。AI 工具脚本使用 `ngy-island-agent-` 前缀，审批端口优先使用 47831。启动时不接管其他产品的旧目录、自启项、凭据、回复标记或钩子。仅显式配置导入保留原备份兼容性。
+
+窗口标签、事件、命令、WebView 键名及插件清单文件名沿用上游协议。应用更新地址为空，原版插件市场的公钥只用于验证插件目录，安装包的 SHA-256 与大小仍由原版宿主校验。
+
 ## 配置备份 / Configuration backup（2026-11-19，issue #87）
 
 备份文件默认名 `fly-island-config-YYYY-MM-DD.json`，UTF-8 JSON：`{ app: "fly-island", formatVersion: 1, exportedAt: "<ISO 8601>", appVersion: "<版本>", localStorage: { "<key>": "<原始字符串>" }, files: { launchAtStartup, agents, plugins, clipboard, data, assets } }`。不同 app、未知版本、缺字段 / 错类型或未知文件均拒绝，不将旧外观主题当备份。总文件上限 256 MiB。

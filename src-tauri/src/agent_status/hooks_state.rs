@@ -74,8 +74,7 @@ pub(super) fn codex_hooks_state(
     let Some(config) = config_toml else {
         return HookInstallState::NotInstalled;
     };
-    // Normalize a managed block written before the rename before comparing it with this build.
-    let config = normalize_windows_line_endings(&legacy_migration::normalize_hook_text(config));
+    let config = normalize_windows_line_endings(config);
     let holds = |async_start: bool| {
         let expected = build_codex_hook_block(running_script_path, status_script_path, async_start);
         config.contains(&normalize_windows_line_endings(&expected))

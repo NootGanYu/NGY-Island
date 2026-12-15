@@ -51,12 +51,6 @@ pub fn run() {
     system::startup::note_launch();
     let verification_identifier = notification_diagnostics::verification_identifier();
     let isolated = verification_identifier.is_some();
-    // Migrate the old app-data roots before Tauri creates its first WebView; if that fails, stop
-    // here rather than let Tauri create empty new ones (the next launch retries).
-    // A verification instance already has its own roots and must leave real startup entries alone.
-    if !isolated && !legacy_migration::run() {
-        return;
-    }
     media_plugins::handle_startup();
     agent_status::uninstall::handle_startup();
     let mut context = tauri::generate_context!();
@@ -151,10 +145,8 @@ pub fn run() {
                 eprintln!("failed to initialize plugins: {error}");
             }
             app_log::record_plugins(app.handle());
-            agent_status::reply_marker::init();
             agent_status::workbuddy_connection::init(app.handle());
             if !isolated {
-                agent_status::hook_migration::repair_legacy_hooks(app.handle());
                 system::startup::repair_registration();
             }
             Ok(())
@@ -208,7 +200,7 @@ pub fn run() {
             })
         });
     if let Err(error) = result {
-        eprintln!("error while running Fly Island: {error}");
+        eprintln!("error while running ngy-island: {error}");
         std::process::exit(1);
     }
 }

@@ -1,5 +1,13 @@
 # 架构总览
 
+## ngy-island Windows 开发分支
+
+本分支直接基于 Fly Island 3.7.0 的原版主窗口、透明浮岛、托盘和设置窗口。经典插件页沿用 3.3.0 的卡片、顺序和图标。保留 3.7.0 的安装进度和签名校验。下文上游架构中涉及发行、跨产品迁移和命名的内容以本节及 [契约](contracts.md) 为准。
+
+`SettingsPanel` 将原有控制器交给 `BasicPluginCards`，通过 `PluginMarketCard` 统一安装、启停、卸载与设置跳转。待办、音乐、翻译、文件中转、邮箱和 AI 状态使用原有设置字段，剪贴板、QQ、微信和 Windows 通知捕获调用各自的原生控制器。具体功能保留在原功能模块中，基础插件随宿主编译。打包型插件继续使用原版进程和签名协议。未引入第二套 SDK。
+
+Windows 原生实现与上一版跨平台实验分支 `codex/windows-foundation-fixes` 分开维护。此分支尚无 macOS 宿主。
+
 本文描述 Fly Island 的运行时架构、目标代码结构、从现有文件到目标位置的迁移映射，以及对外契约清单。编码规则见 [AGENTS.md](../../AGENTS.md)、[src/AGENTS.md](../../src/AGENTS.md) 和 [src-tauri/AGENTS.md](../../src-tauri/AGENTS.md)，历史迁移步骤见 [refactor-plan.md](../archive/architecture/refactor-plan.md)，插件 API v1 架构见 [plugins.md](plugins.md)（进程树清理由 `win32/process_job.rs` 封装）。
 
 ## 运行时架构

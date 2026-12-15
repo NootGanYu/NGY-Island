@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   NATIVE_PLUGINS, setNativePluginEnabled, setNativePluginInstalled, useNativePluginStates, type NativePluginId,
 } from "../../features/plugins";
@@ -14,7 +14,7 @@ import { updateScreenshotSettings } from "../../features/screenshot/useScreensho
 import { loadScreenshotSettings } from "../../features/screenshot/storage";
 import { setClockWeatherSettings } from "../../features/weather";
 import { COMING_SOON_MARKET_IDS, isNativePluginId, MARKET_PACKAGES, PACKAGED_MARKET_PLUGINS, type PackagedMarketId } from "../../features/plugins/native/catalog";
-import { PluginIcon } from "../../features/plugins/PluginIcon";
+import { NativePluginIcon } from "../../features/plugins/native";
 import type { PlacedPlugin } from "../../features/plugins/placement.ts";
 import { usePlacedPlugins } from "../../features/plugins/usePlacedPlugins";
 import { usePluginUpdates } from "../../features/plugins/usePluginUpdates";
@@ -27,12 +27,20 @@ import { isJobActive } from "../../features/plugins/jobs.ts";
 import { listedMarketCards, orderMarketCards } from "../../features/plugins/marketOrder.ts";
 import { useTranslation } from "../../i18n";
 import { PluginMarketCard } from "./PluginMarketCard";
+import { useLegacySettingsUi } from "./legacyUi";
 import "./PluginMarket.css";
 
 const TOPMOST_SETTINGS = { id: "window-topmost", native: "window-topmost", category: "plugin:window-topmost", actionsCategory: "plugin:window-topmost", standalone: true } as const;
 
-const MARKET_CARDS = [...NATIVE_PLUGINS, ...PACKAGED_MARKET_PLUGINS];
+// Match the first three rows of the 3.3 market without reordering settings groups or providers.
+const FIRST_ROWS: readonly NativePluginId[] = ["dingtalk", "feishu", "wecom", "cursor", "kimiCode", "zcode", "hermes", "calendarMarks", "clockWeather"];
+const MARKET_CARDS = [
+  ...FIRST_ROWS.flatMap((id) => NATIVE_PLUGINS.filter((item) => item.id === id)),
+  ...NATIVE_PLUGINS.filter((item) => !FIRST_ROWS.includes(item.id)),
+  ...PACKAGED_MARKET_PLUGINS,
+];
 type PluginMarketProps = {
+  children?: ReactNode;
   settings: IslandSettings;
   onSettingsChange: (settings: IslandSettings) => void;
   /** Goes to the page, and group, a plugin's settings were placed on. */
@@ -43,7 +51,8 @@ type PluginMarketProps = {
  * The built-in plugins as square cards, installed ones first: icon and name, the authors, a short
  * pitch and installation controls. No plugin's settings are drawn here; each card links to where they were placed.
  */
-export function PluginMarket({ settings, onSettingsChange, onOpenSettings }: PluginMarketProps) {
+export function PluginMarket({ settings, onSettingsChange, onOpenSettings, children }: PluginMarketProps) {
+  const classic = useLegacySettingsUi();
   const text = useTranslation().settings.plugins;
   const t = text.market;
   const placed = usePlacedPlugins();
@@ -121,7 +130,7 @@ export function PluginMarket({ settings, onSettingsChange, onOpenSettings }: Plu
   const activeIds = new Set(Object.values(jobs).filter(isJobActive).map((job) => job.id));
   const cards = orderMarketCards(listedMarketCards(MARKET_CARDS, isCardInstalled), isCardInstalled, activeIds, shown);
   if (cards.map(({ id }) => id).join() !== shown.join()) setShown(cards.map(({ id }) => id));
-  return <section className="plugin-market" aria-label={t.title}>
+  return <section className={classic ? "plugin-market plugin-market--classic" : "plugin-market"} aria-label={t.title}>
     <header className="plugin-market__header">
       <p className="plugin-market__hint">{t.hint}</p>
       {packagesInstalled.length > 0 && <p className="plugin-market__updates" role="status">
@@ -167,8 +176,8 @@ export function PluginMarket({ settings, onSettingsChange, onOpenSettings }: Plu
           else if (isInstalled) setNativePluginInstalled(id, false);
           else install(id);
         };
-        return <PluginMarketCard key={id} name={item.name} description={item.description} accent={accent} authors={authors}
-          icon={<PluginIcon id={id} size={44} className="plugin-card__tile" />}
+        return <PluginMarketCard classic={classic} key={id} name={item.name} description={item.description} accent={accent} authors={authors}
+          icon={<NativePluginIcon id={id} classic={classic} size={44} className="plugin-card__tile" />}
           onOpenSettings={target && isInstalled ? () => onOpenSettings(target) : undefined}
           update={!isNative && version ? { version, onUpdate: () => updatePackage(id) } : undefined}
           installed={isInstalled} enabled={isEnabled} inDevelopment={inDevelopment} comingSoon={comingSoon}
@@ -177,6 +186,7 @@ export function PluginMarket({ settings, onSettingsChange, onOpenSettings }: Plu
           onRetry={!comingSoon && !isNative && job?.phase === "failed" ? () => changePackage(id, job.error === "plugin_uninstall_failed") : undefined}
           onToggle={toggle} onChangeInstallation={changeInstallation} />;
       })}
+      {children}
     </ul>
   </section>;
 }

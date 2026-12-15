@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::legacy_migration;
 
-const SERVICE: &str = "com.flyisland.app.relay-accounts";
+const SERVICE: &str = "com.ngyisland.shell.dev.relay-accounts";
 static ACCOUNTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
 static GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 fn account_lock() -> Result<std::sync::MutexGuard<'static, ()>, String> {
@@ -116,7 +116,7 @@ fn views(accounts: &[RelayAccount]) -> Vec<RelayAccountView> {
 }
 
 fn read_part(name: &str) -> Result<Option<Vec<u8>>, String> {
-    match legacy_migration::read_secret_bytes_with_fallback(SERVICE, name) {
+    match legacy_migration::read_secret_bytes(SERVICE, name) {
         Ok(bytes) => Ok(bytes),
         Err(KeyringError::NoEntry) => Ok(None),
         Err(_) => Err(STORAGE_ERROR.to_string()),
@@ -130,7 +130,7 @@ fn write_part(name: &str, bytes: &[u8]) -> Result<(), String> {
 }
 
 fn delete_part(name: &str) {
-    let _ = legacy_migration::delete_credential_with_fallback(SERVICE, name);
+    let _ = legacy_migration::delete_credential(SERVICE, name);
 }
 
 struct WindowsCredentials;

@@ -1,3 +1,4 @@
+import { BASIC_PLUGIN_IDS } from "../../src/features/plugins/native/storage";
 // Where installed plugins' settings show up, in the real settings window (the long-term rule in
 // docs/design/settings.md): a page of their own, a group on a shared page, never the Plugins page.
 // pnpm dev, then open /tests/regression/plugins-placement.html?test=1. Without it the page is for visual QA:
@@ -189,9 +190,11 @@ if (!query.has("test")) {
   const iconIds = (Object.keys(market.items) as (keyof typeof market.items)[]).filter((id) => id !== "centeredClock");
   const tiles = iconIds.map((id) => cardIcon(id));
   check(tiles.every((tile, index) => appIcon(tile, iconIds[index]))
-    && !document.querySelector(".plugin-card .plugin-card__icon svg:not(.lucide-check)")
+    && tiles.every((tile) => !tile?.parentElement?.querySelector("svg:not(.lucide-check)"))
     && new Set(tiles.map((tile) => (tile as HTMLImageElement).src)).size === tiles.length,
-    "Every market card has its own full-colour app icon and no line tile");
+    "Every upstream market card has its own full-colour app icon and no line tile");
+  check(document.querySelectorAll(".plugin-card .plugin-card__tile > svg").length === BASIC_PLUGIN_IDS.length,
+    "Each basic module reuses a settings line icon");
   check(features().filter((entry) => entry === "devices").length === 1 && !sidebar().includes("plugin:device-battery"),
     "Device battery uses the one Devices page");
   await openSettings("device-battery");

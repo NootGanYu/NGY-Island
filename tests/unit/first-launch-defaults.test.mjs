@@ -35,6 +35,10 @@ test("a fresh profile receives the captured preferences and survives the setting
   assert.equal(JSON.parse(data.get("fly-island-translation-settings")).shortcut, "Alt+V");
   assert.equal(data.get("fly-island-todo-remind-minutes"), "1");
   assert.equal(data.get("foreign"), "keep");
+  assert.equal(data.get("fly-island-settings-legacy-ui"), "true");
+  assert.equal(data.get("fly-island-auto-update"), "false");
+  assert.equal(data.has("fly-island-native-plugins"), false);
+  assert.equal(data.has("fly-island-native-plugins-disabled"), false);
   for (const key of ["todos", "qq-mail-settings", "save-directory", "position", "weather-cache"]) {
     assert.equal(data.has(`fly-island-${key}`), false, key);
   }
@@ -161,4 +165,12 @@ test("browser previews seed preferences without calling native APIs", async () =
   await app.initialize(true);
   assert.deepEqual(app.calls, []);
   assert.deepEqual(loadSettings(), FIRST_LAUNCH_SETTINGS);
+});
+
+test("the empty shell can receive the original Windows UI without losing its preferences", () => {
+  const data = memoryStorage({ "fly-island-shell.preferences.v1": "preserved" });
+  assert.equal(storage.seedFirstLaunchDefaults(), true);
+  assert.equal(data.get("fly-island-shell.preferences.v1"), "preserved");
+  assert.equal(data.get("fly-island-settings-legacy-ui"), "true");
+  assert.equal(data.has("fly-island-native-plugins"), false);
 });

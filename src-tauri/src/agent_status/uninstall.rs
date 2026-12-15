@@ -127,7 +127,7 @@ mod tests {
     #[test]
     fn only_the_island_hooks_come_out_of_claude_settings() {
         let ours = super::super::claude_hooks::claude_code_status_hook_entry(
-            Path::new("C:/Users/me/AppData/Roaming/com.flyisland.app/fly-island-agent-status.ps1"),
+            Path::new("C:/Users/me/AppData/Roaming/com.ngyisland.shell.dev/ngy-island-agent-status.ps1"),
             "completed",
         );
         let mut config = json!({
@@ -148,7 +148,7 @@ mod tests {
 
     #[test]
     fn hooks_go_once_the_island_was_all_there_was() {
-        let ours = super::super::claude_hooks::claude_code_status_hook_entry(Path::new("fly-island-agent-status.ps1"), "completed");
+        let ours = super::super::claude_hooks::claude_code_status_hook_entry(Path::new("ngy-island-agent-status.ps1"), "completed");
         let mut config = json!({ "hooks": { "Stop": [ours] } });
         assert!(without_island_hooks(&mut config));
         assert_eq!(config, json!({}));

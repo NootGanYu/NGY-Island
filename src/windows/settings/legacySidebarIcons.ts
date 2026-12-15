@@ -1,6 +1,6 @@
 import {
   BatteryMedium, ClipboardList, Clock3, CloudSun, Info, Languages, ListTodo, MessageCircle,
-  MessagesSquare, Music, Palette, Puzzle, ScanLine, SlidersHorizontal, type LucideIcon,
+  MessagesSquare, Music, Palette, Plug, Puzzle, ScanLine, SlidersHorizontal, type LucideIcon,
 } from "lucide-react";
 import { NotebookBatteryIcon } from "../../features/battery/NotebookBatteryIcon";
 import type { SettingsCategory, StaticSettingsCategory } from "./categories";
@@ -29,6 +29,7 @@ export const LEGACY_SIDEBAR_ICONS: Readonly<Record<StaticSettingsCategory, Lucid
 };
 
 export function legacySidebarIcon(category: SettingsCategory): LucideIcon {
+  if (category === "agentConnect") return Plug;
   return Object.prototype.hasOwnProperty.call(LEGACY_SIDEBAR_ICONS, category)
     ? LEGACY_SIDEBAR_ICONS[category as StaticSettingsCategory]
     : Puzzle;

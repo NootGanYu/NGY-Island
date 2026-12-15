@@ -64,3 +64,15 @@ test("uninstall clears the marker and install also clears any stale marker for t
   assert.equal(values.get(NATIVE_PLUGINS_KEY), '["dingtalk","clockWeather"]');
   assert.equal(values.get(DISABLED_NATIVE_PLUGINS_KEY), '["dingtalk"]');
 });
+
+test("paused basic modules coexist with upstream native installs and retain independent state", (t) => {
+  mockStorage(t, [[NATIVE_PLUGINS_KEY, '["dingtalk"]'], [DISABLED_NATIVE_PLUGINS_KEY, '["dingtalk"]']]);
+  assert.ok(saveNativePluginInstalled("base-todo", true));
+  assert.ok(saveNativePluginInstalled("clockWeather", true));
+  assert.ok(loadNativePluginStates().basics.has("base-todo"));
+  assert.equal(loadNativePluginStates().enabled.dingtalk, false);
+  assert.ok(saveNativePluginInstalled("base-todo", false));
+  assert.equal(loadNativePluginStates().basics.size, 0);
+  assert.equal(loadNativePluginStates().enabled.clockWeather, true);
+  assert.equal(loadNativePluginStates().installed.dingtalk, true);
+});

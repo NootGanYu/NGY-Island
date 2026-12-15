@@ -11,7 +11,7 @@ export type NativePluginKind = "messages" | "agent" | "island";
 export type PluginAuthor = { name: string; url: string };
 
 const FLYLIU: PluginAuthor = { name: "flyliu", url: "https://github.com/flyl1u" };
-const OWN: readonly PluginAuthor[] = [FLYLIU];
+export const OWN: readonly PluginAuthor[] = [FLYLIU];
 
 /** Someone else's plugin: its contributor first, then flyliu, who helped it land and fixed it. */
 function contributed(login: string, name = login): readonly PluginAuthor[] {

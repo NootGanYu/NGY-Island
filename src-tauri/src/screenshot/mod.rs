@@ -313,7 +313,7 @@ pub(crate) async fn screenshot_pin_image(
     app.run_on_main_thread(move || {
         if let Err(error) = runtime::require_enabled() { let _ = sender.send(Err(error)); return; }
         let builder = WebviewWindowBuilder::new(&app_for_build, &label_for_build, WebviewUrl::App(url.into()))
-            .title("Fly Island")
+            .title("ngy-island")
             .inner_size(width, height)
             .decorations(false)
             .transparent(!is_ocr)

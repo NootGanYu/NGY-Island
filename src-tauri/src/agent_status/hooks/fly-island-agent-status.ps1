@@ -74,10 +74,10 @@ function Get-DefaultStatusPath {
   }
 
   if ($env:APPDATA) {
-    return Join-Path $env:APPDATA "com.flyisland.app\agent-status.json"
+    return Join-Path $env:APPDATA "com.ngyisland.shell.dev\agent-status.json"
   }
 
-  return Join-Path $env:LOCALAPPDATA "com.flyisland.app\agent-status.json"
+  return Join-Path $env:LOCALAPPDATA "com.ngyisland.shell.dev\agent-status.json"
 }
 
 function Get-AgentMarkerNames {
@@ -139,13 +139,13 @@ if (-not $StatusPath) {
   $StatusPath = Get-DefaultStatusPath
 }
 
-$mutex = New-Object System.Threading.Mutex($false, "Fly Island.AgentStatus")
+$mutex = New-Object System.Threading.Mutex($false, "ngy-island.AgentStatus")
 $hasLock = $false
 
 try {
   $hasLock = $mutex.WaitOne([TimeSpan]::FromSeconds(5))
   if (-not $hasLock) {
-    throw "Timed out waiting for the Fly Island agent status file lock."
+    throw "Timed out waiting for the ngy-island agent status file lock."
   }
 
   $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()

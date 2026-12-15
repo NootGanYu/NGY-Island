@@ -15,7 +15,7 @@ use tauri::{
 use crate::{island, settings_window};
 use visibility::Visibility;
 
-const TRAY_ID: &str = "fly-island";
+const TRAY_ID: &str = "ngy-island";
 // Mirrored in src/windows/settings/api.ts.
 const VISIBILITY_EVENT: &str = "tray-visibility-changed";
 const CHECK_UPDATES_EVENT: &str = "tray-check-updates";
@@ -120,7 +120,7 @@ pub(crate) fn build_tray(app: &App) -> tauri::Result<()> {
     }) });
 
     let mut tray = TrayIconBuilder::with_id(TRAY_ID)
-        .tooltip("Fly Island")
+        .tooltip("ngy-island")
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id.as_ref() {

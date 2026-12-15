@@ -1,5 +1,11 @@
 # 数据存放位置
 
+## ngy-island Windows 开发版
+
+本分支的漫游数据位于 `%APPDATA%\com.ngyisland.shell.dev`，WebView 数据位于 `%LOCALAPPDATA%\com.ngyisland.shell.dev` 下。凭据服务使用同一标识前缀。下文的上游路径供追溯原实现。应用保留 WebView 内的 `fly-island-*` 键，空壳版本的 `fly-island-shell.*` 偏好原样保留，不阻止首次初始化。新配置不写入可选插件清单。
+
+`fly-island-native-plugins` 中的 `base-*` 标识记录基础插件的安装状态。启用状态以原模块设置和原生服务为准。模块已开启时卡片始终显示已安装，停用卡片保留安装记录，卸载会关闭功能并移除记录。安装和卸载沿用原版开关的行为。
+
 ## 新用户默认偏好（2026-11-27）
 
 `features/onboarding/` 保存本机确认的偏好快照；`appearance/settingsDefaults.ts` 的 `FIRST_LAUNCH_SETTINGS` 保存岛屿配置。仅在配置恢复、更名迁移完成后且 WebView 中没有任何 `fly-island-` 或尚未迁移成功的旧应用键时写入。已有任意应用键（包括损坏的设置、只有语言或待办的旧配置）即跳过，不补写旧配置的缺失字段；`DEFAULT_SETTINGS` 与 normalize 回退保持原样。

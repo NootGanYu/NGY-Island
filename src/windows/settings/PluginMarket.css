@@ -198,6 +198,38 @@
   border-radius: var(--radius-circle);
 }
 
+.plugin-card__heading {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.plugin-card__author {
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-text-subtle);
+  font-size: calc(11.5px * var(--island-font-scale, 1));
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plugin-card__author-link {
+  color: var(--color-accent);
+  text-decoration: none;
+  border-radius: var(--corner-xs);
+}
+
+.plugin-card__author-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.plugin-card__author-link:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
 .plugin-card__name {
   min-width: 0;
   margin: 0;
@@ -319,4 +351,19 @@
 .plugin-card__action--remove:enabled:hover .plugin-card__remove,
 .plugin-card__action--remove:focus-visible .plugin-card__remove {
   opacity: 1;
+}
+
+/* Fly Island 3.3 card geometry goes with the classic sidebar. */
+.plugin-market--classic .plugin-market__grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(168px, 100%), 1fr));
+}
+
+.plugin-market--classic .plugin-card {
+  gap: var(--space-lg);
+  padding: var(--space-2xl);
+}
+
+.plugin-market--classic .plugin-card__description {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
 }

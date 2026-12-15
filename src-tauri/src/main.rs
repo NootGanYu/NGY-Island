@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    fly_island_lib::run()
+    ngy_island_lib::run()
 }

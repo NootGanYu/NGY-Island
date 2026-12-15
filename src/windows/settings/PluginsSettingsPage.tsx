@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowUpRight, Puzzle, ShieldCheck } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
@@ -26,13 +26,14 @@ type OpenSettings = (plugin: PlacedPlugin) => void;
  * The built-in plugin market comes first; the external data host below follows the release flag.
  * Only installing and managing happen here: a plugin's settings live on the page its catalog entry names.
  */
-export function PluginsSettingsPage({ settings, onSettingsChange, onOpenSettings }: {
+export function PluginsSettingsPage({ settings, onSettingsChange, onOpenSettings, children }: {
+  children?: ReactNode;
   settings: IslandSettings;
   onSettingsChange: (settings: IslandSettings) => void;
   onOpenSettings: OpenSettings;
 }) {
   return <div className="plugins-page">
-    {PLUGIN_MARKET_ENABLED && <PluginMarket settings={settings} onSettingsChange={onSettingsChange} onOpenSettings={onOpenSettings} />}
+    {PLUGIN_MARKET_ENABLED && <PluginMarket settings={settings} onSettingsChange={onSettingsChange} onOpenSettings={onOpenSettings}>{children}</PluginMarket>}
     {(PLUGINS_ENABLED || PLUGIN_MARKET_ENABLED) && <EnabledPluginsSettingsPage onOpenSettings={onOpenSettings} />}
     {!PLUGINS_ENABLED && <PluginDevelopmentPage />}
   </div>;

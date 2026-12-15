@@ -168,7 +168,7 @@ fn each_choice_becomes_the_hooks_answer() {
     assert_eq!(hook_response(Some(Decision::Terminal), None, None), "{}");
     let allow: Value = serde_json::from_str(&hook_response(Some(Decision::Allow), None, None)).unwrap();
     assert_eq!(allow, json!({ "hookSpecificOutput": { "hookEventName": "PermissionRequest", "decision": { "behavior": "allow" } } }));
-    assert_eq!(decision_of(&hook_response(Some(Decision::Deny), None, None)), json!({ "behavior": "deny", "message": "Denied in Fly Island" }));
+    assert_eq!(decision_of(&hook_response(Some(Decision::Deny), None, None)), json!({ "behavior": "deny", "message": "Denied in ngy-island" }));
     assert_eq!(decision_of(&hook_response(Some(Decision::Deny), Some(" 换个目录 "), None))["message"], "换个目录");
     // "Always" keeps the suggested rules for this session only, not in a settings file.
     let always = decision_of(&hook_response(Some(Decision::AllowAlways), None, Some(&suggestions)));
@@ -216,7 +216,7 @@ fn config_gets_a_token_and_keeps_it() {
     let _ = std::fs::remove_dir_all(&dir);
     let (config, changed) = load_config(&path).unwrap();
     assert!(changed && is_valid_token(&config.token));
-    assert_eq!(config.port, 47830);
+    assert_eq!(config.port, super::config::PREFERRED_PORT);
     super::config::save_config(&path, &config).unwrap();
     assert_eq!(load_config(&path).unwrap(), (config, false));
     let _ = std::fs::remove_dir_all(&dir);

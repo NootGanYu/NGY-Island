@@ -14,7 +14,7 @@ pub(crate) fn downloads() -> Option<PathBuf> {
 }
 
 pub(crate) fn videos() -> Option<PathBuf> {
-    known_folder(&FOLDERID_Videos).map(|folder| folder.join("Fly Island"))
+    known_folder(&FOLDERID_Videos).map(|folder| folder.join("ngy-island"))
 }
 
 pub(crate) fn local_app_data() -> Option<PathBuf> {

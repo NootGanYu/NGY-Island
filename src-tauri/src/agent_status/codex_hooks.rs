@@ -8,8 +8,8 @@ use super::{
     AGENT_RUNNING_NOTIFICATION_ARG, AGENT_SESSION_SCRIPT_FILE_NAME,
 };
 
-pub(super) const FLY_ISLAND_AGENT_HOOK_BLOCK_BEGIN: &str = "# BEGIN Fly Island Agent Status Hooks";
-pub(super) const FLY_ISLAND_AGENT_HOOK_BLOCK_END: &str = "# END Fly Island Agent Status Hooks";
+pub(super) const FLY_ISLAND_AGENT_HOOK_BLOCK_BEGIN: &str = "# BEGIN ngy-island Agent Status Hooks";
+pub(super) const FLY_ISLAND_AGENT_HOOK_BLOCK_END: &str = "# END ngy-island Agent Status Hooks";
 
 pub(super) fn install_codex_status_hooks(
     config_path: &Path,
@@ -60,7 +60,7 @@ type = "command"
 command = {submit_command}
 command_windows = {submit_command}
 timeout = 1
-statusMessage = "Updating Fly Island agent status"
+statusMessage = "Updating ngy-island agent status"
 
 [[hooks.Stop]]
 [[hooks.Stop.hooks]]
@@ -68,7 +68,7 @@ type = "command"
 command = {stop_command}
 command_windows = {stop_command}
 timeout = 5
-statusMessage = "Updating Fly Island agent status"
+statusMessage = "Updating ngy-island agent status"
 
 [[hooks.SessionStart]]
 [[hooks.SessionStart.hooks]]
@@ -111,8 +111,7 @@ timeout = {approval_timeout}
 }
 
 pub(super) fn remove_managed_codex_hook_block(content: &str) -> String {
-    let normalized = legacy_migration::normalize_hook_text(content);
-    let mut remaining = normalized.as_str();
+    let mut remaining = content;
     let mut next_content = String::new();
 
     while let Some(start) = remaining.find(FLY_ISLAND_AGENT_HOOK_BLOCK_BEGIN) {
@@ -252,8 +251,8 @@ mod tests {
     #[test]
     fn prompt_submit_hook_only_marks_running() {
         let block = build_codex_hook_block(
-            Path::new(r"C:\a b\fly-island-agent-running.cmd"),
-            Path::new(r"C:\a b\fly-island-agent-status.ps1"),
+            Path::new(r"C:\a b\ngy-island-agent-running.cmd"),
+            Path::new(r"C:\a b\ngy-island-agent-status.ps1"),
             false,
         );
         assert!(!block.contains("async"));
@@ -262,14 +261,14 @@ mod tests {
         assert_eq!(background.matches("async = true").count(), 1, "only SessionStart runs in the background");
 
         assert!(block.contains(
-            r#"command = "cmd.exe /d /s /c \"\"C:\\a b\\fly-island-agent-running.cmd\" codex\"""#
+            r#"command = "cmd.exe /d /s /c \"\"C:\\a b\\ngy-island-agent-running.cmd\" codex\"""#
         ));
         assert!(!block.contains("capture"));
         assert!(block.contains(
-            r#"command = "cmd.exe /d /s /c \"\"C:\\a b\\fly-island-agent-running.cmd\" codex notification\"""#
+            r#"command = "cmd.exe /d /s /c \"\"C:\\a b\\ngy-island-agent-running.cmd\" codex notification\"""#
         ));
         assert!(block.contains("[[hooks.SessionStart]]") && block.contains("[[hooks.PermissionRequest]]"));
-        assert!(block.contains(r#"fly-island-agent-session.ps1\" codex start"#));
+        assert!(block.contains(r#"ngy-island-agent-session.ps1\" codex start"#));
         assert_eq!(
             agent_running_command(Path::new(r"C:\s.cmd"), "codex"),
             r#"cmd.exe /d /s /c ""C:\s.cmd" codex""#

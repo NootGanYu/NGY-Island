@@ -32,7 +32,7 @@ export type IslandText = {
 };
 
 export const zhCN: IslandText = {
-  appName: "fly-island",
+  appName: "ngy-island",
   focusing: (taskTitle) => `正在专注：${taskTitle}`,
   pendingTodos: (count) => `剩余${count}个待办`,
   allTodosDone: "所有待办都已完成",
@@ -62,7 +62,7 @@ export const zhCN: IslandText = {
 };
 
 export const en: IslandText = {
-  appName: "fly-island",
+  appName: "ngy-island",
   focusing: (taskTitle) => `Focusing: ${taskTitle}`,
   pendingTodos: (count) => (count === 1 ? "1 todo left" : `${count} todos left`),
   allTodosDone: "All todos complete",

@@ -76,7 +76,7 @@ export function SettingsSidebar({
 
   return (
     <nav className={`settings-sidebar${legacy ? " settings-sidebar--legacy" : ""}`} aria-label={text.label}>
-      {searchField}
+      {!legacy && searchField}
       <div className="settings-sidebar__list" ref={listRef}>
         {groups.map((group) => (
           <section
@@ -86,6 +86,7 @@ export function SettingsSidebar({
           >
             <ul>
               {group.categories.map(item)}
+              {legacy && group.label === "agents" && item("agentConnect")}
               {group.label === null && (
                 // 不是设置页：点一下直接用系统浏览器打开作者的网站。
                 <li>
