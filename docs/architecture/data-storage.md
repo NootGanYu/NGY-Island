@@ -172,3 +172,15 @@ Apple Music 媒体令牌保存在凭据 service `com.flyisland.app.apple-music-l
 无线设备电量 0.2.4 的 speaker-output / headset-output 是清单声明的非秘密 text 偏好，值为 Windows 活动 render 端点 ID，由宿主既有 plugins-state.json 和插件配置备份保存；默认空串，不自动绑定。设备名称只用于显示，不另写文件；音频快照、错误与 COM 接口仅在插件进程内存中，停用后释放。不新增 localStorage key、用户文件或秘密。
 
 无线设备电量 0.2.5 沿用 `%LOCALAPPDATA%/FlyIslandWirelessBattery/alerts.json` 的 SHA-256 字符串集合（最多 4096 项、读取上限 512 KiB）。新事件只在宿主实际展示并回传匹配回执、文件写入成功后加入集合；临时文件仍为 alerts.pending。未展示的待提醒批次只在插件内存中，重启后从当前读数重新发现，不写入已提醒记录。原有文件直接兼容读取并保留历史标记，无格式迁移或新增用户文件。充电或回升至阈值 +5% 清除对应标记。宿主不新增 localStorage 去重副本。
+
+## Windows 聊天待办
+
+小岛原有 WebView2 列表继续保存当前待办与计划待办。启用本机工具后，另以 fly-island-agent-todo-baseline 保存上次交换的列表供合并。工具使用当前用户 %LOCALAPPDATA%\com.ngyisland.shell.dev\todo-bridge 目录。
+
+| 文件 | 内容 |
+|---|---|
+| island.sqlite 及 SQLite 日志 | 独立 GoldTodo 任务库，含任务、项目、备注、状态、幂等记录与 island_ids 映射。移除的任务保留取消或归档记录。 |
+| revision | 聊天工具最近一次写入的随机标记，不含任务正文。 |
+| island.json | 上次同步时间 syncedAt 和计划待办提醒开关 reminders。 |
+
+[安装与备份说明](../todo-agent.md)。工具和 Codex 技能均按当前用户安装。应用不使用原 GoldTodo 的个人数据库。

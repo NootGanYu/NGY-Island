@@ -35,6 +35,8 @@ Windows 原生实现与上一版跨平台实验分支 `codex/windows-foundation-
 
 外观设置选择本机字体时，`features/appearance/api.ts` 经 `system/fonts.rs` 异步调用 `win32/fonts.rs` 枚举已安装字体。字体名称随外观设置保存，主岛和设置预览复用 `features/appearance/localFont.ts` 生成的字体栈。
 
+[Windows 聊天待办](../todo-agent.md)由 skills/ngy-island 提供 Codex 入口。scripts/todo-bridge 在构建时引入 GoldTodo 的 CLI 任务命令、时间解析、校验与 SQLite 引擎。主窗口的 features/todos/useAgentTodoSync 通过 system/agent_todos 调用同一份本机工具。任务按 ID 绑定到原有列表，按上次同步的各字段合并，保留本地排序。没有额外常驻服务，提醒仍由 useScheduledReminders 处理。
+
 待办每日 Markdown 的可选反向同步由 `features/todos/todoMarkdownSync.ts` 串行协调（稳定采样、三方合并、防回环），`useTodoFileSync.ts` 负责日期/目录生命周期和低频轮询；Rust `system/todo_sync.rs` 提供受限读取及版本比较写入。默认关闭时仍走原 `todo_export.rs` 单向导出。偏好、恢复副本与数据流见 [data-storage.md](data-storage.md)，命令契约见 [contracts.md](contracts.md)。
 
 待办图标位于 `features/todos/icons/`，设置页和收起岛共用渲染组件。自定义 SVG 校验后作为独立图片渲染，收起岛的剩余数量来自当前待办列表。

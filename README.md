@@ -1,5 +1,6 @@
 > **ngy-island · Windows 开发版**
 > 本分支直接沿用 Fly Island 3.7.0，在首次运行时使用 3.3.0 风格的经典设置和插件市场。基础功能沿用原版开关，不预装可选市场插件。开发包入口为 `src-tauri/target/release/ngy-island.exe`。下方保留上游项目说明，下载、更新与作者链接属于上游。见 [分支说明](FORK_NOTICE.md) 和 [架构说明](docs/architecture/overview.md)。
+> 在 Codex 聊天中直接添加待办，请参阅 [Windows 聊天待办](docs/todo-agent.md)。
 
 <div align="center">
   <img src="src-tauri/icons/mark.svg" alt="Fly Island logo" width="96" height="96">

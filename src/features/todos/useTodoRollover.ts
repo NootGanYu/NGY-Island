@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { getLocalDateString } from "../../utils/date";
 import { getTodoSignature } from "./markdown";
-import { clearLastSavedSignature, createTodoId, loadLastSavedSignature, saveLastSavedSignature } from "./storage";
+import { clearLastSavedSignature, createTodoId, loadAgentBaseline, loadLastSavedSignature, saveLastSavedSignature } from "./storage";
 import type { TodoItem } from "./types";
 
 type TodoRolloverOptions = {
@@ -42,11 +42,13 @@ export function useTodoRollover({
       const signature = getTodoSignature(currentTodoDate, todos, dailyNote);
       const lastSavedSignature = loadLastSavedSignature();
       const carryOverCreatedAt = Date.now();
+      // Linked tasks retain their project, notes and identity in GoldTodo across midnight.
+      const linkedIds = new Set(loadAgentBaseline().map(row => row.id));
       const carriedTodos = todos
         .filter((todo) => !todo.completed && (carryOverIncompleteTodos || timerTodoIds.includes(todo.id)))
         .map((todo, index) => ({
           ...todo,
-          id: timerTodoIds.includes(todo.id) ? todo.id : createTodoId(),
+          id: timerTodoIds.includes(todo.id) || linkedIds.has(todo.id) ? todo.id : createTodoId(),
           completed: false,
           createdAt: carryOverCreatedAt + index,
         }));

@@ -1,3 +1,4 @@
+import { readRows, type AgentRow } from "./agentSnapshot.ts";
 import { withoutUpdateTodo } from "./updateTodo.ts";
 import type { ScheduledTodo, TodoArchive, TodoItem } from "./types";
 import { readJson, readString, removeItem, writeJson, writeString } from "../../lib/storage.ts";
@@ -183,4 +184,14 @@ export function saveLastSavedSignature(signature: string) {
 
 export function clearLastSavedSignature() {
   removeItem(TODO_LAST_SAVED_SIGNATURE_STORAGE_KEY);
+}
+
+const AGENT_BASELINE_KEY = "fly-island-agent-todo-baseline";
+export function loadAgentBaseline(): AgentRow[] {
+  try { return readRows(readJson(AGENT_BASELINE_KEY)); }
+  catch { return []; }
+}
+
+export function saveAgentBaseline(rows: AgentRow[]) {
+  return writeJson(AGENT_BASELINE_KEY, rows);
 }

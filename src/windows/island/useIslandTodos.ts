@@ -62,6 +62,7 @@ export function useIslandTodos({ settings, navigation, quiet }: IslandTodosOptio
   }, [settings.todoTimerReminderSound]);
 
   const { todos, activeTodoId, activeTodoIds, timer, timers, todoPageMode, notebookProps } = useTodos({
+    agentSyncEnabled: settings.todoEnabled,
     carryOverIncompleteTodos: settings.carryOverIncompleteTodos,
     todoTimerEnabled: settings.todoTimerEnabled,
     rotateTodos: settings.rotateTodos,

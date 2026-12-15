@@ -8,6 +8,7 @@ import { useScheduledTodos } from "./useScheduledTodos";
 import { useTodoRollover } from "./useTodoRollover";
 import { useTodoSaving } from "./useTodoSaving";
 import { normalizeReminderAt, reminderAt } from "./scheduledReminder";
+import { useAgentTodoSync } from "./useAgentTodoSync";
 import { useScheduledReminders } from "./useScheduledReminders";
 
 type TodosOptions = {
@@ -21,6 +22,7 @@ type TodosOptions = {
   timerReminder?: boolean;
   onTimerReminder?: (round: TodoTimer) => void;
   scheduledReminders?: boolean;
+  agentSyncEnabled?: boolean;
   onScheduledReminder?: () => void;
   /** Called when a manual save has no directory to write to. */
   onMissingSaveDirectory: () => void;
@@ -36,6 +38,7 @@ export function useTodos({
   timerReminder = false,
   onTimerReminder,
   scheduledReminders = false,
+  agentSyncEnabled = false,
   onScheduledReminder,
   onMissingSaveDirectory,
 }: TodosOptions) {
@@ -63,8 +66,12 @@ export function useTodos({
   const [currentTodoDate, setCurrentTodoDate] =
     useState<string>(loadCurrentTodoDate);
   const { archives, upsertArchive, updateArchiveNote } = useTodoArchives();
-  const { scheduledTodos, scheduleTodo, deleteScheduledTodo } =
+  const { scheduledTodos, setScheduledTodos, scheduleTodo, deleteScheduledTodo } =
     useScheduledTodos(currentTodoDate, setTodos);
+  useAgentTodoSync({
+    enabled: agentSyncEnabled, date: currentTodoDate, reminders: scheduledReminders,
+    todos, scheduled: scheduledTodos, setTodos, setScheduledTodos,
+  });
   // Day the next added todo is for; null is the list's own day.
   const [draftDate, setDraftDate] = useState<string | null>(null);
   const draftTodo = list.draftTodo;
