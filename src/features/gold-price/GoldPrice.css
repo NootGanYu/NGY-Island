@@ -3,6 +3,25 @@
   font-family: var(--island-font-family);
   font-variant-numeric: tabular-nums;
   line-height: var(--island-text-line-height);
+  --gold-accent: #f2bd61;
+  --gold-alert-fg: #ffda88;
+  --gold-up: #ff8686;
+  --gold-down: #58d8a4;
+  --gold-up-bg: rgb(255 134 134 / 14%);
+  --gold-down-bg: rgb(88 216 164 / 14%);
+  --gold-hit-ink: #161410;
+  --gold-dot-ring: rgb(0 0 0 / 40%);
+}
+
+[data-tone="light"] :is(.gold-price-bar, .gold-price) {
+  --gold-accent: #925e08;
+  --gold-alert-fg: #925e08;
+  --gold-up: #b52828;
+  --gold-down: #07784a;
+  --gold-up-bg: rgb(181 40 40 / 11%);
+  --gold-down-bg: rgb(7 120 74 / 11%);
+  --gold-hit-ink: #fff;
+  --gold-dot-ring: rgb(255 255 255 / 85%);
 }
 
 .gold-price-bar,
@@ -32,27 +51,15 @@
 .gold-price-bar svg,
 .gold-price__instrument svg,
 .gold-price__status {
-  color: #f2bd61;
-}
-
-[data-tone="light"] :is(.gold-price-bar svg, .gold-price__instrument svg, .gold-price__status) {
-  color: #925e08;
-}
-
-[data-tone="light"] .gold-price__up {
-  color: #b52828;
-}
-
-[data-tone="light"] .gold-price__down {
-  color: #07784a;
+  color: var(--gold-accent);
 }
 
 .gold-price__up {
-  color: #ff8686;
+  color: var(--gold-up);
 }
 
 .gold-price__down {
-  color: #58d8a4;
+  color: var(--gold-down);
 }
 
 .gold-price {
@@ -82,9 +89,14 @@
   gap: 3px 6px;
 }
 
+.gold-price__header {
+  flex-wrap: nowrap;
+}
+
 .gold-price .gold-price__icon {
   display: grid;
   place-items: center;
+  flex-shrink: 0;
   width: 24px;
   height: 24px;
   border-radius: 50%;
@@ -97,20 +109,23 @@
   justify-content: center;
   gap: var(--space-xs);
   margin-left: auto;
+  min-width: 0;
   border-radius: var(--corner-md);
   font: inherit;
   padding: 5px 8px;
   color: var(--text-2);
   background: var(--color-white-a06);
+  white-space: nowrap;
+}
+
+.gold-price .gold-price__alerts span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .gold-price__alerts[data-enabled="true"] {
-  color: #ffda88;
+  color: var(--gold-alert-fg);
   background: rgb(255 218 136 / 12%);
-}
-
-[data-tone="light"] .gold-price__alerts[data-enabled="true"] {
-  color: #925e08;
 }
 
 .gold-price button:focus-visible,
@@ -136,23 +151,154 @@
   letter-spacing: -.02em;
 }
 
-.gold-price__range {
-  position: relative;
-  margin: 4px 4px 9px;
-  height: 3px;
-  border-radius: 3px;
-  background: linear-gradient(90deg, #58d8a4, #f2bd61, #ff8686);
+.gold-price__range-block {
+  display: grid;
+  gap: 6px;
 }
 
-.gold-price__range span {
-  width: 9px;
-  height: 9px;
+.gold-price__ends {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: calc(10.5px * var(--island-font-scale, 1));
+}
+
+.gold-price__end {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 5px;
+  min-width: 0;
+}
+
+.gold-price__end--right {
+  justify-content: flex-end;
+  text-align: end;
+}
+
+.gold-price__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: var(--corner-xs);
+  font-size: calc(10px * var(--island-font-scale, 1));
+  font-weight: var(--island-text-weight);
+  white-space: nowrap;
+}
+
+.gold-price__badge--lower {
+  background: var(--gold-down-bg);
+  color: var(--gold-down);
+}
+
+.gold-price__badge--upper {
+  background: var(--gold-up-bg);
+  color: var(--gold-up);
+}
+
+.gold-price__badge--hit {
+  background: var(--gold-accent);
+  color: var(--gold-hit-ink);
+}
+
+.gold-price__dist {
+  color: var(--text-3);
+  font-size: calc(10px * var(--island-font-scale, 1));
+  white-space: nowrap;
+}
+
+.gold-price__dist--hit {
+  color: var(--gold-accent);
+  font-weight: var(--island-text-weight);
+}
+
+.gold-price__range {
+  position: relative;
+  margin: 4px 4px 5px;
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--gold-down), var(--gold-accent), var(--gold-up));
+}
+
+.gold-price__range[data-alerts="true"] {
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--color-white-a12);
+}
+
+.gold-price__range-day {
+  position: absolute;
+  inset-block: 0;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--gold-down), var(--gold-accent), var(--gold-up));
+}
+
+.gold-price__range-gap {
+  position: absolute;
+  inset-block: 1px;
+  border-radius: var(--radius-pill);
+  opacity: 0.35;
+}
+
+.gold-price__range-gap--lower {
+  background: var(--gold-down);
+}
+
+.gold-price__range-gap--upper {
+  background: var(--gold-up);
+}
+
+.gold-price__range-prev {
+  position: absolute;
+  inset-block: -2px;
+  width: 1.5px;
+  border-radius: 1px;
+  background: var(--text-2);
+  opacity: 0.7;
+  z-index: 1;
+  transform: translateX(-50%);
+}
+
+.gold-price__range-pin {
+  position: absolute;
+  inset-block: -3px;
+  width: 2.5px;
+  border-radius: 2px;
+  z-index: 1;
+  transform: translateX(-50%);
+}
+
+.gold-price__range-pin--lower {
+  background: var(--gold-down);
+}
+
+.gold-price__range-pin--upper {
+  background: var(--gold-up);
+}
+
+.gold-price__range-pin--hit {
+  background: var(--gold-accent);
+}
+
+.gold-price__range-dot {
+  width: 10px;
+  height: 10px;
   background: var(--text-1);
-  box-shadow: 0 0 0 2px rgb(0 0 0 / 40%);
+  box-shadow: 0 0 0 2px var(--gold-dot-ring);
   border-radius: 50%;
   position: absolute;
   top: 50%;
+  z-index: 2;
   transform: translate(-50%, -50%);
+}
+
+.gold-price__range-dot--hit {
+  background: var(--gold-accent);
+}
+
+.gold-price__stats {
+  color: var(--text-2);
 }
 
 .gold-price__source {

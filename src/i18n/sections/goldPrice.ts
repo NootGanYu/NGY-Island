@@ -10,8 +10,17 @@ export type GoldPriceText = {
   delayed: string;
   offline: string;
   alerts: string;
+  alertsActive: string;
   upper: string;
   lower: string;
+  distance: (gap: string) => string;
+  reached: string;
+  intraday: string;
+  trendSource: string;
+  trendLoading: string;
+  trendUnavailable: string;
+  trendInspect: string;
+  retry: string;
   optional: string;
   channels: string;
   popup: string;
@@ -35,8 +44,17 @@ export const zhCN: GoldPriceText = {
   refresh: "刷新金价", loading: "正在获取金价", unavailable: "暂时无法获取金价",
   delayed: "最近报价", offline: "更新失败，显示上次报价",
   alerts: "价格提醒",
+  alertsActive: "已设预警",
   upper: "涨到",
   lower: "跌到",
+  distance: (gap) => `距 ${gap}`,
+  reached: "已达标",
+  intraday: "当日分时",
+  trendSource: "东方财富",
+  trendLoading: "正在获取当日走势",
+  trendUnavailable: "当日走势暂不可用",
+  trendInspect: "移动指针或按左右方向键查看分时价格",
+  retry: "重试",
   optional: "选填",
   channels: "提醒方式",
   popup: "岛上弹出",
@@ -60,8 +78,17 @@ export const en: GoldPriceText = {
   refresh: "Refresh gold price", loading: "Loading quote", unavailable: "Quote unavailable",
   delayed: "Last quote", offline: "Update failed · Last quote",
   alerts: "Price alert",
+  alertsActive: "Alert on",
   upper: "At or above",
   lower: "At or below",
+  distance: (gap) => `${gap} away`,
+  reached: "Reached",
+  intraday: "Today",
+  trendSource: "EastMoney",
+  trendLoading: "Loading intraday trend",
+  trendUnavailable: "Intraday trend unavailable",
+  trendInspect: "Move pointer or press Left/Right to inspect prices",
+  retry: "Retry",
   optional: "Optional",
   channels: "Notify via",
   popup: "Island pop-up",
@@ -85,8 +112,17 @@ export const es: GoldPriceText = {
   refresh: "Actualizar precio", loading: "Cargando precio", unavailable: "Precio no disponible",
   delayed: "Último precio", offline: "Sin conexión · Último precio",
   alerts: "Alerta de precio",
+  alertsActive: "Activa",
   upper: "Sube a",
   lower: "Baja a",
+  distance: (gap) => `a ${gap}`,
+  reached: "Alcanzado",
+  intraday: "Hoy",
+  trendSource: "EastMoney",
+  trendLoading: "Cargando tendencia",
+  trendUnavailable: "Tendencia no disponible",
+  trendInspect: "Mueve el puntero o pulsa Izquierda/Derecha para ver precios",
+  retry: "Reintentar",
   optional: "Opcional",
   channels: "Aviso",
   popup: "En la isla",
@@ -110,8 +146,17 @@ export const ja: GoldPriceText = {
   refresh: "金価格を更新", loading: "金価格を取得中", unavailable: "金価格を取得できません",
   delayed: "最終価格", offline: "更新失敗 · 前回の価格",
   alerts: "価格通知",
+  alertsActive: "通知中",
   upper: "以上",
   lower: "以下",
+  distance: (gap) => `あと ${gap}`,
+  reached: "到達",
+  intraday: "日中推移",
+  trendSource: "東方財富",
+  trendLoading: "日中推移を取得中",
+  trendUnavailable: "日中推移を取得できません",
+  trendInspect: "ポインタ移動または左右キーで推移を確認",
+  retry: "再試行",
   optional: "任意",
   channels: "通知方法",
   popup: "島に表示",
@@ -135,8 +180,17 @@ export const ko: GoldPriceText = {
   refresh: "금 시세 새로고침", loading: "금 시세 확인 중", unavailable: "시세를 가져올 수 없습니다",
   delayed: "최근 시세", offline: "업데이트 실패 · 이전 시세",
   alerts: "가격 알림",
+  alertsActive: "알림 켜짐",
   upper: "이상",
   lower: "이하",
+  distance: (gap) => `${gap} 남음`,
+  reached: "도달",
+  intraday: "일중 추이",
+  trendSource: "동방재부",
+  trendLoading: "일중 추이 불러오는 중",
+  trendUnavailable: "일중 추이를 불러올 수 없습니다",
+  trendInspect: "포인터 이동 또는 좌우 키로 시세 확인",
+  retry: "재시도",
   optional: "선택",
   channels: "알림 방식",
   popup: "섬에 표시",

@@ -34,6 +34,10 @@ export function getShelfExpandedHeight(items: number) {
 }
 // Header, direction bar, a few lines of source, the result and the action row.
 const TRANSLATION_EXPANDED_ISLAND_HEIGHT = 420;
+// Gold price card (GoldPrice.css, GoldTrendChart.css): island chrome (86), panel padding (26),
+// header + headline + alert-range block + embedded intraday chart + source row (~314 at 1x).
+const GOLD_PRICE_EXPANDED_HEIGHT = 426;
+const GOLD_PRICE_FONT_GROWTH = 140;
 // The weather page (ForecastPanel.css): the island's chrome (86) around the borderless current
 // block (77: the 38px headline with its trend pill, a 10px gap, the 17px what-to-wear line and
 // 12px of padding), the hairline + 6px scroll inset (7), plus 37px per listed day; past the panel
@@ -197,7 +201,7 @@ export function getExpandedIslandHeight({
         // The summary, bar and stats (104px), plus the chart (120px); text grows with the font size.
         ? (showBatteryHistory ? 312 : 192) + Math.round(Math.max(0, fontScale - 1) * (showBatteryHistory ? 90 : 70))
       : page === "goldPrice"
-        ? Math.min(284 + Math.round(Math.max(0, fontScale - 1) * 120), maxPanelHeight)
+        ? Math.min(GOLD_PRICE_EXPANDED_HEIGHT + Math.round(Math.max(0, fontScale - 1) * GOLD_PRICE_FONT_GROWTH), maxPanelHeight)
       : page === "forecast"
         ? Math.min(getForecastExpandedHeight(forecastDays, fontScale), maxPanelHeight)
       : page === "translation"
