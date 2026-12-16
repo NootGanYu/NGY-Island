@@ -7,27 +7,30 @@ fn main() -> std::process::ExitCode {
 }
 
 #[cfg(windows)]
+use windows_only::win32;
+
+#[cfg(windows)]
 mod windows_only {
-#[path = "../src/wechat_reminders/source.rs"]
+#[path = "../../src/wechat_reminders/source.rs"]
 mod wechat_reminder_source;
 
 // source.rs uses crate::win32::{message_window, process, registry, shell_hook, window}.
 // The probe needs only part of message_window, registry and window, so their other
 // functions are unused here.
-mod win32 {
-    #[path = "../../src/win32/message_window.rs"]
+pub(crate) mod win32 {
+    #[path = "../../../src/win32/message_window.rs"]
     #[allow(dead_code)]
     pub(crate) mod message_window;
-    #[path = "../../src/win32/process.rs"]
+    #[path = "../../../src/win32/process.rs"]
     pub(crate) mod process;
-    #[path = "../../src/win32/process_times.rs"]
+    #[path = "../../../src/win32/process_times.rs"]
     pub(crate) mod process_times;
-    #[path = "../../src/win32/registry.rs"]
+    #[path = "../../../src/win32/registry.rs"]
     #[allow(dead_code)]
     pub(crate) mod registry;
-    #[path = "../../src/win32/shell_hook.rs"]
+    #[path = "../../../src/win32/shell_hook.rs"]
     pub(crate) mod shell_hook;
-    #[path = "../../src/win32/window.rs"]
+    #[path = "../../../src/win32/window.rs"]
     #[allow(dead_code)]
     pub(crate) mod window;
 }
