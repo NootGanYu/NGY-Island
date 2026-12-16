@@ -88,12 +88,13 @@ pub fn platform_capabilities_for(os: &str, arch: &str) -> PlatformCapabilities {
 /// Returns the current host's platform capability manifest.
 #[tauri::command]
 pub fn get_platform_capabilities() -> PlatformCapabilities {
-    let mut capabilities = platform_capabilities_for(std::env::consts::OS, std::env::consts::ARCH);
+    let capabilities = platform_capabilities_for(std::env::consts::OS, std::env::consts::ARCH);
     #[cfg(target_os = "macos")]
-    {
-        capabilities.clipboard_auto_paste_authorized =
-            crate::platform::macos_clipboard::is_accessibility_trusted();
-    }
+    let capabilities = PlatformCapabilities {
+        clipboard_auto_paste_authorized:
+            crate::platform::macos_clipboard::is_accessibility_trusted(),
+        ..capabilities
+    };
     capabilities
 }
 

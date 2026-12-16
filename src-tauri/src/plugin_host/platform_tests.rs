@@ -1,10 +1,8 @@
-use std::{path::{Path, PathBuf}, sync::{Arc, Mutex}, time::{Duration, Instant}};
-use serde_json::json;
+use std::path::{Path, PathBuf};
 use sha2::{Digest, Sha256};
 use super::{
     manifest::{Localized, Manifest},
     packages::{self, IndexEntry},
-    process::Worker,
     service::Host,
 };
 
@@ -105,6 +103,12 @@ fn index_platform_filtering_protects_macos_and_preserves_windows_legacy() {
 #[test]
 fn unix_worker_drop_terminates_entire_process_group_without_orphans() {
     use std::os::unix::fs::PermissionsExt;
+    use std::sync::{Arc, Mutex};
+    use std::time::{Duration, Instant};
+
+    use serde_json::json;
+
+    use super::process::Worker;
 
     let root = temporary("pgid-cleanup");
     let pid_file = root.join("grandchild.pid");

@@ -120,6 +120,8 @@ fn conditional_write_truncates_and_preserves_both_conflict_versions() {
 #[cfg(windows)]
 #[test]
 fn writer_lock_excludes_other_writes_and_atomic_replacements() {
+    use std::os::windows::fs::OpenOptionsExt;
+
     let dir = TestDirectory::new();
     fs::write(dir.file(), "original").unwrap();
     let _locked = OpenOptions::new()
