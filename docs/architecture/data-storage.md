@@ -119,7 +119,7 @@ WebView2 localStorage 的 `fly-island-native-plugins` 记录安装的内置插�
 
 ## 实时金价
 
-`goldPrice` 使用现有 `fly-island-native-plugins`、`fly-island-native-plugins-disabled` 和岛上排列设置。报价仅在当前主窗口内存中保留，每次启动重新获取。请求只包含固定品种，不上传用户设置。
+`goldPrice` 使用现有 `fly-island-native-plugins`、`fly-island-native-plugins-disabled` 和岛上排列设置。报价与当日分时均仅在当前主窗口内存中保留，不落盘，每次启动或重新打开面板按需获取。请求只包含固定品种，不上传用户设置。
 
 主窗口通过 `features/gold-price/storage.ts` 读写本地 `fly-island-gold-alerts`，保存启用状态、阈值、提醒方式和上次已提醒的方向。只在用户保存或报价所在区间变化时写入。关闭提醒保留输入，重启后同方向持续达标不重复提醒。
 

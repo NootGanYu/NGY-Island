@@ -112,6 +112,8 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 
 `src-tauri/src/gold_price.rs` 通过 HTTPS 读取新浪财经沪金 Au99.99 行情，沿用现有代理发现逻辑。按北京时间的常规日盘、夜盘时段每 5 秒请求一次，其余时段每 60 秒一次。此策略不判断节假日。失败时逐步延长间隔至 60 秒。连续 3 分钟没有新报价会标记最近报价，请求失败会标记旧价。没有报价时不显示价格。详情显示源时间，第三方数据可能延迟。
 
+开启金价预警后，面板区间条按统一比例尺在两端展示预警阈值与距当前价差价（已达标时高亮），未开启时保持原区间条不变。展开且页面可见时，面板通过 `get_gold_trend` 拉取东方财富上金所 `118.AU9999` 当日 1 分钟分时（开市每 60 秒刷新，休市拉取一次后停止轮询，收起或不可见立即清理定时器），在同一上金所交易时段内衔接最新实时报价，失败或点数不足时仅走势区原地降级重试，不影响实时报价与提醒。
+
 ## 时间与天气及排列预览（2026-11-19）
 
 插件设置放在哪一页由插件目录（`features/plugins/native/catalog.ts` 的 `settings`）声明，`features/plugins/placement.ts` 算出已启用插件的栏目与分组（已安装停用的 AI 工具仍留卡），设置面板、侧栏和插件卡片只读这份结果。内置插件 `clockWeather` 通过 `features/plugins/native` 的安装态启用，并声明独立的时间与天气设置页。`features/weather/` 收口城市与缓存存储、IPC、WMO 纯映射及时间/天气叶子组件；`src-tauri/src/weather/` 封装 Open-Meteo 请求。主窗口 `useCollapsedTodo` 低频预留状态位宽度，自动长度时 `useCollapsedChrome` 测量收起栏里文字以外的部分（状态位、留白、间距），`collapsedTextMeasure` 用画布按收起栏字体量文字，宽度本身由纯函数 `collapsedWidth.ts` 计算。时间的分钟状态留在叶子中，不驱动窗口重渲染。数据与契约见对应文档。
