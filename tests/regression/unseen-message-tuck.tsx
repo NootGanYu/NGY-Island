@@ -115,6 +115,7 @@ try {
   await notify("Second");
   await until(() => !tucked() && preview(), "normal preview still reveals with the hold off");
   await until(() => settledLine() && breathing(), "after the preview, the line breathes for the unseen message");
+  await wait(600);
   check(geometry() === normalGeometry, "breathing does not change the line geometry, colour, roundness or shadow");
   const css = getComputedStyle(island());
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) {

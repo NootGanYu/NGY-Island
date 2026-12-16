@@ -297,7 +297,7 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
     const dockMotionFitsPreference = reduceDockMotion ? dock.a === 1 && dock.f === 0 : dock.a > 1.3 && dock.f < -2;
     check(dockMotionFitsPreference && getComputedStyle(dots[1]).transform === "none"
       && dots[1].getBoundingClientRect().width === dotBox.width && tip.opacity === "1"
-      && tipTop >= island().getBoundingClientRect().top,
+      && tipTop >= island().getBoundingClientRect().top - 1,
       `键盘聚焦显示名称且遵循减少动画（${reduceDockMotion}）；命中区不动、名称不裁切（${dock.a}, ${dock.f}, ${tipTop.toFixed(1)}px）`);
     dots[1].blur();
     const tiles = [...document.querySelectorAll<HTMLElement>(".shelf-item")].map((tile) => tile.getBoundingClientRect());

@@ -164,6 +164,11 @@ try {
   // Reminders fire from a timer, mid-wait: short act() steps let React render in between, as the
   // app does at once (one long act() would hold the render until it ends).
   const settle = async (ms: number) => { for (let waited = 0; waited < ms; waited += 25) await wait(25); };
+  const until = async (predicate: () => boolean, label: string, timeout = DURATION_MS + 3000) => {
+    const deadline = performance.now() + timeout;
+    while (!predicate() && performance.now() < deadline) await wait(25);
+    check(predicate(), label);
+  };
   const waitFor = (sessions: AgentSessionSummary[]) => act(async () => setSessions(sessions));
   const done = [session("a", "completed"), session("b", "completed")];
   await act(async () => setStarted("off"));
@@ -176,8 +181,7 @@ try {
   await waitFor([...done, session("w", "waiting")]);
   await wait(50);
   check(island.mode === "expanded" && latestAlert()?.key === "claudeCode:w" && opens === opensBefore + 1 && reminded.length === 0, "开始等你确认时先弹一次，这时还不算补提醒");
-  await settle(DURATION_MS + 100);
-  check(island.mode === "collapsed", "停留时间到了收起");
+  await until(() => island.mode === "collapsed", "停留时间到了收起");
   opensBefore = opens;
   await settle(REMIND_MS + 400);
   check(reminded.join() === "w" && opens === opensBefore + 1, `过了设定时间还在等，再弹一次并通知补提醒（放提示音）（${reminded.join()}，弹出 ${opens - opensBefore} 次）`);

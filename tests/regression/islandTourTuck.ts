@@ -73,6 +73,12 @@ export async function checkTuckMorph({ tuckStyle, island, check, settle, interac
     requestAnimationFrame(frame);
   });
   await clickLive(".island__open-button");
+  const untuckClass = `island--untuck-${tuckStyle}`;
+  const untuckDeadline = performance.now() + 2000;
+  while (!island().classList.contains(untuckClass) && performance.now() < untuckDeadline) {
+    await settle(16);
+  }
+  // Sample inside the opening spring, not on the frame its class first appears.
   await settle(120);
   mid = getComputedStyle(island());
   check(tuckStyle === "line"
