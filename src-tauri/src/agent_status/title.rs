@@ -3,7 +3,6 @@
 //! parser returns `None` on anything unexpected and the caller falls back to the next source.
 
 use serde_json::Value;
-use std::path::Path;
 
 pub(super) const TITLE_MAX_CHARS: usize = 40;
 
@@ -129,8 +128,11 @@ pub(super) fn codex_thread_name(index: &str, session_id: &str) -> Option<String>
 
 /// The last folder of the session's working directory.
 pub(super) fn folder_title(cwd: &str) -> Option<String> {
-    let folder = Path::new(cwd.trim_end_matches(['\\', '/'])).file_name()?;
-    display_title(&folder.to_string_lossy())
+    let folder = cwd
+        .trim_end_matches(['\\', '/'])
+        .rsplit(['\\', '/'])
+        .find(|segment| !segment.is_empty() && !segment.ends_with(':'))?;
+    display_title(folder)
 }
 
 /// Collapses whitespace and cuts to `TITLE_MAX_CHARS` characters with an ellipsis.
@@ -189,6 +191,7 @@ pub(super) fn only_tab_titled(tabs: &[String], title: &str) -> Option<usize> {
 /// The terminal tab showing a session: the only one carrying its title, else (Codex sets no tab
 /// title; a shell prompt often shows the folder) the only one naming its folder. Folder names
 /// under 3 characters never match, nor does a name several tabs carry.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) fn terminal_tab_for(tabs: &[String], title: Option<&str>, folder: Option<&str>) -> Option<usize> {
     if let Some(index) = title.and_then(|title| only_tab_titled(tabs, title)) {
         return Some(index);

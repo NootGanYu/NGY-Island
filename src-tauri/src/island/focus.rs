@@ -3,15 +3,20 @@
 //! Escape) would not reach it; the island takes the focus for as long as the cursor
 //! is over it and hands it back to that app afterwards.
 
+#[cfg(windows)]
 use std::sync::atomic::{AtomicIsize, Ordering};
 use tauri::{AppHandle, WebviewWindow};
+#[cfg(windows)]
 use windows::Win32::Foundation::HWND;
 
+#[cfg(any(windows, target_os = "macos"))]
 use super::main_window;
+#[cfg(windows)]
 use crate::win32;
 
 // The window that had the focus before the island took it; 0 when the island holds
 // none it should give back.
+#[cfg(windows)]
 static PREVIOUS_FOREGROUND: AtomicIsize = AtomicIsize::new(0);
 
 /// Brings the island to the foreground and remembers the window it took the focus
@@ -22,32 +27,48 @@ static PREVIOUS_FOREGROUND: AtomicIsize = AtomicIsize::new(0);
 /// The same goes for a held Alt, Ctrl or Win key.
 #[tauri::command]
 pub fn take_island_hover_focus(app: AppHandle) -> Result<bool, String> {
-    // A held Alt / Ctrl / Win is a shortcut in progress (Alt+Tab's switcher among them):
-    // switching the foreground under it can end the gesture, so wait until it is released.
-    if win32::input::is_left_button_down() || win32::input::is_shortcut_modifier_down() {
-        return Ok(false);
+    #[cfg(windows)]
+    {
+        // A held Alt / Ctrl / Win is a shortcut in progress (Alt+Tab's switcher among them):
+        // switching the foreground under it can end the gesture, so wait until it is released.
+        if win32::input::is_left_button_down() || win32::input::is_shortcut_modifier_down() {
+            return Ok(false);
+        }
+        // The front end already holds back in game mode; this covers a request still in flight
+        // when it started. Taking the foreground would minimize the game.
+        if super::state::game_quiet() {
+            return Ok(true);
+        }
+        let window = main_window(&app)?;
+        let island = window.hwnd().map_err(|error| error.to_string())?;
+        let foreground = win32::window::foreground_window();
+        if foreground == island {
+            return Ok(true);
+        }
+        // Gives up rather than letting set_focus force it with a synthesized Alt press.
+        if !win32::window::activate_from_background(island) {
+            return Ok(true);
+        }
+        if !foreground.is_invalid() {
+            PREVIOUS_FOREGROUND.store(foreground.0 as isize, Ordering::SeqCst);
+        }
+        // Already in front, so this only moves the focus into the webview.
+        window.set_focus().map_err(|error| error.to_string())?;
+        Ok(true)
     }
-    // The front end already holds back in game mode; this covers a request still in flight
-    // when it started. Taking the foreground would minimize the game.
-    if super::state::game_quiet() {
-        return Ok(true);
+    #[cfg(target_os = "macos")]
+    {
+        if super::state::game_quiet() {
+            return Ok(true);
+        }
+        let window = main_window(&app)?;
+        crate::platform::macos_panel::take_hover_focus(&window)
     }
-    let window = main_window(&app)?;
-    let island = window.hwnd().map_err(|error| error.to_string())?;
-    let foreground = win32::window::foreground_window();
-    if foreground == island {
-        return Ok(true);
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = app;
+        Ok(true)
     }
-    // Gives up rather than letting set_focus force it with a synthesized Alt press.
-    if !win32::window::activate_from_background(island) {
-        return Ok(true);
-    }
-    if !foreground.is_invalid() {
-        PREVIOUS_FOREGROUND.store(foreground.0 as isize, Ordering::SeqCst);
-    }
-    // Already in front, so this only moves the focus into the webview.
-    window.set_focus().map_err(|error| error.to_string())?;
-    Ok(true)
 }
 
 /// Focuses the island for a global shortcut and remembers the window it took the
@@ -56,16 +77,27 @@ pub fn take_island_hover_focus(app: AppHandle) -> Result<bool, String> {
 /// later), `focus_window` leaves it rather than faking an Alt press while the
 /// shortcut's own modifiers may still be held.
 pub(crate) fn focus_island_for_shortcut(window: &WebviewWindow) {
-    let foreground = win32::window::foreground_window();
-    let _ = crate::system::window_focus::focus_window(window);
-    let Ok(island) = window.hwnd() else {
-        return;
-    };
-    if foreground != island
-        && !foreground.is_invalid()
-        && win32::window::foreground_window() == island
+    #[cfg(windows)]
     {
-        PREVIOUS_FOREGROUND.store(foreground.0 as isize, Ordering::SeqCst);
+        let foreground = win32::window::foreground_window();
+        let _ = crate::system::window_focus::focus_window(window);
+        let Ok(island) = window.hwnd() else {
+            return;
+        };
+        if foreground != island
+            && !foreground.is_invalid()
+            && win32::window::foreground_window() == island
+        {
+            PREVIOUS_FOREGROUND.store(foreground.0 as isize, Ordering::SeqCst);
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        crate::platform::macos_panel::focus_for_shortcut(window);
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = crate::system::window_focus::focus_window(window);
     }
 }
 
@@ -75,14 +107,27 @@ pub(crate) fn focus_island_for_shortcut(window: &WebviewWindow) {
 /// held, like taking it.
 #[tauri::command]
 pub fn release_island_hover_focus(app: AppHandle) -> Result<bool, String> {
-    if win32::input::is_left_button_down() || win32::input::is_shortcut_modifier_down() {
-        return Ok(false);
+    #[cfg(windows)]
+    {
+        if win32::input::is_left_button_down() || win32::input::is_shortcut_modifier_down() {
+            return Ok(false);
+        }
+        let previous = PREVIOUS_FOREGROUND.swap(0, Ordering::SeqCst);
+        if previous == 0 {
+            return Ok(true);
+        }
+        let island = main_window(&app)?.hwnd().map_err(|error| error.to_string())?;
+        win32::window::return_foreground(island, HWND(previous as *mut _));
+        Ok(true)
     }
-    let previous = PREVIOUS_FOREGROUND.swap(0, Ordering::SeqCst);
-    if previous == 0 {
-        return Ok(true);
+    #[cfg(target_os = "macos")]
+    {
+        let window = main_window(&app)?;
+        crate::platform::macos_panel::release_hover_focus(&window)
     }
-    let island = main_window(&app)?.hwnd().map_err(|error| error.to_string())?;
-    win32::window::return_foreground(island, HWND(previous as *mut _));
-    Ok(true)
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = app;
+        Ok(true)
+    }
 }

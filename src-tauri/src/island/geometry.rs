@@ -1,18 +1,28 @@
 //! Stage window size and placement: which monitor, where on it, and the tuck animation.
 
+#[cfg(windows)]
+use std::sync::{
+    mpsc::{self, SyncSender},
+    OnceLock,
+};
 use std::{
     sync::{
         atomic::{AtomicU64, Ordering},
-        mpsc::{self, SyncSender},
-        Mutex, OnceLock, PoisonError,
+        Mutex, PoisonError,
     },
     thread,
     time::{Duration, Instant},
 };
 use tauri::{LogicalSize, Monitor, PhysicalPosition, Position, Size, WebviewWindow};
 
-use super::state::{read_window_state, IslandPosition, IslandWindowState, MonitorFollow, TuckStyle};
+use super::state::{IslandPosition, IslandWindowState, MonitorFollow, TuckStyle};
+#[cfg(windows)]
+use super::state::read_window_state;
+#[cfg(windows)]
 use crate::win32::{self, taskbar_edge::TaskbarRect};
+#[cfg(not(windows))]
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(super) type TaskbarRect = (i32, i32, i32, i32);
 
 // 720 (widest collapsed island) × 1.4 (largest collapsed scale) + room for the shoulders and shadow.
 // Keep in step with COLLAPSED_WIDTH (settingsLimits.ts), STAGE_WIDTH (noticeLayout.ts) and the
@@ -169,18 +179,30 @@ pub(crate) fn apply_stage_geometry(
         return Ok(());
     };
 
+    #[cfg(target_os = "macos")]
+    crate::platform::macos_panel::refresh_screen_notch_cache(window);
     let scale = monitor.scale_factor();
     let monitor_position = monitor.position();
     let monitor_size = monitor.size();
     let same_monitor = current_monitor_bounds
         .is_some_and(|(position, size)| position == *monitor_position && size == *monitor_size);
     let physical_width = (STAGE_WINDOW_WIDTH * scale).round() as i32;
-    let top_inset = monitor_top_inset(&monitor);
+    let top_inset = monitor_top_inset_for_state(&monitor, state);
     let centered_x = monitor_position.x + (monitor_size.width as i32 - physical_width) / 2;
     let (normal_y, tucked_y) = stage_top_positions(state, monitor_position.y, top_inset, scale);
     let mut positioned_state = state;
     if !has_custom_monitor {
         positioned_state.custom_position = None;
+    } else if let Some(custom) = positioned_state.custom_position {
+        positioned_state.custom_position = Some(clamp_custom_position_to_monitor(
+            custom,
+            (monitor_position.x, monitor_position.y),
+            (monitor_size.width as i32, monitor_size.height as i32),
+            top_inset,
+            physical_width,
+            (state.collapsed_width * state.collapsed_scale * scale).round() as i32,
+            (state.collapsed_height * state.collapsed_scale * scale).round() as i32,
+        ));
     }
     let (x, y) = resolve_stage_position(positioned_state, centered_x, normal_y, tucked_y);
     super::top_edge::sync_from_stage(window, positioned_state, monitor_position.y + top_inset);
@@ -189,6 +211,7 @@ pub(crate) fn apply_stage_geometry(
     // game (game mode tucking the island resizes it): reordering the topmost band there is
     // what the game must not see (#73).
     let is_visible = window.is_visible().unwrap_or(false);
+    #[cfg(windows)]
     if let Some(hwnd) = window.hwnd().ok().filter(|_| is_visible && !super::state::game_quiet()) {
         win32::taskbar_edge::raise_topmost(hwnd);
     }
@@ -245,6 +268,8 @@ pub(crate) fn apply_stage_geometry(
         if running.is_some_and(|(owner, _)| owner == generation) {
             *running = None;
         }
+        #[cfg(target_os = "macos")]
+        crate::platform::macos_panel::sync_island_frame_cache(&window);
     });
     Ok(())
 }
@@ -257,13 +282,20 @@ fn resize_stage(window: &WebviewWindow, stage_size: LogicalSize<f64>) -> Result<
     let current = window.inner_size().map_err(|error| error.to_string())?;
     let target = stage_size.to_physical::<u32>(scale_factor);
     if current == target {
+        #[cfg(target_os = "macos")]
+        crate::platform::macos_panel::sync_island_frame_cache(window);
         return Ok(());
     }
     // A width change (another monitor's DPI) is applied at once; only a pure height shrink waits.
     if target.height >= current.height || target.width != current.width {
-        return window
+        let result = window
             .set_size(Size::Logical(stage_size))
             .map_err(|error| error.to_string());
+        #[cfg(target_os = "macos")]
+        if result.is_ok() {
+            crate::platform::macos_panel::sync_island_frame_cache(window);
+        }
+        return result;
     }
 
     let window = window.clone();
@@ -272,6 +304,9 @@ fn resize_stage(window: &WebviewWindow, stage_size: LogicalSize<f64>) -> Result<
         if STAGE_SHRINK_GENERATION.load(Ordering::SeqCst) == generation {
             if let Err(error) = window.set_size(Size::Logical(stage_size)) {
                 eprintln!("Failed to shrink island stage: {error}");
+            } else {
+                #[cfg(target_os = "macos")]
+                crate::platform::macos_panel::sync_island_frame_cache(&window);
             }
         }
     });
@@ -340,14 +375,18 @@ pub(super) fn contains((left, top, width, height): (i32, i32, i32, i32), (x, y):
     x >= left && x < left + width && y >= top && y < top + height
 }
 
+#[cfg(windows)]
 const TASKBAR_REFRESH: Duration = Duration::from_secs(3);
+#[cfg(windows)]
 static TASKBAR_REQUEST: OnceLock<SyncSender<()>> = OnceLock::new();
+#[cfg(windows)]
 static TOP_TASKBARS: Mutex<TaskbarSnapshot> = Mutex::new(TaskbarSnapshot {
     rects: Vec::new(),
     checked_at: None,
     refreshing: false,
 });
 
+#[cfg(windows)]
 struct TaskbarSnapshot {
     rects: Vec<TaskbarRect>,
     checked_at: Option<Instant>,
@@ -356,6 +395,7 @@ struct TaskbarSnapshot {
 
 /// Explorer may take seconds to answer appbar messages during sign-in. Let the island render
 /// and accept input while this worker waits, then correct placement when the snapshot changes.
+#[cfg(windows)]
 pub(crate) fn start_taskbar_tracking(window: WebviewWindow) {
     let (request, pending) = mpsc::sync_channel(1);
     let started = thread::Builder::new()
@@ -394,10 +434,14 @@ pub(crate) fn start_taskbar_tracking(window: WebviewWindow) {
     }
 }
 
+#[cfg(not(windows))]
+pub(crate) fn start_taskbar_tracking(_window: WebviewWindow) {}
+
 /// Physical distance from the monitor top to where the island anchors: below a
 /// top-docked Windows taskbar, and flush with the top otherwise. Third-party app bars
 /// (MyDockFinder and other docks or menu bars) shrink the work area just the same, but
 /// the island stays at the top and sits above them instead.
+#[cfg(windows)]
 pub(super) fn monitor_top_inset(monitor: &Monitor) -> i32 {
     let (position, size) = (monitor.position(), monitor.size());
     let work_top = monitor.work_area().position.y;
@@ -413,8 +457,68 @@ pub(super) fn monitor_top_inset(monitor: &Monitor) -> i32 {
     reserved_top_inset(bounds, work_top, &snapshot.rects)
 }
 
+#[cfg(target_os = "macos")]
+pub(super) fn monitor_top_inset(monitor: &Monitor) -> i32 {
+    let has_notch = crate::platform::macos_panel::monitor_has_notch(monitor);
+    let menu_bar_px = (monitor.work_area().position.y - monitor.position().y).max(0);
+    macos_top_inset(has_notch, menu_bar_px, 0.0)
+}
+
+#[cfg(target_os = "macos")]
+fn monitor_top_inset_for_state(monitor: &Monitor, state: IslandWindowState) -> i32 {
+    let has_notch = crate::platform::macos_panel::monitor_has_notch(monitor);
+    let menu_bar_px = (monitor.work_area().position.y - monitor.position().y).max(0);
+    macos_top_inset(has_notch, menu_bar_px, state.margin_y)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn monitor_top_inset_for_state(monitor: &Monitor, _state: IslandWindowState) -> i32 {
+    monitor_top_inset(monitor)
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+pub(super) fn monitor_top_inset(_monitor: &Monitor) -> i32 {
+    0
+}
+
+/// Pure macOS top-inset policy:
+/// - Notch displays (`has_notch == true`) dock flush at `y = 0` to merge with the camera housing.
+/// - Non-notch displays dock flush at `y = 0` when `margin_y == 0` (top-edge shoulders), and
+///   anchor below the menu bar (`menu_bar_px`) when floating (`margin_y > 0`).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub(super) fn macos_top_inset(has_notch: bool, menu_bar_px: i32, margin_y: f64) -> i32 {
+    if has_notch || margin_y <= 0.0 {
+        0
+    } else {
+        menu_bar_px.max(0)
+    }
+}
+
+/// Clamps a restored custom stage position so the visible island body stays inside
+/// the target monitor's visible bounds across DPI/topology changes.
+pub(super) fn clamp_custom_position_to_monitor(
+    position: IslandPosition,
+    (mon_x, mon_y): (i32, i32),
+    (mon_w, mon_h): (i32, i32),
+    top_inset: i32,
+    stage_width_px: i32,
+    island_width_px: i32,
+    island_height_px: i32,
+) -> IslandPosition {
+    let side_pad = ((stage_width_px - island_width_px) / 2).max(0);
+    let min_x = mon_x - side_pad;
+    let max_x = (mon_x + mon_w - island_width_px - side_pad).max(min_x);
+    let min_y = mon_y + top_inset.max(0);
+    let max_y = (mon_y + mon_h - island_height_px.max(1)).max(min_y);
+    IslandPosition {
+        x: position.x.clamp(min_x, max_x),
+        y: position.y.clamp(min_y, max_y),
+    }
+}
+
 /// The current work area prevents a stale snapshot from reserving space after the taskbar
 /// leaves the top. A third-party app bar alone never moves the island.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) fn reserved_top_inset(bounds: (i32, i32, i32, i32), work_top: i32, taskbars: &[TaskbarRect]) -> i32 {
     let top = bounds.1;
     let reserved = (work_top - top).max(0);
@@ -424,6 +528,7 @@ pub(super) fn reserved_top_inset(bounds: (i32, i32, i32, i32), work_top: i32, ta
 /// Bottom edge of the taskbar docked to the top of the monitor `(left, top, width, height)`,
 /// out of `taskbars` given as `(left, top, right, bottom)`: a horizontal bar that starts
 /// at or above the monitor top, ends in its upper half and is centred on it.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) fn top_taskbar_bottom(
     (left, top, width, height): (i32, i32, i32, i32),
     taskbars: &[TaskbarRect],
@@ -443,6 +548,7 @@ pub(super) fn top_taskbar_bottom(
         .max()
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) fn anchor_top_inset(monitor_top: i32, taskbar_bottom: Option<i32>) -> i32 {
     taskbar_bottom.map_or(0, |bottom| (bottom - monitor_top).max(0))
 }
@@ -464,5 +570,46 @@ pub(super) fn resolve_stage_position(
         (Some(position), false) => (position.x, position.y),
         (None, true) => (centered_x, tucked_y),
         (None, false) => (centered_x, normal_y),
+    }
+}
+
+#[cfg(test)]
+mod macos_geometry_tests {
+    use super::*;
+
+    #[test]
+    fn macos_top_inset_docks_flush_on_notch_and_clears_menubar_when_floating() {
+        assert_eq!(macos_top_inset(true, 74, 0.0), 0);
+        assert_eq!(macos_top_inset(true, 74, 12.0), 0);
+        assert_eq!(macos_top_inset(false, 48, 0.0), 0);
+        assert_eq!(macos_top_inset(false, 48, 12.0), 48);
+    }
+
+    #[test]
+    fn clamp_custom_position_keeps_visible_island_inside_multi_dpi_monitor() {
+        // 1x external monitor at (3024, 0), size 1920x1080, stage 1100, island 300x34.
+        let clamped_left = clamp_custom_position_to_monitor(
+            IslandPosition { x: 2000, y: -50 },
+            (3024, 0),
+            (1920, 1080),
+            24,
+            1100,
+            300,
+            34,
+        );
+        // side_pad = (1100 - 300) / 2 = 400 -> min_x = 3024 - 400 = 2624, min_y = 24
+        assert_eq!(clamped_left, IslandPosition { x: 2624, y: 24 });
+
+        let clamped_right = clamp_custom_position_to_monitor(
+            IslandPosition { x: 6000, y: 2000 },
+            (3024, 0),
+            (1920, 1080),
+            0,
+            1100,
+            300,
+            34,
+        );
+        // max_x = 3024 + 1920 - 300 - 400 = 4244, max_y = 1080 - 34 = 1046
+        assert_eq!(clamped_right, IslandPosition { x: 4244, y: 1046 });
     }
 }

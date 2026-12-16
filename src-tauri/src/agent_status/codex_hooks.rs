@@ -213,31 +213,71 @@ pub(super) fn is_codex_nested_hook_header_for(header: &str, hook_path: &str) -> 
     header == format!("[[{hook_path}.hooks]]")
 }
 
+#[cfg(not(windows))]
+fn posix_shell_quote(value: &str) -> String {
+    format!("'{}'", value.replace('\'', "'\\''"))
+}
+
 pub(super) fn agent_running_command(script_path: &Path, provider: &str) -> String {
-    format!(
-        "cmd.exe /d /s /c \"\"{}\" {}\"",
-        script_path.to_string_lossy(),
-        provider
-    )
+    #[cfg(windows)]
+    {
+        format!(
+            "cmd.exe /d /s /c \"\"{}\" {}\"",
+            script_path.to_string_lossy(),
+            provider
+        )
+    }
+    #[cfg(not(windows))]
+    {
+        format!(
+            "/bin/sh {} {}",
+            posix_shell_quote(&script_path.to_string_lossy()),
+            provider
+        )
+    }
 }
 
 /// `agent_running_command` with a second argument, such as `notification`.
 pub(super) fn agent_running_command_with(script_path: &Path, provider: &str, arg: &str) -> String {
-    format!(
-        "cmd.exe /d /s /c \"\"{}\" {} {}\"",
-        script_path.to_string_lossy(),
-        provider,
-        arg
-    )
+    #[cfg(windows)]
+    {
+        format!(
+            "cmd.exe /d /s /c \"\"{}\" {} {}\"",
+            script_path.to_string_lossy(),
+            provider,
+            arg
+        )
+    }
+    #[cfg(not(windows))]
+    {
+        format!(
+            "/bin/sh {} {} {}",
+            posix_shell_quote(&script_path.to_string_lossy()),
+            provider,
+            arg
+        )
+    }
 }
 
 pub(super) fn agent_status_command(script_path: &Path, provider: &str, phase: &str) -> String {
-    format!(
-        "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"{}\" {} {}",
-        script_path.to_string_lossy(),
-        provider,
-        phase
-    )
+    #[cfg(windows)]
+    {
+        format!(
+            "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"{}\" {} {}",
+            script_path.to_string_lossy(),
+            provider,
+            phase
+        )
+    }
+    #[cfg(not(windows))]
+    {
+        format!(
+            "/bin/sh {} {} {}",
+            posix_shell_quote(&script_path.to_string_lossy()),
+            provider,
+            phase
+        )
+    }
 }
 
 pub(super) fn toml_basic_string(value: &str) -> String {
@@ -250,28 +290,51 @@ mod tests {
 
     #[test]
     fn prompt_submit_hook_only_marks_running() {
-        let block = build_codex_hook_block(
+        #[cfg(windows)]
+        let (running, status) = (
             Path::new(r"C:\a b\ngy-island-agent-running.cmd"),
             Path::new(r"C:\a b\ngy-island-agent-status.ps1"),
-            false,
         );
+        #[cfg(not(windows))]
+        let (running, status) = (
+            Path::new("/Users/a b/ngy-island-agent-running.sh"),
+            Path::new("/Users/a b/ngy-island-agent-status.sh"),
+        );
+        let block = build_codex_hook_block(running, status, false);
         assert!(!block.contains("async"));
-        let background = build_codex_hook_block(Path::new(r"C:\r.cmd"), Path::new(r"C:\s.ps1"), true);
+        let background = build_codex_hook_block(running, status, true);
         assert!(background.contains("timeout = 15\nasync = true\n"));
         assert_eq!(background.matches("async = true").count(), 1, "only SessionStart runs in the background");
 
-        assert!(block.contains(
-            r#"command = "cmd.exe /d /s /c \"\"C:\\a b\\ngy-island-agent-running.cmd\" codex\"""#
-        ));
+        #[cfg(windows)]
+        {
+            assert!(block.contains(
+                r#"command = "cmd.exe /d /s /c \"\"C:\\a b\\ngy-island-agent-running.cmd\" codex\"""#
+            ));
+            assert!(block.contains(
+                r#"command = "cmd.exe /d /s /c \"\"C:\\a b\\ngy-island-agent-running.cmd\" codex notification\"""#
+            ));
+            assert!(block.contains(r#"ngy-island-agent-session.ps1\" codex start"#));
+            assert_eq!(
+                agent_running_command(Path::new(r"C:\s.cmd"), "codex"),
+                r#"cmd.exe /d /s /c ""C:\s.cmd" codex""#
+            );
+        }
+        #[cfg(not(windows))]
+        {
+            assert!(block.contains(
+                r#"command = "/bin/sh '/Users/a b/ngy-island-agent-running.sh' codex""#
+            ));
+            assert!(block.contains(
+                r#"command = "/bin/sh '/Users/a b/ngy-island-agent-running.sh' codex notification""#
+            ));
+            assert!(block.contains("ngy-island-agent-session.sh' codex start"));
+            assert_eq!(
+                agent_running_command(Path::new("/tmp/a'b/ngy-island-agent-running.sh"), "codex"),
+                "/bin/sh '/tmp/a'\\''b/ngy-island-agent-running.sh' codex"
+            );
+        }
         assert!(!block.contains("capture"));
-        assert!(block.contains(
-            r#"command = "cmd.exe /d /s /c \"\"C:\\a b\\ngy-island-agent-running.cmd\" codex notification\"""#
-        ));
         assert!(block.contains("[[hooks.SessionStart]]") && block.contains("[[hooks.PermissionRequest]]"));
-        assert!(block.contains(r#"ngy-island-agent-session.ps1\" codex start"#));
-        assert_eq!(
-            agent_running_command(Path::new(r"C:\s.cmd"), "codex"),
-            r#"cmd.exe /d /s /c ""C:\s.cmd" codex""#
-        );
     }
 }

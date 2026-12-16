@@ -14,17 +14,22 @@ export type AgentStatusSettings = ReturnType<typeof useAgentStatusSettings>;
 export function AgentHookRows({ provider, controller }: { provider: HookAgentProvider; controller: AgentStatusSettings }) {
   const text = useTranslation().settings.agent;
   const { agentHooksState: hooks, agentHooksInstallState: install, agentHooksInstallResult: result,
-    agentHooksInstallError: error, onInstallAgentHooks, agentStatus } = controller;
+    agentHooksInstallError: error, uninstallingAgentHooks: uninstalling, onInstallAgentHooks,
+    onUninstallAgentHooks, agentStatus } = controller;
   const hookState = hooks?.[provider];
+  const hasInstalledHook = hookState === "current" || hookState === "outdated";
   const notice = getAgentHooksNotice(hooks);
   const warning = notice === "update" || hookState === "outdated" ? text.hooksOutdated
     : hookState === "notInstalled" ? text.hooksMissing : null;
   const installLabel = install === "installing" ? text.installing : install === "installed" ? text.installed : text.install;
   return <>
-    <div data-settings-row="hooks" data-settings-search-labels={JSON.stringify([text.install, text.installing, text.installed, text.scriptsDir, text.hooksOutdated, text.hooksMissing])}>
-      <SettingsRow title={text.tools.hooks} control={
-        <SettingsLinkButton disabled={install === "installing"} onClick={onInstallAgentHooks}>{installLabel}</SettingsLinkButton>
-      } description={<>
+    <div data-settings-row="hooks" data-settings-search-labels={JSON.stringify([text.install, text.installing, text.installed, text.uninstall, text.scriptsDir, text.hooksOutdated, text.hooksMissing])}>
+      <SettingsRow title={text.tools.hooks} control={<>
+        <SettingsLinkButton disabled={install === "installing" || uninstalling} onClick={onInstallAgentHooks}>{installLabel}</SettingsLinkButton>
+        {hasInstalledHook && <SettingsLinkButton disabled={install === "installing" || uninstalling} onClick={onUninstallAgentHooks}>
+          {uninstalling ? text.uninstalling : text.uninstall}
+        </SettingsLinkButton>}
+      </>} description={<>
         {text.tools.hooksHint} {hookState ? text.tools.hookState[hookState] : text.tools.hookUnknown}
         {warning && <><br /><span className="agent-hooks-message agent-hooks-message--attention" role="status"><CircleAlert size={13} aria-hidden="true" />{warning}</span></>}
         {install === "error" && <><br /><span className="agent-hooks-message agent-hooks-message--error" role="alert">{error}</span></>}

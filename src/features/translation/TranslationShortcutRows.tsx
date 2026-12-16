@@ -3,9 +3,10 @@ import { ShortcutResetButton } from "../../components/controls/ShortcutResetButt
 import { ShortcutRecordButton } from "../../components/controls/ShortcutRecordButton";
 import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { useTranslation } from "../../i18n";
-import { buildShortcutFromEvent } from "../clipboard/shortcut";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
+import { buildShortcutFromEvent, defaultTranslationShortcut, formatShortcutForPlatform } from "../clipboard/shortcut";
 import { setTranslationShortcut } from "./api";
-import { DEFAULT_SETTINGS, type TranslationSettings } from "./storage";
+import { type TranslationSettings } from "./storage";
 import "../clipboard/ClipboardSettingsSection.css";
 
 /**
@@ -21,6 +22,7 @@ export function TranslationShortcutRows({ settings, onSettingsChange, takenBy, o
   onShortcutChanged?: () => void;
 }) {
   const t = useTranslation();
+  const { os } = usePlatformCapabilities();
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -30,7 +32,7 @@ export function TranslationShortcutRows({ settings, onSettingsChange, takenBy, o
       .then(() => { if (!didCancel) setError(""); })
       .catch((failure) => {
         console.warn("Translation shortcut not registered:", failure);
-        if (!didCancel) setError(t.settings.shortcuts.registerFailed(settings.shortcut));
+        if (!didCancel) setError(t.settings.shortcuts.registerFailed(formatShortcutForPlatform(settings.shortcut, os)));
       });
     return () => { didCancel = true; };
     // Checks the saved keys once when the row opens; recording reports its own result.
@@ -43,7 +45,7 @@ export function TranslationShortcutRows({ settings, onSettingsChange, takenBy, o
    */
   const apply = (shortcut: string) => {
     const owner = takenBy(shortcut);
-    if (owner) { setError(t.settings.shortcuts.taken(shortcut, owner)); return; }
+    if (owner) { setError(t.settings.shortcuts.taken(formatShortcutForPlatform(shortcut, os), owner)); return; }
     void setTranslationShortcut(shortcut)
       .then((registered) => {
         onSettingsChange((current) => ({ ...current, shortcut: registered }));
@@ -52,11 +54,16 @@ export function TranslationShortcutRows({ settings, onSettingsChange, takenBy, o
       })
       .catch((failure) => {
         console.warn("Translation shortcut not registered:", failure);
-        setError(t.settings.shortcuts.registerFailed(shortcut, settings.shortcut));
+        setError(t.settings.shortcuts.registerFailed(
+          formatShortcutForPlatform(shortcut, os),
+          formatShortcutForPlatform(settings.shortcut, os),
+        ));
       });
   };
 
-  const fallback = DEFAULT_SETTINGS.shortcut;
+  const fallback = defaultTranslationShortcut(os);
+  const displayShortcut = formatShortcutForPlatform(settings.shortcut, os);
+  const displayFallback = formatShortcutForPlatform(fallback, os);
   const on = settings.shortcutEnabled;
   return (
     <>
@@ -73,10 +80,10 @@ export function TranslationShortcutRows({ settings, onSettingsChange, takenBy, o
       <div className={`shortcut-control${on ? "" : " shortcut-control--disabled"}`}>
         <div className="shortcut-control__meta">
           <span>{t.settings.shortcuts.openTranslation}</span>
-          <strong>{settings.shortcut}</strong>
+          <strong>{displayShortcut}</strong>
         </div>
         <div className="shortcut-control__actions">
-          <ShortcutResetButton label={t.settings.shortcuts.reset(fallback)} isDefault={settings.shortcut === fallback} disabled={!on} onReset={() => apply(fallback)} />
+          <ShortcutResetButton label={t.settings.shortcuts.reset(displayFallback)} isDefault={settings.shortcut === fallback} disabled={!on} onReset={() => apply(fallback)} />
           <ShortcutRecordButton
             shortcut={settings.shortcut}
             pressKeysLabel={t.translator.pressShortcut}

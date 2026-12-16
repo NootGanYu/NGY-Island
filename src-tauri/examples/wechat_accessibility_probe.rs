@@ -1,3 +1,13 @@
+#[cfg(not(windows))]
+fn main() {}
+
+#[cfg(windows)]
+fn main() -> std::process::ExitCode {
+    windows_only::main()
+}
+
+#[cfg(windows)]
+mod windows_only {
 use serde_json::json;
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -30,7 +40,7 @@ use windows::{
     },
 };
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
@@ -164,4 +174,5 @@ fn inspect(window: HWND) -> Result<(), String> {
         );
         Ok(())
     }
+}
 }

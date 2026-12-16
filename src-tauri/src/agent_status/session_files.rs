@@ -17,6 +17,7 @@ use std::{
 };
 
 use super::snapshot::system_time_to_unix_millis;
+#[cfg(windows)]
 use crate::win32::tree_watch::TreeWatch;
 
 /// Listings older than this are made again even without a notification.
@@ -29,6 +30,7 @@ pub(super) type SessionFile = (&'static str, PathBuf, i64);
 
 #[derive(Default)]
 struct TreeListing {
+    #[cfg(windows)]
     watch: Option<TreeWatch>,
     /// Every session file in the tree with its modification time, in listing order.
     files: Vec<(PathBuf, i64)>,
@@ -38,6 +40,7 @@ struct TreeListing {
 impl TreeListing {
     /// The files changed within `window_ms`, listing the tree again first when it may have changed.
     fn recent(&mut self, root: &Path, list: fn(&Path) -> Vec<PathBuf>, now: i64, window_ms: i64) -> Vec<(PathBuf, i64)> {
+        #[cfg(windows)]
         let changed = match self.watch.as_mut().map(TreeWatch::take_changed) {
             Some(Some(changed)) => changed,
             // The watch broke (the folder went away): drop it and look again.
@@ -48,8 +51,11 @@ impl TreeListing {
             // Not watched because the folder was missing: list it once it appears.
             None => root.is_dir(),
         };
+        #[cfg(not(windows))]
+        let changed = self.listed_at.is_none() && root.is_dir();
         if changed || self.listed_at.is_none_or(|listed| listed.elapsed() >= FULL_RESCAN) {
             // Watch before listing, so a change made during the listing is seen next time.
+            #[cfg(windows)]
             if self.watch.is_none() {
                 self.watch = TreeWatch::new(root);
             }

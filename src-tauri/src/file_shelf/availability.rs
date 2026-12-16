@@ -24,9 +24,16 @@ pub(crate) enum Presence {
     Unreachable,
 }
 
-/// The volume a Windows path lives on, lower-cased: `c:\` or `\\server\share\`.
-/// `None` for paths that are neither.
+/// The mount/volume root a path lives on:
+/// - Windows drive `c:\` or UNC `\\server\share\`
+/// - macOS mounted external/network volume `/Volumes/<name>`
+///
+/// `None` for local root paths or relative paths.
 pub(super) fn volume_root(path: &str) -> Option<String> {
+    if let Some(rest) = path.strip_prefix("/Volumes/") {
+        let volume = rest.split('/').find(|part| !part.is_empty())?;
+        return Some(format!("/Volumes/{volume}"));
+    }
     let path = path.replace('/', "\\").to_lowercase();
     if let Some(rest) = path.strip_prefix(r"\\") {
         let mut parts = rest.split('\\').filter(|part| !part.is_empty());

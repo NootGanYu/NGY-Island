@@ -1,8 +1,8 @@
 # AGENTS.md
 
-## ngy-island Windows 分支
+## ngy-island 双端分支
 
-本分支产品名与可执行文件名用 `ngy-island`，标识为 `com.ngyisland.shell.dev`。下文的 Fly Island 命名与发行说明属于上游。请保留上游署名、插件协议和导入格式，遵循 [分支契约](docs/architecture/contracts.md)。本地试用使用 `pnpm tauri build --no-bundle`。运行原生测试前先用 `cargo build --locked --manifest-path plugins/example-hello/Cargo.toml` 构建测试样例，不将样例装入应用。
+本分支产品名与可执行文件名用 `ngy-island`，标识为 `com.ngyisland.shell.dev`，在 Windows 与 macOS 上共用同一前端包与 Rust 领域模块；Windows 独占的 B/C 档能力在 macOS 通过 `get_platform_capabilities` 门控隐藏或以桩模块降级。下文的 Fly Island 命名与发行说明属于上游。请保留上游署名、插件协议和导入格式，遵循 [分支契约](docs/architecture/contracts.md)。本地试用使用 `pnpm tauri build --no-bundle`。运行原生测试前先用 `cargo build --locked --manifest-path plugins/example-hello/Cargo.toml` 构建测试样例，不将样例装入应用。
 
 本文件是仓库的总规则，面向在本仓库工作的 AI 编程代理和协作者。规则按目录就近生效：
 
@@ -31,13 +31,13 @@
 
 截图/长截图、贴图、OCR 结果、护眼休息等插件窗口按需创建，录屏复用截图覆盖层；具体标签与命令见 [contracts.md](docs/architecture/contracts.md)。
 
-**结构重构已完成（Phase 0–6，收尾与待人工验收项见 [refactor-plan.md](docs/archive/architecture/refactor-plan.md)）。** 代码已按 [overview.md](docs/architecture/overview.md) 的目标结构组织：Rust 侧的 `unsafe` 只在 `src-tauri/src/win32/` 中，生产代码不用 `unwrap` / `expect`，clippy 与 ESLint 均为 0 告警。新代码沿用这套结构与子目录规则。
+**结构重构已完成（Phase 0–6，收尾与待人工验收项见 [refactor-plan.md](docs/archive/architecture/refactor-plan.md)）。** 代码已按 [overview.md](docs/architecture/overview.md) 的目标结构组织：Rust 侧的 `unsafe` 只在 `src-tauri/src/win32/` 与 `src-tauri/src/platform/` 中，生产代码不用 `unwrap` / `expect`，clippy 与 ESLint 均为 0 告警。新代码沿用这套结构与子目录规则。
 
 ## 技术栈
 
 - 前端：React 19、TypeScript（strict）、Vite 7，图标使用 lucide-react，HTML 清理使用 dompurify
 - 桌面壳：Tauri 2（opener、updater、single-instance 插件）
-- 原生能力：Rust 2021，`windows` crate（Win32 / WinRT）
+- 原生能力：Rust 2021；Windows 侧使用 `windows` crate（Win32 / WinRT），macOS 侧使用 `objc2` 系列 crate、CoreText / Quartz 与系统 Keychain
 - 包管理器：pnpm；前端单元测试使用 Node 内置 `node:test`
 
 ## 目录总览

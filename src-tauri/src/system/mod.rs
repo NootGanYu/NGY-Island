@@ -2,12 +2,26 @@
 //! export, folder picker, full-screen app detection, settings backups.
 
 pub(crate) mod agent_todos;
+#[cfg(windows)]
 pub(crate) mod battery;
+#[cfg(not(windows))]
+#[path = "battery_stub.rs"]
+pub(crate) mod battery;
+#[cfg(windows)]
 mod browser_apps;
 pub(crate) mod folder_dialog;
 pub(crate) mod fonts;
+#[cfg(windows)]
+pub(crate) mod fullscreen;
+#[cfg(target_os = "macos")]
+#[path = "fullscreen_macos.rs"]
+pub(crate) mod fullscreen;
+#[cfg(not(any(windows, target_os = "macos")))]
+#[path = "fullscreen_stub.rs"]
 pub(crate) mod fullscreen;
 pub(crate) mod github_sources;
+pub(crate) mod platform_capabilities;
+#[cfg(windows)]
 mod fullscreen_hold;
 pub(crate) mod theme_file;
 pub(crate) mod startup;
@@ -18,24 +32,13 @@ pub(crate) mod update_channel;
 pub(crate) mod updater;
 pub(crate) mod window_focus;
 
-use std::{env, path::PathBuf};
+use std::path::PathBuf;
 
+#[cfg(windows)]
 pub(crate) const CREATE_NO_WINDOW: u32 = 0x08000000;
 
 pub(crate) fn windows_home_dir() -> Result<PathBuf, String> {
-    if let Ok(user_profile) = env::var("USERPROFILE") {
-        let user_profile = user_profile.trim();
-        if !user_profile.is_empty() {
-            return Ok(PathBuf::from(user_profile));
-        }
-    }
-
-    match (env::var("HOMEDRIVE"), env::var("HOMEPATH")) {
-        (Ok(home_drive), Ok(home_path)) if !home_drive.is_empty() && !home_path.is_empty() => {
-            Ok(PathBuf::from(format!("{home_drive}{home_path}")))
-        }
-        _ => Err("Failed to resolve the Windows user profile directory.".to_string()),
-    }
+    crate::platform::home_dir()
 }
 
 /// This module's Tauri commands. `lib.rs` chains every module's list into one
@@ -53,6 +56,7 @@ macro_rules! tauri_commands {
             crate::system::todo_sync::save_todo_markdown_if_unchanged,
             crate::system::folder_dialog::pick_folder,
             crate::system::fonts::list_installed_fonts,
+            crate::system::platform_capabilities::get_platform_capabilities,
             crate::system::fullscreen::get_foreground_fullscreen,
             crate::system::startup::get_launch_at_startup,
             crate::system::startup::set_launch_at_startup,

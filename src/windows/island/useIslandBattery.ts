@@ -5,6 +5,7 @@ import type { BatteryPreferences } from "../../features/battery/preferences";
 import type { IslandSettings } from "../../features/appearance/types";
 import { useBatterySnapshot } from "../../features/battery/useBatterySnapshot";
 import { useNativePlugins } from "../../features/plugins";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 import { isIslandVisible } from "./api";
 import type { IslandMode, IslandPage } from "./types";
 
@@ -15,7 +16,9 @@ export function useIslandBattery(
   page: IslandPage,
   isTucked: boolean,
 ) {
-  const enabled = useNativePlugins().battery;
+  const capabilities = usePlatformCapabilities();
+  const nativePlugins = useNativePlugins();
+  const enabled = capabilities.notebookBattery && nativePlugins.battery;
   const detailsPage = mode === "expanded" && page === "battery";
   const observing = mode === "collapsed" || detailsPage;
   const watchBar = mode === "expanded" && batteryHideWhenFullInBar;

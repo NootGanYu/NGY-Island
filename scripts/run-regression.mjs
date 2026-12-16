@@ -5,7 +5,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { browserWorkers, machine, yieldToDesktop } from "./machine-budget.mjs";
@@ -20,11 +20,24 @@ const SHAPE_PERF_PAGES = ["classic", "liquidGlass", "frostedGlass"].flatMap((mat
 });
 
 const PAGE_TIMEOUT_MS = 120_000;
-const BROWSERS = [
+const HOME = homedir();
+const BROWSERS = process.platform === "darwin" ? [
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  path.join(HOME, "Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
+  "/Applications/Google Chrome Canary.app/Contents/MacOS/Google Chrome Canary",
+  "/Applications/Chromium.app/Contents/MacOS/Chromium",
+  "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+  "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+] : process.platform === "win32" ? [
   "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
   "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
   "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
   "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+] : [
+  "/usr/bin/google-chrome",
+  "/usr/bin/chromium",
+  "/usr/bin/chromium-browser",
+  "/usr/bin/microsoft-edge",
 ];
 
 /**

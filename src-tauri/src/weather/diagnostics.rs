@@ -52,6 +52,7 @@ pub(super) fn search(
     );
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) fn fallback(start: Instant, error: Option<&str>) {
     let reason = error.map_or("windows_city_unresolved", failure);
     event(

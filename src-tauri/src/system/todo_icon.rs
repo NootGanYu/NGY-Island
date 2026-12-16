@@ -7,22 +7,40 @@ const TEMPLATE: &str = include_str!("../../../src/features/todos/icons/todo-icon
 /// The native picker provides the destination and handles overwrite confirmation.
 #[tauri::command]
 pub async fn save_todo_icon_template(window: WebviewWindow, title: String) -> Result<Option<String>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let picked = window
+    #[cfg(windows)]
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        window
             .dialog()
             .file()
             .set_parent(&window)
             .set_title(title)
             .add_filter("SVG", &["svg"])
             .set_file_name("fly-island-todo-icon.svg")
-            .blocking_save_file();
-        let Some(picked) = picked else { return Ok(None) };
-        let path = picked.into_path().map_err(|error| error.to_string())?;
-        write_template(&path)?;
-        Ok(Some(path.to_string_lossy().into_owned()))
+            .blocking_save_file()
     })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|error| error.to_string())?;
+    #[cfg(not(windows))]
+    let picked = {
+        // AppKit's NSSavePanel must be driven on the main thread; the callback-based
+        // `save_file` dispatches onto the main thread safely without blocking a worker.
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        window
+            .dialog()
+            .file()
+            .set_title(title)
+            .add_filter("SVG", &["svg"])
+            .set_file_name("fly-island-todo-icon.svg")
+            .save_file(move |path| {
+                let _ = tx.send(path);
+            });
+        rx.await
+            .map_err(|_| "File picker stopped unexpectedly.".to_string())?
+    };
+    let Some(picked) = picked else { return Ok(None) };
+    let path = picked.into_path().map_err(|error| error.to_string())?;
+    write_template(&path)?;
+    Ok(Some(path.to_string_lossy().into_owned()))
 }
 
 fn write_template(path: &Path) -> Result<(), String> {

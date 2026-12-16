@@ -11,7 +11,7 @@ src-tauri/src/
 ├── tray.rs                  # 托盘菜单与事件：文字跟随岛屿语言（命令 set_tray_language），显示 / 隐藏合成一项，按岛屿当前是否可见显示
 ├── island/                  # 主窗口：命令、窗口状态、几何计算、毛玻璃、鼠标穿透、贴边动画；gpu_adapter.rs 在启动后系统首选显卡变化时重启 WebView2 GPU 进程
 ├── agent_approval/          # 在岛上审批（B6 第 2 期）：127.0.0.1 上的审批端点（标准库 TcpListener，挂起时能发现 Agent 断开）、按会话排队、等待上限、agent-approval.json
-├── agent_status/            # AI 代理状态：快照、运行标记、Codex / Claude Code hook 安装；hooks/ 为编入二进制的 hook 脚本；sound_packs.rs 为导入的音效包（应用数据目录的 sound-packs/）
+├── agent_status/            # AI 代理状态：快照、运行标记、Codex / Claude Code hook 安装；hooks/ 为编入二进制的 hook 脚本（Windows .cmd/.ps1 与 macOS POSIX .sh）；sound_packs.rs 为导入的音效包（应用数据目录的 sound-packs/）
 │                            #   sqlite_read.rs 只读打开 Cursor / Hermes 的库；sqlite_snapshot.rs 把持续写入的 WAL 库（Antigravity）复制到临时目录后读副本，按文件时间增量
 │                            #   antigravity_quota.rs 查询本机语言服务器，antigravity_quota_windows.rs 解析真实双窗口；antigravity_quota_cache.rs 保存最后成功的额度快照，不保存凭据
 │                            #   codex_activity.rs：增量保存 rollout 的 turn 边界，fixtures/ 为脱敏的真实记录
@@ -20,7 +20,7 @@ src-tauri/src/
 │                            #   workbuddy_sessions.rs：WorkBuddy 桌面端本地会话记录；workbuddy_connection.rs / workbuddy_auth.rs / workbuddy_cookie_vault.rs / workbuddy_usage.rs：WorkBuddy 官网独立登录窗口、续期策略、凭据副本与积分缓存；workbuddy_profile.rs：独立登录窗口何时打开、读完即关
 │                            #   zcode_credentials.rs / zcode_api_key.rs / zcode_usage.rs：Z Code 桌面凭据、Credential Manager 中的 Coding Plan API Key 与额度查询
 ├── app_log/                 # 问题排查日志（默认关闭）：开启后把标准错误接到管道写入 logs/，前端的报错经 append_app_log 写入；file.rs 负责一份备份的轮转
-├── system/                  # Windows 聊天待办桥接（agent_todos）、开机自启（注册表）、更新代理与配置、GitHub 下载的镜像与顺序回退（github_sources，更新、插件市场、网易云插件共用）、待办 Markdown 导出与受限同步读写（todo_sync）、已安装字体（fonts）、笔记本电池遥测、不合成 Alt 键地聚焦自己的窗口（window_focus）
+├── system/                  # 聊天待办桥接（agent_todos）、开机自启（Windows 注册表 / macOS SMAppService 与 LaunchAgent）、更新代理与配置、GitHub 下载的镜像与顺序回退（github_sources，更新、插件市场、网易云插件共用）、待办 Markdown 导出与受限同步读写（todo_sync）、已安装字体（fonts）、笔记本电池遥测、不合成 Alt 键地聚焦自己的窗口（window_focus）、平台能力清单（platform_capabilities）、全屏检测（fullscreen_macos / fullscreen_stub）；非 Windows 目标的 stub.rs / *_stub.rs 是 B/C 档桩模块，保持命令注册名并返回空数据或可读错误
 ├── clipboard_history/
 ├── config_transfer/         # 配置备份 / 迁移：原生文件对话框、受限数据与音效收集、启动恢复与撤销日志
 ├── file_icons.rs            # Explorer 文件图标（按类型 / 路径缓存，PNG data URL）：文件中转与剪贴板历史共用
@@ -43,7 +43,8 @@ src-tauri/src/
 ├── legacy_migration/        # 原备份格式兼容、凭据和钩子的应用隔离
 ├── messenger_activation.rs
 ├── notification_diagnostics.rs
-└── win32/                   # Win32 / COM 的安全封装，crate 中唯一允许 unsafe 的地方：window（窗口查询、枚举、前台切换）、
+├── platform/                # 跨平台系统适配层（macOS 唯一允许 unsafe 的地方）：macos_panel（非激活面板、刘海与多屏）、macos_hotkey（Carbon 热键）、macos_clipboard（剪贴板与辅助功能）、macos_files（原生图标与拖出）、macos_fonts（CoreText）、macos_fullscreen、startup_macos；以及 home_dir、文件对话框、文件锁、进程与凭据辅助
+└── win32/                   # Win32 / COM 的安全封装，Windows 侧允许 unsafe 的地方：window（窗口查询、枚举、前台切换）、
                              # screenshot_region（长截图覆盖层挖洞与还原）、scroll_input（滚轮观察与洞内右键取消）、
                              # message_window（隐藏消息窗口与安全的窗口过程）、hotkey、clipboard、shell_hook、input、
                              # com（COM / WinRT 初始化守卫）、audio、fonts（DirectWrite 字体列表）、ole（文件拖出）、process / process_times、process_job（插件进程树退出清理）、registry、
@@ -86,12 +87,12 @@ src-tauri/src/
 
 ## unsafe 与 Windows API
 
-- **`unsafe` 只能写在 `win32/` 中**，对外暴露安全函数，参数尽量用 Rust 类型（`&str`、`u32`），不让调用方传裸指针。生产代码中 `win32/` 以外没有 `unsafe`；窗口过程实现 `win32::message_window::WindowMessages`，枚举窗口用 `win32::window::for_each_top_level_window` 的闭包。
+- **`unsafe` 只能写在 `win32/` 与 `platform/` 中**，对外暴露安全函数，参数尽量用 Rust 类型（`&str`、`u32`），不让调用方传裸指针。`platform/` 仅封装 macOS / POSIX 系统调用与框架；生产代码在其他位置没有 `unsafe`。窗口过程实现 `win32::message_window::WindowMessages`，枚举窗口用 `win32::window::for_each_top_level_window` 的闭包。
 - `wechat_reminders/source.rs` 及它用到的 `win32/` 文件也被 `examples/wechat_reminder_probe.rs` 通过 `#[path]` 编译，这些文件只能依赖 `windows` crate，不能引用 crate 内其他模块。
 - 每个 `unsafe` 块上方必须写 `// SAFETY:` 注释，说明满足了哪些前置条件。
 - 句柄、COM 对象等资源用 RAII 类型包装，在 `Drop` 中释放，不手动配对 close。
 - COM 初始化与反初始化在同一线程中配对完成。
-- 开机自启只使用当前用户注册表路径 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，遵循最小权限。
+- 开机自启只使用当前用户的最小权限路径：Windows 使用注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，macOS 的 `.app` 使用 `SMAppService.mainAppService`，非 `.app` 开发二进制回退隔离的 `~/Library/LaunchAgents/com.ngyisland.shell.dev.plist`。
 - 写文件（例如 Markdown 导出）必须校验目录和文件名，禁止写入不受控的路径。
 - 新增 `windows` crate feature 时只加实际需要的项，`dev-dependencies` 中同样如此。
 
@@ -111,7 +112,7 @@ src-tauri/src/
 ## 配置与构建
 
 - 修改 `tauri.conf.json` 中的窗口配置时，同步检查 `capabilities/default.json`、前端 `main.tsx` 的窗口分发，以及 Rust 中的 label 常量。
-- `agent_status/hooks/fly-island-agent-*.{cmd,ps1}` 和 `qq_notifications/repair-qq-notification-registration.ps1` 通过 `include_str!` 编入二进制，修改后需要完整的 Rust 验证。
+- `agent_status/hooks/ngy-island-agent-*.{cmd,ps1,sh}` 和 `qq_notifications/repair-qq-notification-registration.ps1` 通过 `include_str!` 编入二进制，修改后需要完整的 Rust 验证。
 - `legacy_migration/` 保留用户显式导入的旧备份兼容性。禁止在启动或卸载时接管上游应用的数据、凭据和 Hook。
 - clippy lint 在 `Cargo.toml` 的 `[lints.clippy]` 中声明（`undocumented_unsafe_blocks`、`unwrap_used`、`expect_used` 为 deny），测试代码的放行写在 `clippy.toml`；不要在源文件中用 `#![warn]` / `#[allow]` 重复声明这些 lint。`cargo clippy --all-targets` 保持 0 告警；个别确实无法消除的默认 lint（例如参数即 IPC 契约的命令触发 `too_many_arguments`）在该项上用带 `reason` 的 `#[expect(...)]`。
 - 验证：`cargo test --manifest-path src-tauri/Cargo.toml` + `pnpm tauri build --no-bundle`。涉及窗口、托盘、注册表行为的改动，在风险需要时用 `pnpm tauri dev` 手动检查折叠态、展开态、贴边收起和托盘隐藏。

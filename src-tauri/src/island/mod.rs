@@ -34,6 +34,7 @@ use geometry::{
     POSITION_ANIMATION_GENERATION,
 };
 use glass::{apply_glass_material, parse_hex_color};
+#[cfg(windows)]
 use crate::win32;
 use state::{mutate_window_state, read_window_state, window_state, CornerShape, IslandMode, MonitorFollow};
 
@@ -230,9 +231,16 @@ fn drag_island(window: WebviewWindow, current_state: IslandWindowState) -> Resul
     crate::app_log::event(crate::app_log::Category::Island, "drag_start", &[("reason", "pointer"), ("position", &format!("{},{}", position.x, position.y))]);
 
     thread::spawn(move || {
+        #[cfg(windows)]
         while win32::input::is_left_button_down() {
             thread::sleep(Duration::from_millis(8));
         }
+        #[cfg(target_os = "macos")]
+        while crate::platform::macos_panel::is_left_button_down() {
+            thread::sleep(Duration::from_millis(8));
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
+        thread::sleep(Duration::from_millis(200));
         thread::sleep(Duration::from_millis(8));
 
         let final_position = window.outer_position().ok().map(|position| {
@@ -296,7 +304,12 @@ pub fn minimize_island(app: AppHandle) -> Result<(), String> {
 pub fn show_ready_island(app: AppHandle) -> Result<(), String> {
     // At sign-in the island appears without taking the focus: forcing the foreground there
     // (AttachThreadInput into whatever is starting up) only fights the desktop and other apps.
-    show_island_window(&app, !crate::system::startup::launched_at_startup())
+    // On macOS the non-activating island panel also launches without stealing focus.
+    #[cfg(target_os = "macos")]
+    let focus = false;
+    #[cfg(not(target_os = "macos"))]
+    let focus = !crate::system::startup::launched_at_startup();
+    show_island_window(&app, focus)
 }
 
 pub(crate) fn main_window(app: &AppHandle) -> Result<WebviewWindow, String> {
@@ -313,18 +326,36 @@ pub(crate) fn show_island(app: &AppHandle) -> Result<(), String> {
 fn show_island_window(app: &AppHandle, focus: bool) -> Result<(), String> {
     let window = main_window(app)?;
     apply_stage_geometry(&window, read_window_state(), false)?;
-    window.show().map_err(|error| error.to_string())?;
-    if focus {
-        crate::system::window_focus::focus_window(&window)?;
+    #[cfg(target_os = "macos")]
+    {
+        if focus {
+            window.show().map_err(|error| error.to_string())?;
+            crate::platform::macos_panel::focus_for_shortcut(&window);
+            crate::platform::macos_panel::set_island_cached_visible(true);
+            crate::platform::macos_panel::sync_island_frame_cache(&window);
+        } else {
+            crate::platform::macos_panel::order_front_without_activating(&window);
+        }
+        Ok(())
     }
-    if let Ok(hwnd) = window.hwnd() {
-        win32::taskbar_edge::raise_topmost(hwnd);
+    #[cfg(not(target_os = "macos"))]
+    {
+        window.show().map_err(|error| error.to_string())?;
+        if focus {
+            crate::system::window_focus::focus_window(&window)?;
+        }
+        #[cfg(windows)]
+        if let Ok(hwnd) = window.hwnd() {
+            win32::taskbar_edge::raise_topmost(hwnd);
+        }
+        Ok(())
     }
-    Ok(())
 }
 
 pub(crate) fn hide_island(app: &AppHandle) {
     POSITION_ANIMATION_GENERATION.fetch_add(1, Ordering::SeqCst);
+    #[cfg(target_os = "macos")]
+    crate::platform::macos_panel::set_island_cached_visible(false);
     if let Ok(window) = main_window(app) {
         let _ = window.hide();
     }

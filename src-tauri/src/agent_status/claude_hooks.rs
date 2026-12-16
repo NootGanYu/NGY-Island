@@ -179,10 +179,15 @@ pub(super) fn claude_code_installed_entries(
 /// to refuse a local connection, which Claude Code would otherwise wait for. curl.exe ships with
 /// Windows 10 and 11; it sends the hook's stdin as the body and prints nothing.
 fn claude_code_activity_hook_entry(url: &str, token: &str) -> Value {
+    #[cfg(windows)]
+    let (curl_cmd, null_sink) = ("curl.exe", "NUL");
+    #[cfg(not(windows))]
+    let (curl_cmd, null_sink) = ("/usr/bin/curl", "/dev/null");
+
     let args = [
         "-s",
         "-o",
-        "NUL",
+        null_sink,
         "--connect-timeout",
         "1",
         "-m",
@@ -197,7 +202,7 @@ fn claude_code_activity_hook_entry(url: &str, token: &str) -> Value {
         "@-",
         url,
     ];
-    let mut entry = claude_code_hook_entry("curl.exe", args.iter().map(|arg| arg.to_string()).collect(), 10);
+    let mut entry = claude_code_hook_entry(curl_cmd, args.iter().map(|arg| arg.to_string()).collect(), 10);
     if let Some(hook) = entry["hooks"][0].as_object_mut() {
         hook.insert("async".to_string(), Value::Bool(true));
     }
@@ -300,49 +305,90 @@ pub(super) fn claude_code_match_all_hook_entry(mut entry: Value) -> Value {
 }
 
 pub(super) fn claude_code_running_hook_entry(script_path: &Path) -> Value {
-    // Claude Code spawns `args` with MSVC-style escaping, which turns embedded
-    // quotes into `\"` that cmd.exe cannot parse. Pass the path as its own
-    // argument and let the spawner add plain quotes only when it needs them.
-    let args = vec![
-        "/d".to_string(),
-        "/c".to_string(),
-        script_path.to_string_lossy().to_string(),
-        "claudeCode".to_string(),
-    ];
-    claude_code_hook_entry("cmd.exe", args, 1)
+    #[cfg(windows)]
+    {
+        // Claude Code spawns `args` with MSVC-style escaping, which turns embedded
+        // quotes into `\"` that cmd.exe cannot parse. Pass the path as its own
+        // argument and let the spawner add plain quotes only when it needs them.
+        let args = vec![
+            "/d".to_string(),
+            "/c".to_string(),
+            script_path.to_string_lossy().to_string(),
+            "claudeCode".to_string(),
+        ];
+        claude_code_hook_entry("cmd.exe", args, 1)
+    }
+    #[cfg(not(windows))]
+    {
+        let args = vec![
+            script_path.to_string_lossy().to_string(),
+            "claudeCode".to_string(),
+        ];
+        claude_code_hook_entry("/bin/sh", args, 1)
+    }
 }
 
 pub(super) fn claude_code_status_hook_entry(script_path: &Path, phase: &str) -> Value {
-    claude_code_hook_entry(
-        "powershell.exe",
-        vec![
-            "-NoProfile".to_string(),
-            "-ExecutionPolicy".to_string(),
-            "Bypass".to_string(),
-            "-File".to_string(),
-            script_path.to_string_lossy().to_string(),
-            "claudeCode".to_string(),
-            phase.to_string(),
-        ],
-        5,
-    )
+    #[cfg(windows)]
+    {
+        claude_code_hook_entry(
+            "powershell.exe",
+            vec![
+                "-NoProfile".to_string(),
+                "-ExecutionPolicy".to_string(),
+                "Bypass".to_string(),
+                "-File".to_string(),
+                script_path.to_string_lossy().to_string(),
+                "claudeCode".to_string(),
+                phase.to_string(),
+            ],
+            5,
+        )
+    }
+    #[cfg(not(windows))]
+    {
+        claude_code_hook_entry(
+            "/bin/sh",
+            vec![
+                script_path.to_string_lossy().to_string(),
+                "claudeCode".to_string(),
+                phase.to_string(),
+            ],
+            5,
+        )
+    }
 }
 
-/// The session script (ngy-island-agent-session.ps1) for SessionStart (`start`) or SessionEnd (`end`).
+/// The session script (`ngy-island-agent-session.ps1` / `.sh`) for SessionStart (`start`) or SessionEnd (`end`).
 pub(super) fn claude_code_session_hook_entry(script_path: &Path, event: &str) -> Value {
-    claude_code_hook_entry(
-        "powershell.exe",
-        vec![
-            "-NoProfile".to_string(),
-            "-ExecutionPolicy".to_string(),
-            "Bypass".to_string(),
-            "-File".to_string(),
-            script_path.to_string_lossy().to_string(),
-            "claudeCode".to_string(),
-            event.to_string(),
-        ],
-        15,
-    )
+    #[cfg(windows)]
+    {
+        claude_code_hook_entry(
+            "powershell.exe",
+            vec![
+                "-NoProfile".to_string(),
+                "-ExecutionPolicy".to_string(),
+                "Bypass".to_string(),
+                "-File".to_string(),
+                script_path.to_string_lossy().to_string(),
+                "claudeCode".to_string(),
+                event.to_string(),
+            ],
+            15,
+        )
+    }
+    #[cfg(not(windows))]
+    {
+        claude_code_hook_entry(
+            "/bin/sh",
+            vec![
+                script_path.to_string_lossy().to_string(),
+                "claudeCode".to_string(),
+                event.to_string(),
+            ],
+            15,
+        )
+    }
 }
 
 pub(super) fn claude_code_hook_entry(command: &str, args: Vec<String>, timeout: i64) -> Value {
@@ -364,16 +410,28 @@ mod tests {
 
     #[test]
     fn running_hook_passes_script_path_as_unquoted_argument() {
+        #[cfg(windows)]
         let path = Path::new(r"C:\Users\a b\ngy-island-agent-running.cmd");
+        #[cfg(not(windows))]
+        let path = Path::new("/Users/a b/Library/Application Support/com.ngyisland.shell.dev/ngy-island-agent-running.sh");
         let entry = claude_code_running_hook_entry(path);
         let args = entry["hooks"][0]["args"].as_array().unwrap();
 
+        #[cfg(windows)]
         assert_eq!(
             args,
             &vec![
                 json!("/d"),
                 json!("/c"),
                 json!(r"C:\Users\a b\ngy-island-agent-running.cmd"),
+                json!("claudeCode"),
+            ]
+        );
+        #[cfg(not(windows))]
+        assert_eq!(
+            args,
+            &vec![
+                json!("/Users/a b/Library/Application Support/com.ngyisland.shell.dev/ngy-island-agent-running.sh"),
                 json!("claudeCode"),
             ]
         );
@@ -410,9 +468,11 @@ mod tests {
         assert_eq!(hooks["SessionStart"][0]["hooks"][0]["async"], json!(true));
         assert_eq!(last_arg("SessionEnd"), Some(json!("end")));
         assert!(hooks["SessionEnd"][0]["hooks"][0].get("async").is_none());
-        assert!(hooks["SessionStart"][0]["hooks"][0]["args"][4]
-            .as_str()
-            .is_some_and(|path| path.ends_with("ngy-island-agent-session.ps1")));
+        let session_args = hooks["SessionStart"][0]["hooks"][0]["args"].as_array().unwrap();
+        assert!(session_args
+            .iter()
+            .filter_map(Value::as_str)
+            .any(|path| path.ends_with(AGENT_SESSION_SCRIPT_FILE_NAME)));
         assert_eq!(last_arg("PermissionRequest"), Some(json!("notification")));
         assert!(hooks["PermissionRequest"][0].get("matcher").is_none());
     }
@@ -457,9 +517,13 @@ mod tests {
         assert!(value_contains_fly_island_hook_signature(question));
 
         // The activity hook: in the background, posting stdin to the new address, after each status hook.
+        #[cfg(windows)]
+        let expected_curl = "curl.exe";
+        #[cfg(not(windows))]
+        let expected_curl = "/usr/bin/curl";
         for event in ACTIVITY_EVENTS {
             let activity = &hooks[event].as_array().unwrap().last().unwrap()["hooks"][0];
-            assert_eq!((activity["command"].as_str(), activity["async"].as_bool()), (Some("curl.exe"), Some(true)), "{event}");
+            assert_eq!((activity["command"].as_str(), activity["async"].as_bool()), (Some(expected_curl), Some(true)), "{event}");
             assert_eq!(activity["args"].as_array().unwrap().last(), Some(&json!("http://127.0.0.1:51000/claude/activity")));
             assert!(activity["args"].as_array().unwrap().contains(&json!("@-")) && value_contains_fly_island_hook_signature(activity));
         }

@@ -4,7 +4,9 @@
 //! docs/agent-status-hooks.md, "Switching to a Session's Window". Every attempt is written to
 //! agent-focus.log (focus_log.rs).
 
-use std::{os::windows::process::CommandExt, path::Path, process::Command};
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
+use std::{path::Path, process::Command};
 
 use super::antigravity;
 use super::codex_process;
@@ -13,12 +15,15 @@ use super::editor_terminal::{self, EditorTerminal};
 use super::focus_log::Attempt;
 use super::orca;
 use super::session_memory::{self, SeenSession};
+#[cfg(windows)]
 use super::session_process::{ancestor_chain, session_process_chain};
 use super::session_records::{self, SessionRecord};
 use super::wezterm::{self, WEZTERM_APP};
 use super::window_focus::{self, app_name, SessionHints};
 use crate::system::windows_home_dir;
+#[cfg(windows)]
 use crate::win32;
+#[cfg(windows)]
 use windows::Win32::System::Threading::CREATE_NEW_CONSOLE;
 
 /// Windows Terminal's executable name; its tabs are switched through UI Automation.
@@ -40,6 +45,7 @@ pub(super) fn folder_names(cwd: &str) -> (Option<String>, Vec<String>) {
 }
 
 /// Whether the process remembered for a session is still the same one (not a reused id).
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) fn still_running(seen: &SeenSession, started_now: Option<u64>) -> bool {
     started_now.is_some() && seen.started.is_none_or(|started| Some(started) == started_now)
 }
@@ -56,42 +62,50 @@ fn process_chain(
     seen: Option<&SeenSession>,
     log: &mut Attempt,
 ) -> Vec<u32> {
-    let Some(id) = session_id else {
-        return Vec::new();
-    };
-    if let Some(pid) = record.and_then(SessionRecord::live_pid) {
-        let chain = ancestor_chain(pid, &win32::process_tree::parent_process_ids(), win32::process_times::start_time);
-        log.note(format!("process=hook({})", chain.len()));
-        return chain;
-    }
-    // Only Claude Code keeps a registry of running sessions.
-    if let (false, Ok(home_dir)) = (is_codex, windows_home_dir()) {
-        let chain = session_process_chain(&home_dir, id);
-        if !chain.is_empty() {
-            log.note(format!("process=registry({})", chain.len()));
+    #[cfg(windows)]
+    {
+        let Some(id) = session_id else {
+            return Vec::new();
+        };
+        if let Some(pid) = record.and_then(SessionRecord::live_pid) {
+            let chain = ancestor_chain(pid, &win32::process_tree::parent_process_ids(), win32::process_times::start_time);
+            log.note(format!("process=hook({})", chain.len()));
             return chain;
         }
+        // Only Claude Code keeps a registry of running sessions.
+        if let (false, Ok(home_dir)) = (is_codex, windows_home_dir()) {
+            let chain = session_process_chain(&home_dir, id);
+            if !chain.is_empty() {
+                log.note(format!("process=registry({})", chain.len()));
+                return chain;
+            }
+        }
+        // Codex keeps no registry; its hooks may never have run (not trusted yet, or sandboxed).
+        if let Some(pid) = cwd.filter(|_| is_codex).and_then(codex_process::cli_process_in) {
+            let chain = ancestor_chain(pid, &win32::process_tree::parent_process_ids(), win32::process_times::start_time);
+            log.note(format!("process=codex-folder({})", chain.len()));
+            return chain;
+        }
+        match seen {
+            Some(seen) if still_running(seen, win32::process_times::start_time(seen.pid)) => {
+                let chain = ancestor_chain(seen.pid, &win32::process_tree::parent_process_ids(), win32::process_times::start_time);
+                log.note(format!("process=remembered({})", chain.len()));
+                chain
+            }
+            Some(_) => {
+                log.note("process=ended");
+                Vec::new()
+            }
+            None => {
+                log.note("process=unknown");
+                Vec::new()
+            }
+        }
     }
-    // Codex keeps no registry; its hooks may never have run (not trusted yet, or sandboxed).
-    if let Some(pid) = cwd.filter(|_| is_codex).and_then(codex_process::cli_process_in) {
-        let chain = ancestor_chain(pid, &win32::process_tree::parent_process_ids(), win32::process_times::start_time);
-        log.note(format!("process=codex-folder({})", chain.len()));
-        return chain;
-    }
-    match seen {
-        Some(seen) if still_running(seen, win32::process_times::start_time(seen.pid)) => {
-            let chain = ancestor_chain(seen.pid, &win32::process_tree::parent_process_ids(), win32::process_times::start_time);
-            log.note(format!("process=remembered({})", chain.len()));
-            chain
-        }
-        Some(_) => {
-            log.note("process=ended");
-            Vec::new()
-        }
-        None => {
-            log.note("process=unknown");
-            Vec::new()
-        }
+    #[cfg(not(windows))]
+    {
+        let _ = (is_codex, session_id, cwd, record, seen, log);
+        Vec::new()
     }
 }
 
@@ -233,11 +247,15 @@ pub(super) fn focus_session(
         return false;
     };
     log.note(format!("window={}", focused.app));
+    #[cfg(windows)]
     if let Some(handle) = handle.filter(|_| focused.app == orca::ORCA_APP) {
         let switched = win32::process::image_path(focused.process_id)
             .is_some_and(|orca_exe| orca::switch_terminal(Path::new(&orca_exe), &handle));
         log.note(if switched { "switch=sent" } else { "switch=failed" });
     }
+    #[cfg(not(windows))]
+    let _ = handle;
+    #[cfg(windows)]
     if let Some(title) = title.filter(|_| focused.app == WEZTERM_APP && !wezterm_tab) {
         let exe = win32::process::image_path(focused.process_id);
         let selected = wezterm::activate_tab_titled(exe.as_deref().map(Path::new), title);
@@ -285,7 +303,10 @@ fn open_codex_fallback(is_codex: bool, session_id: Option<&str>, log: &mut Attem
         .and_then(|(id, home)| conversation_link::codex_fallback_link(&home, id));
     let Some(link) = link else { return false };
     // No handler is a normal compatibility case; do not show Windows' app-chooser/error UI.
+    #[cfg(windows)]
     let mut opened = win32::shell_open::open_url_without_ui(&link);
+    #[cfg(not(windows))]
+    let mut opened = tauri_plugin_opener::open_url(&link, None::<&str>).is_ok();
     log.note(if opened { "conversation-fallback=sent" } else { "conversation-fallback=no-handler" });
     if !opened && link.starts_with("codex://") {
         opened = codex_process::open_desktop_link(&link);
@@ -303,7 +324,10 @@ fn focus_antigravity(cwd: Option<&str>, session_id: Option<&str>) -> bool {
         if let Some(cwd) = cwd.map(Path::new).filter(|path| path.is_dir()) {
             command.current_dir(cwd);
         }
-        return command.arg(format!("--conversation={id}")).creation_flags(CREATE_NEW_CONSOLE.0).spawn().is_ok();
+        command.arg(format!("--conversation={id}"));
+        #[cfg(windows)]
+        command.creation_flags(CREATE_NEW_CONSOLE.0);
+        return command.spawn().is_ok();
     }
     // A closed Antigravity is not started by a click on an old row.
     window_focus::focus_session_window(&SessionHints::default(), &[], Some(antigravity::DESKTOP_APP)).is_some()
@@ -312,6 +336,7 @@ fn focus_antigravity(cwd: Option<&str>, session_id: Option<&str>) -> bool {
 /// A session asked about by `sessions_in_front`.
 #[derive(Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(not(windows), allow(dead_code))]
 pub struct SessionRef {
     provider: String,
     session_id: String,
@@ -322,6 +347,50 @@ pub struct SessionRef {
 /// process is not known is never in front. Shell hosts such as Explorer, which can be ancestors of
 /// anything, do not count.
 pub(super) fn sessions_in_front(app_dir: Option<&Path>, sessions: &[SessionRef]) -> Vec<String> {
+    #[cfg(target_os = "macos")]
+    {
+        let _ = app_dir;
+        let Some(front_app) = window_focus::macos_frontmost_app() else {
+            return Vec::new();
+        };
+        let cursor_in_front = front_app == super::cursor_sessions::DESKTOP_APP;
+        let newest_cursor = std::cell::OnceCell::new();
+        let antigravity_in_front = front_app == antigravity::DESKTOP_APP;
+        let newest_antigravity = std::cell::OnceCell::new();
+        sessions
+            .iter()
+            .filter(|session| {
+                let id = session.session_id.as_str();
+                if session.provider == "cursor" {
+                    return cursor_in_front
+                        && newest_cursor
+                            .get_or_init(super::cursor_sessions::newest_session_id)
+                            .as_deref()
+                            == Some(id);
+                }
+                if session.provider == antigravity::DESKTOP_APP {
+                    return antigravity_in_front
+                        && newest_antigravity
+                            .get_or_init(|| {
+                                windows_home_dir()
+                                    .ok()
+                                    .and_then(|home| antigravity::newest_session_id(&home))
+                            })
+                            .as_deref()
+                            == Some(id);
+                }
+                false
+            })
+            .map(|session| session.session_id.clone())
+            .collect()
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = (app_dir, sessions);
+        Vec::new()
+    }
+    #[cfg(windows)]
+    {
     let front = win32::process::window_process_id(win32::window::foreground_window());
     let front_app = win32::process::image_path(front).map(|path| app_name(&path));
     if front == 0 || front_app.as_deref().is_none_or(|app| window_focus::NOT_SESSION_HOSTS.contains(&app)) {
@@ -372,4 +441,5 @@ pub(super) fn sessions_in_front(app_dir: Option<&Path>, sessions: &[SessionRef])
         })
         .map(|session| session.session_id.clone())
         .collect()
+    }
 }

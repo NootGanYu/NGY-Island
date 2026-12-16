@@ -1,4 +1,6 @@
 import { readJson, writeJson } from "../../lib/storage.ts";
+import { getPlatformCapabilities } from "../../lib/platformCapabilities.ts";
+import { DEFAULT_TRANSLATION_SHORTCUT, defaultTranslationShortcut } from "../../utils/shortcutFormat.ts";
 import {
   DEFAULT_TRANSLATION_PROVIDER,
   LEGACY_TRANSLATION_PROVIDER,
@@ -27,7 +29,7 @@ export const STORAGE_KEY = "fly-island-translation-settings";
 const LEGACY_DEFAULT_SHORTCUTS = new Set(["Alt+Space", "Alt+C"]);
 
 export const DEFAULT_SETTINGS: TranslationSettings = {
-  shortcut: "Ctrl+Shift+F",
+  shortcut: DEFAULT_TRANSLATION_SHORTCUT,
   shortcutEnabled: true,
   direction: "auto",
   provider: DEFAULT_TRANSLATION_PROVIDER,
@@ -52,12 +54,17 @@ function normalizeModels(value: unknown): TranslationSettings["models"] {
 }
 
 export function normalizeTranslationSettings(stored: unknown): TranslationSettings {
-  if (typeof stored !== "object" || stored === null) return DEFAULT_SETTINGS;
+  const fallbackShortcut = defaultTranslationShortcut(getPlatformCapabilities().os);
+  if (typeof stored !== "object" || stored === null) {
+    return fallbackShortcut === DEFAULT_SETTINGS.shortcut
+      ? DEFAULT_SETTINGS
+      : { ...DEFAULT_SETTINGS, shortcut: fallbackShortcut };
+  }
   const value = stored as Record<string, unknown>;
-  const shortcut = typeof value.shortcut === "string" ? value.shortcut : DEFAULT_SETTINGS.shortcut;
+  const shortcut = typeof value.shortcut === "string" ? value.shortcut : fallbackShortcut;
   return {
     // Earlier defaults move to the current one; a shortcut the user picked is kept.
-    shortcut: LEGACY_DEFAULT_SHORTCUTS.has(shortcut) ? DEFAULT_SETTINGS.shortcut : shortcut,
+    shortcut: LEGACY_DEFAULT_SHORTCUTS.has(shortcut) ? fallbackShortcut : shortcut,
     // Saved before the switch existed: the shortcut was always on.
     shortcutEnabled: value.shortcutEnabled !== false,
     direction: isDirection(value.direction) ? value.direction : "auto",

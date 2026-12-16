@@ -127,8 +127,38 @@ fn normalize(items: Vec<FileShelfItem>, max_items: usize) -> Vec<FileShelfItem> 
     pinned.into_iter().chain(rest.into_iter().take(max_items)).collect()
 }
 
-/// Windows paths are case-insensitive and accept either slash.
+/// Deduplication key following each platform's path semantics:
+/// - Windows drive/UNC paths are case-insensitive and normalize `/` to `\`.
+/// - POSIX/macOS paths keep `/` separators, collapse duplicate/trailing slashes, and preserve case.
 pub(super) fn path_key(path: &str) -> String {
+    let bytes = path.as_bytes();
+    let is_windows_drive =
+        bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':';
+    let is_unc = path.starts_with(r"\\");
+    if is_windows_drive || is_unc {
+        return path.replace('/', "\\").to_lowercase();
+    }
+    if path.starts_with('/') {
+        let mut normalized = String::with_capacity(path.len());
+        let mut prev_slash = false;
+        for ch in path.chars() {
+            if ch == '/' {
+                if !prev_slash {
+                    normalized.push('/');
+                    prev_slash = true;
+                }
+            } else {
+                normalized.push(ch);
+                prev_slash = false;
+            }
+        }
+        if normalized.len() > 1 {
+            while normalized.ends_with('/') {
+                normalized.pop();
+            }
+        }
+        return normalized;
+    }
     path.replace('/', "\\").to_lowercase()
 }
 

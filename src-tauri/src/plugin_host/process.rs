@@ -66,6 +66,37 @@ fn supervise(directory: &Path, manifest: &Manifest, settings: &Value, log: &Path
     publish(Contributions::default(), if stop.load(Ordering::Acquire) { "stopped" } else { "failed" });
 }
 
+#[cfg(unix)]
+struct ProcessGroupGuard {
+    pgid: i32,
+    armed: bool,
+}
+
+#[cfg(unix)]
+impl ProcessGroupGuard {
+    fn from_pid(pid: u32) -> Self {
+        let pgid = i32::try_from(pid).unwrap_or(0);
+        Self {
+            pgid,
+            armed: pgid > 0,
+        }
+    }
+
+    fn terminate(&mut self) {
+        if self.armed {
+            self.armed = false;
+            crate::platform::kill_process_group(self.pgid);
+        }
+    }
+}
+
+#[cfg(unix)]
+impl Drop for ProcessGroupGuard {
+    fn drop(&mut self) {
+        self.terminate();
+    }
+}
+
 fn plugin_command(directory: &Path, relative: &str) -> Result<Command, String> {
     let base = directory.canonicalize().map_err(|e| e.to_string())?;
     let executable = base.join(relative).canonicalize().map_err(|e| e.to_string())?;
@@ -76,11 +107,19 @@ fn plugin_command(directory: &Path, relative: &str) -> Result<Command, String> {
         use std::os::windows::process::CommandExt;
         command.creation_flags(0x08000000); // CREATE_NO_WINDOW
     }
+    #[cfg(unix)] {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
     Ok(command)
 }
 
 pub(super) fn disconnect_minimax(directory: &Path) -> Result<(), String> {
-    let mut child = plugin_command(directory, "minimax.exe")?.arg("--disconnect-approvals")
+    #[cfg(windows)]
+    const MINIMAX_BIN: &str = "minimax.exe";
+    #[cfg(not(windows))]
+    const MINIMAX_BIN: &str = "minimax";
+    let mut child = plugin_command(directory, MINIMAX_BIN)?.arg("--disconnect-approvals")
         .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())
         .spawn().map_err(|error| error.to_string())?;
     let deadline = Instant::now() + Duration::from_secs(3);
@@ -109,6 +148,8 @@ fn run(directory: &Path, manifest: &Manifest, settings: &Value, log: &Path, stop
             return Err(format!("Cannot isolate plugin process tree: {error}"));
         }
     };
+    #[cfg(unix)]
+    let mut pgid_guard = ProcessGroupGuard::from_pid(child.id());
     let result = (|| {
         let mut input = child.stdin.take().ok_or("Plugin stdin unavailable")?;
         let (writer, messages) = mpsc::sync_channel::<String>(16);
@@ -182,6 +223,8 @@ fn run(directory: &Path, manifest: &Manifest, settings: &Value, log: &Path, stop
         }
         Ok(())
     })();
+    #[cfg(unix)]
+    pgid_guard.terminate();
     let _ = child.kill();
     let _ = child.wait();
     result

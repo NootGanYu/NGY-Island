@@ -8,10 +8,12 @@ use std::{fs, path::Path};
 
 use serde::Deserialize;
 
+#[cfg(windows)]
 use crate::win32;
 
 pub(super) const DIR_NAME: &str = "agent-sessions";
 /// Start times read through WMI keep microseconds; the kernel's are in 100 ns ticks.
+#[cfg_attr(not(windows), allow(dead_code))]
 const START_TIME_TOLERANCE: u64 = 10;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
@@ -50,6 +52,7 @@ pub(super) fn read(app_dir: &Path, session_id: &str) -> Option<SessionRecord> {
 }
 
 /// Whether a process that started at `actual` is the one recorded as starting at `recorded`.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) fn same_start(recorded: Option<u64>, actual: Option<u64>) -> bool {
     match (recorded, actual) {
         (Some(recorded), Some(actual)) => recorded.abs_diff(actual) <= START_TIME_TOLERANCE,
@@ -64,7 +67,14 @@ impl SessionRecord {
     /// still point at a live process.
     pub(super) fn live_pid(&self) -> Option<u32> {
         let pid = self.pid.filter(|pid| *pid != 0)?;
-        same_start(self.pid_started, win32::process_times::start_time(pid)).then_some(pid)
+        #[cfg(windows)]
+        {
+            same_start(self.pid_started, win32::process_times::start_time(pid)).then_some(pid)
+        }
+        #[cfg(not(windows))]
+        {
+            crate::platform::process_alive(pid).then_some(pid)
+        }
     }
 
     /// Whether the session is over. SessionStart rewrites the record, so an end time belongs to

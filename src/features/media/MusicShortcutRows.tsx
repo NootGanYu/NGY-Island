@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { ShortcutRecordButton } from "../../components/controls/ShortcutRecordButton";
 import { ShortcutResetButton } from "../../components/controls/ShortcutResetButton";
 import { useTranslation } from "../../i18n";
-import { buildShortcutFromEvent } from "../clipboard";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
+import { buildShortcutFromEvent, formatShortcutForPlatform } from "../clipboard";
 import { getMediaShortcutErrors, listenMediaShortcutStatus, type MediaShortcutErrors } from "./api";
 import { MUSIC_SHORTCUT_ACTIONS, type MusicShortcutAction, type MusicShortcuts } from "./shortcuts";
 import "../clipboard/ClipboardSettingsSection.css";
@@ -13,6 +14,7 @@ export function MusicShortcutRows({ shortcuts, onChange, takenBy }: {
   takenBy: (shortcut: string, action: MusicShortcutAction) => string | null;
 }) {
   const t = useTranslation();
+  const { os } = usePlatformCapabilities();
   const [errors, setErrors] = useState<MediaShortcutErrors>({});
   const [conflicts, setConflicts] = useState<Partial<Record<MusicShortcutAction, string>>>({});
   useEffect(() => {
@@ -31,7 +33,7 @@ export function MusicShortcutRows({ shortcuts, onChange, takenBy }: {
   }, []);
   const apply = (action: MusicShortcutAction, shortcut: string) => {
     const owner = shortcut ? takenBy(shortcut, action) : null;
-    setConflicts((current) => ({ ...current, [action]: owner ? t.settings.shortcuts.taken(shortcut, owner) : "" }));
+    setConflicts((current) => ({ ...current, [action]: owner ? t.settings.shortcuts.taken(formatShortcutForPlatform(shortcut, os), owner) : "" }));
     if (!owner) {
       setErrors((current) => ({ ...current, [action]: undefined }));
       onChange({ ...shortcuts, [action]: shortcut });
@@ -39,7 +41,7 @@ export function MusicShortcutRows({ shortcuts, onChange, takenBy }: {
   };
   return <>{MUSIC_SHORTCUT_ACTIONS.map((action) => {
     const shortcut = shortcuts[action];
-    const error = conflicts[action] || (errors[action] && shortcut ? `${t.settings.shortcuts.registerFailed(shortcut)} ${errors[action]}` : "");
+    const error = conflicts[action] || (errors[action] && shortcut ? `${t.settings.shortcuts.registerFailed(formatShortcutForPlatform(shortcut, os))} ${errors[action]}` : "");
     return <div className="shortcut-row" key={action}>
       <div className="shortcut-control">
         <div className="shortcut-control__meta"><span>{t.settings.shortcuts.music[action]}</span></div>

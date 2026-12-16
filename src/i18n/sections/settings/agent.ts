@@ -79,6 +79,8 @@ export type SettingsAgentText = {
   };
   hooksOutdated: string;
   hooksMissing: string;
+  uninstall: string;
+  uninstalling: string;
 };
 
 export const zhCN: SettingsAgentText = {
@@ -225,6 +227,8 @@ export const zhCN: SettingsAgentText = {
   },
   hooksOutdated: "已安装的钩子是旧版本，“等待确认”状态等新功能不会生效。请点“安装/修复”，然后重启 Codex 和 Claude Code。",
   hooksMissing: "还没有安装钩子。点“安装/修复”后重启 Codex 和 Claude Code，状态灯的钩子功能才会工作。会话标题不依赖钩子。",
+  uninstall: "卸载钩子",
+  uninstalling: "卸载中",
 };
 
 export const en: SettingsAgentText = {
@@ -371,4 +375,6 @@ export const en: SettingsAgentText = {
   },
   hooksOutdated: "The installed hooks are from an older version, so newer features such as the waiting-for-you state won't work. Click Install/repair, then restart Codex and Claude Code.",
   hooksMissing: "No hooks installed yet. Click Install/repair, then restart Codex and Claude Code for the hook-based status light features. Session titles do not require hooks.",
+  uninstall: "Uninstall",
+  uninstalling: "Uninstalling",
 };

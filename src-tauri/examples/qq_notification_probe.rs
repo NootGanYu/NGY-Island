@@ -1,3 +1,13 @@
+#[cfg(not(windows))]
+fn main() {}
+
+#[cfg(windows)]
+fn main() -> std::process::ExitCode {
+    windows_only::main()
+}
+
+#[cfg(windows)]
+mod windows_only {
 use serde_json::{json, Value};
 use std::{
     collections::HashSet,
@@ -26,7 +36,7 @@ struct Observation {
     text_errors: usize,
 }
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     match run() {
         Ok(verified) => {
             if verified {
@@ -236,4 +246,5 @@ fn notification_setting_label(setting: NotificationSetting) -> &'static str {
 
 fn describe_error(operation: &str, error: Error) -> String {
     format!("{operation}: {} ({})", error.code(), error.message())
+}
 }

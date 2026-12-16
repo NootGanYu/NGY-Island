@@ -178,4 +178,8 @@ fn saved_items_load_back_unchanged() {
 #[test]
 fn path_keys_ignore_case_and_slash_style() {
     assert_eq!(path_key(r"C:\Users\Me\File.TXT"), path_key("c:/users/me/file.txt"));
+    assert_eq!(path_key("/Users/me/Docs//"), path_key("/Users/me/Docs"));
+    assert_ne!(path_key("/Users/me/File.txt"), path_key("/Users/me/file.txt"));
+    assert_eq!(volume_root("/Volumes/ExternalSSD/docs/a.pdf").as_deref(), Some("/Volumes/ExternalSSD"));
+    assert_eq!(volume_root("/Users/me/a.pdf"), None);
 }

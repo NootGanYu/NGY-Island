@@ -8,24 +8,29 @@ mod tests;
 mod thumbnail;
 
 use serde::{Deserialize, Serialize};
+#[cfg(windows)]
+use std::sync::mpsc;
 use std::{
     collections::HashSet,
     fs,
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicU64, Ordering},
-        mpsc, Mutex, MutexGuard, OnceLock, PoisonError,
+        Mutex, MutexGuard, OnceLock, PoisonError,
     },
     time::{SystemTime, UNIX_EPOCH},
 };
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
+#[cfg_attr(not(windows), allow(dead_code))]
 const CHANGED_EVENT: &str = "file-shelf-changed";
 
+#[cfg(windows)]
 use crate::win32;
 use availability::{Availability, Presence};
 use store::*;
 use crate::file_icons::FileIcons;
+#[cfg(windows)]
 pub(crate) use thumbnail::png_data_url;
 use thumbnail::Thumbnails;
 
@@ -214,6 +219,7 @@ pub fn init(app: &AppHandle) -> Result<(), String> {
 
 /// Paths currently on the shelf, normalized for case-insensitive Windows comparisons.
 /// Returns `None` if the shelf has not initialized yet so cleanup never deletes live files.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn referenced_path_keys() -> Option<HashSet<String>> {
     FILE_SHELF
         .get()
@@ -221,6 +227,7 @@ pub(crate) fn referenced_path_keys() -> Option<HashSet<String>> {
 }
 
 /// Adds paths from another backend module (e.g. copied screen recordings) and tells the island to refresh.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn add_paths_and_notify(app: &AppHandle, paths: Vec<String>) -> Result<(), String> {
     let now = current_unix_millis();
     let added: Vec<FileShelfItem> = paths.iter().filter_map(|path| describe(path, now)).collect();
@@ -374,15 +381,32 @@ pub async fn clear_file_shelf() -> Result<FileShelfSnapshot, String> {
 #[tauri::command]
 pub async fn copy_file_shelf_items(ids: Vec<String>) -> Result<(), String> {
     let paths = service()?.existing_paths(&ids)?;
-    let _clipboard = clipboard_win::Clipboard::new_attempts(10)
-        .map_err(|error| format!("Failed to open the clipboard: {error}"))?;
-    clipboard_win::raw::set_file_list_with(&paths, clipboard_win::options::DoClear)
-        .map_err(|error| format!("Failed to copy the files: {error}"))
+    #[cfg(windows)]
+    {
+        let _clipboard = clipboard_win::Clipboard::new_attempts(10)
+            .map_err(|error| format!("Failed to open the clipboard: {error}"))?;
+        clipboard_win::raw::set_file_list_with(&paths, clipboard_win::options::DoClear)
+            .map_err(|error| format!("Failed to copy the files: {error}"))
+    }
+    #[cfg(target_os = "macos")]
+    {
+        crate::platform::macos_clipboard::write_file_urls(&paths)
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        arboard::Clipboard::new()
+            .map_err(|error| format!("Failed to open the clipboard: {error}"))?
+            .set_text(paths.join("\n"))
+            .map_err(|error| format!("Failed to copy the files: {error}"))
+    }
 }
 
 #[tauri::command]
 pub async fn open_file_shelf_item(id: String) -> Result<(), String> {
     let path = service()?.path_of(&id)?;
+    if !Path::new(&path).exists() {
+        return Err("This file no longer exists.".to_string());
+    }
     tauri_plugin_opener::open_path(&path, None::<&str>)
         .map_err(|error| format!("Failed to open {path}: {error}"))
 }
@@ -390,6 +414,9 @@ pub async fn open_file_shelf_item(id: String) -> Result<(), String> {
 #[tauri::command]
 pub async fn reveal_file_shelf_item(id: String) -> Result<(), String> {
     let path = service()?.path_of(&id)?;
+    if !Path::new(&path).exists() {
+        return Err("This file no longer exists.".to_string());
+    }
     tauri_plugin_opener::reveal_item_in_dir(&path)
         .map_err(|error| format!("Failed to show {path} in its folder: {error}"))
 }
@@ -403,30 +430,54 @@ pub async fn start_file_shelf_drag(
     ids: Vec<String>,
     remove_after: bool,
 ) -> Result<FileShelfSnapshot, String> {
-    let paths = service()?.existing_paths(&ids)?;
-    let (sender, receiver) = mpsc::channel();
-    let target = window.clone();
-    // The OLE drag loop has to run on the window's UI thread.
-    window
-        .run_on_main_thread(move || {
-            let result = target
-                .hwnd()
-                .map_err(|error| error.to_string())
-                .and_then(|hwnd| win32::ole::drag_files(hwnd, &paths));
-            let _ = sender.send(result);
+    #[cfg(windows)]
+    {
+        let paths = service()?.existing_paths(&ids)?;
+        let (sender, receiver) = mpsc::channel();
+        let target = window.clone();
+        // The OLE drag loop has to run on the window's UI thread.
+        window
+            .run_on_main_thread(move || {
+                let result = target
+                    .hwnd()
+                    .map_err(|error| error.to_string())
+                    .and_then(|hwnd| win32::ole::drag_files(hwnd, &paths));
+                let _ = sender.send(result);
+            })
+            .map_err(|error| format!("Failed to start the drag: {error}"))?;
+        let outcome = tauri::async_runtime::spawn_blocking(move || receiver.recv())
+            .await
+            .map_err(|error| format!("Failed to finish the drag: {error}"))?
+            .map_err(|_| "The drag ended unexpectedly.".to_string())??;
+        let dropped = outcome != win32::ole::DragOutcome::None;
+        service()?.update(|mut items| {
+            if remove_after && dropped {
+                items.retain(|item| !ids.contains(&item.id));
+            }
+            items
         })
-        .map_err(|error| format!("Failed to start the drag: {error}"))?;
-    let outcome = tauri::async_runtime::spawn_blocking(move || receiver.recv())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let paths = service()?.existing_paths(&ids)?;
+        let dropped = tauri::async_runtime::spawn_blocking(move || {
+            crate::platform::macos_files::drag_files(&window, &paths)
+        })
         .await
-        .map_err(|error| format!("Failed to finish the drag: {error}"))?
-        .map_err(|_| "The drag ended unexpectedly.".to_string())??;
-    let dropped = outcome != win32::ole::DragOutcome::None;
-    service()?.update(|mut items| {
-        if remove_after && dropped {
-            items.retain(|item| !ids.contains(&item.id));
-        }
-        items
-    })
+        .map_err(|error| format!("Failed to finish the drag: {error}"))??;
+        service()?.update(|mut items| {
+            if remove_after && dropped {
+                items.retain(|item| !ids.contains(&item.id));
+            }
+            items
+        })
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = (window, remove_after);
+        let _ = service()?.existing_paths(&ids)?;
+        Err("File drag-out is not supported on this platform yet.".to_string())
+    }
 }
 
 /// This module's Tauri commands. `lib.rs` chains every module's list into one

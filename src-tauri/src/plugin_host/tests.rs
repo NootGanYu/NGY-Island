@@ -290,7 +290,7 @@ fn zip(files: &[(&str, &[u8])]) -> Vec<u8> {
 }
 fn entry(bytes: &[u8], url: String) -> IndexEntry {
     let m = manifest();
-    IndexEntry { id: m.id, version: m.version, name: m.name, description: m.description, api_version: 1, url, sha256: format!("{:x}", Sha256::digest(bytes)), size: bytes.len() as u64, min_app_version: env!("CARGO_PKG_VERSION").into() }
+    IndexEntry { id: m.id, version: m.version, name: m.name, description: m.description, api_version: 1, url, sha256: format!("{:x}", Sha256::digest(bytes)), size: bytes.len() as u64, min_app_version: env!("CARGO_PKG_VERSION").into(), platforms: vec![packages::current_platform_tag()] }
 }
 fn temporary(name: &str) -> std::path::PathBuf {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../node_modules/.cache/plugin-tests").join(format!("{name}-{}", std::process::id()));
@@ -305,19 +305,24 @@ fn rejects_hash_and_zip_traversal() {
     assert!(packages::extract(&bytes, &root, &e).is_err());
     std::fs::remove_dir_all(root).unwrap();
 }
+fn example_hello_bin_name() -> &'static str {
+    #[cfg(windows)] { "example-hello.exe" }
+    #[cfg(not(windows))] { "example-hello" }
+}
 fn fixture() -> std::path::PathBuf {
+    let bin = example_hello_bin_name();
     let mut candidates = Vec::new();
     if let Ok(cur) = std::env::current_exe() {
         if let Some(debug_dir) = cur.parent().and_then(|p| p.parent()) {
-            candidates.push(debug_dir.join("example-hello.exe"));
+            candidates.push(debug_dir.join(bin));
         }
     }
     if let Some(target) = std::env::var_os("CARGO_TARGET_DIR") {
-        candidates.push(std::path::PathBuf::from(target).join("debug/example-hello.exe"));
+        candidates.push(std::path::PathBuf::from(target).join("debug").join(bin));
     }
-    candidates.push(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/debug/example-hello.exe"));
-    candidates.push(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/debug/example-hello.exe"));
-    candidates.push(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../plugins/target/debug/example-hello.exe"));
+    candidates.push(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/debug").join(bin));
+    candidates.push(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/debug").join(bin));
+    candidates.push(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../plugins/target/debug").join(bin));
     for c in candidates {
         if c.exists() {
             return c;
@@ -328,9 +333,12 @@ fn fixture() -> std::path::PathBuf {
 #[test]
 fn example_worker_handshake_actions_and_stop() {
     let root = temporary("process");
-    std::fs::copy(fixture(), root.join("example-hello.exe")).unwrap();
+    let bin = example_hello_bin_name();
+    std::fs::copy(fixture(), root.join(bin)).unwrap();
+    let mut m = manifest();
+    m.runtime.command = bin.into();
     let live = Arc::new(Mutex::new(Vec::new())); let output = live.clone();
-    let worker = Worker::start(root.clone(), manifest(), json!({"interval":"5"}), root.join("stderr.log"), Arc::new(move |data, status| { output.lock().unwrap().push((status.to_owned(), data)); }));
+    let worker = Worker::start(root.clone(), m, json!({"interval":"5"}), root.join("stderr.log"), Arc::new(move |data, status| { output.lock().unwrap().push((status.to_owned(), data)); }));
     let until = Instant::now() + Duration::from_secs(8);
     while !live.lock().unwrap().iter().any(|(_, d)| !d.quota.is_empty()) && Instant::now() < until { std::thread::sleep(Duration::from_millis(20)); }
     assert!(live.lock().unwrap().iter().any(|(s, d)| s == "running" && d.quota.len() == 1 && d.notifications.len() == 1 && d.sessions.len() == 1));
@@ -341,8 +349,12 @@ fn example_worker_handshake_actions_and_stop() {
 #[test]
 fn local_index_install_enable_publish_disable_uninstall() {
     let root = temporary("installation");
-    let exe = std::fs::read(fixture()).unwrap(); let m = serde_json::to_vec(&manifest()).unwrap();
-    let bytes = zip(&[("fly-island-plugin.json", &m), ("example-hello.exe", &exe)]);
+    let bin = example_hello_bin_name();
+    let exe = std::fs::read(fixture()).unwrap();
+    let mut pkg_manifest = manifest();
+    pkg_manifest.runtime.command = bin.into();
+    let m = serde_json::to_vec(&pkg_manifest).unwrap();
+    let bytes = zip(&[("fly-island-plugin.json", &m), (bin, &exe)]);
     let archive = root.join("example.zip"); std::fs::write(&archive, &bytes).unwrap();
     let e = entry(&bytes, reqwest::Url::from_file_path(&archive).unwrap().to_string());
     let index = root.join("plugins-index.json"); std::fs::write(&index, serde_json::to_vec(&vec![e]).unwrap()).unwrap();

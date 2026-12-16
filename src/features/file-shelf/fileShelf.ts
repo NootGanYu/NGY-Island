@@ -77,8 +77,17 @@ export function getShelfLayout(count: number): "empty" | "tiles" | "rows" {
   return count <= SHELF_TILE_LIMIT ? "tiles" : "rows";
 }
 
-/** Same rule as path_key in src-tauri/src/file_shelf/store.rs: case and slash style do not matter. */
+/** Same rule as path_key in src-tauri/src/file_shelf/store.rs: Windows drive/UNC ignores case/slash; POSIX preserves case and `/`. */
 export function pathKey(path: string) {
+  const isWindowsDrive = /^[a-zA-Z]:/.test(path);
+  const isUnc = path.startsWith("\\\\");
+  if (isWindowsDrive || isUnc) {
+    return path.replace(/\//g, "\\").toLowerCase();
+  }
+  if (path.startsWith("/")) {
+    const collapsed = path.replace(/\/+/g, "/");
+    return collapsed.length > 1 ? collapsed.replace(/\/+$/, "") : collapsed;
+  }
   return path.replace(/\//g, "\\").toLowerCase();
 }
 

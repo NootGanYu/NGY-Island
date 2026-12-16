@@ -8,6 +8,7 @@
 //! investigations/startup-load-and-hangs.md). Restarting the GPU process is what reopening did, without
 //! closing any window.
 
+#[cfg(windows)]
 use std::{
     thread,
     time::{Duration, Instant},
@@ -15,15 +16,20 @@ use std::{
 
 use tauri::WebviewWindow;
 
+#[cfg(windows)]
 use crate::win32::webview_gpu::{self, Adapter};
 
 /// Long enough to cover the switch after sign-in; later changes are left to the user.
+#[cfg(windows)]
 const WATCH_FOR: Duration = Duration::from_secs(600);
+#[cfg(windows)]
 const CHECK_EVERY: Duration = Duration::from_secs(5);
 /// Chromium falls back to software rendering after a few GPU process failures in a row.
+#[cfg(windows)]
 const MAX_RESTARTS: u32 = 2;
 
 /// Notes the adapter the island's GPU process is about to start on and watches for a change.
+#[cfg(windows)]
 pub(crate) fn start_gpu_adapter_watch(window: WebviewWindow) {
     let Some(rendering_on) = webview_gpu::preferred_adapter() else {
         return;
@@ -36,6 +42,10 @@ pub(crate) fn start_gpu_adapter_watch(window: WebviewWindow) {
     }
 }
 
+#[cfg(not(windows))]
+pub(crate) fn start_gpu_adapter_watch(_window: WebviewWindow) {}
+
+#[cfg(windows)]
 fn watch(window: &WebviewWindow, mut rendering_on: Adapter) {
     let started = Instant::now();
     let mut restarts = 0;
@@ -59,11 +69,12 @@ fn watch(window: &WebviewWindow, mut rendering_on: Adapter) {
     }
 }
 
+#[cfg(windows)]
 fn needs_restart(rendering_on: &Adapter, preferred: &Adapter, restarts: u32) -> bool {
     restarts < MAX_RESTARTS && rendering_on.luid != preferred.luid
 }
 
-#[cfg(test)]
+#[cfg(all(test, windows))]
 mod tests {
     use super::*;
 

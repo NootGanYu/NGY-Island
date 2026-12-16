@@ -8,12 +8,12 @@ use std::{
     fs::{self, File},
     io::{BufRead, BufReader},
     path::{Path, PathBuf},
-    os::windows::process::CommandExt,
     process::{Command, Stdio},
 };
 
 use super::session_records::is_session_id;
 use super::sessions::codex_originator;
+#[cfg(windows)]
 use crate::win32;
 
 /// Executables of the Codex desktop app (lowercase, no `.exe`): `ChatGPT.exe` since the app moved
@@ -24,6 +24,7 @@ pub(super) const CODEX_DESKTOP_APPS: &[&str] = &["chatgpt", "codex"];
 const DESKTOP_ORIGINATOR: &str = "Codex Desktop";
 
 /// The Codex CLI's own process (the npm package starts this native binary under node).
+#[cfg(windows)]
 const CODEX_CLI_EXE: &str = "codex.exe";
 
 fn sorted_dirs_newest_first(dir: &Path) -> Vec<PathBuf> {
@@ -70,6 +71,7 @@ pub(super) fn originator(home_dir: &Path, session_id: &str) -> Option<String> {
 }
 
 /// Whether two Windows folder paths name the same folder: case and a trailing separator aside.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) fn same_folder(a: &str, b: &str) -> bool {
     let normalize = |path: &str| path.trim().trim_end_matches(['\\', '/']).replace('/', "\\").to_lowercase();
     let (a, b) = (normalize(a), normalize(b));
@@ -78,6 +80,7 @@ pub(super) fn same_folder(a: &str, b: &str) -> bool {
 
 /// The only one of `candidates` (process id, working folder) working in `cwd`; `None` when none
 /// or several do, so two sessions in one folder are never confused.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) fn only_process_in(candidates: &[(u32, String)], cwd: &str) -> Option<u32> {
     let mut matching = candidates.iter().filter(|(_, folder)| same_folder(folder, cwd));
     let (pid, _) = matching.next()?;
@@ -85,12 +88,21 @@ pub(super) fn only_process_in(candidates: &[(u32, String)], cwd: &str) -> Option
 }
 
 /// The running Codex CLI process working in the session's folder, if exactly one does.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) fn cli_process_in(cwd: &str) -> Option<u32> {
-    let candidates: Vec<(u32, String)> = win32::process_tree::process_ids_named(CODEX_CLI_EXE)
-        .into_iter()
-        .filter_map(|pid| win32::process_env::current_directory(pid).map(|folder| (pid, folder)))
-        .collect();
-    only_process_in(&candidates, cwd)
+    #[cfg(windows)]
+    {
+        let candidates: Vec<(u32, String)> = win32::process_tree::process_ids_named(CODEX_CLI_EXE)
+            .into_iter()
+            .filter_map(|pid| win32::process_env::current_directory(pid).map(|folder| (pid, folder)))
+            .collect();
+        only_process_in(&candidates, cwd)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = cwd;
+        None
+    }
 }
 
 /// An installed Store build can have a broken protocol association. Only after URI dispatch
@@ -98,8 +110,25 @@ pub(super) fn cli_process_in(cwd: &str) -> Option<u32> {
 /// Never pick a headless codex.exe CLI or write the client's registration/configuration.
 pub(super) fn open_desktop_link(link: &str) -> bool {
     if !link.starts_with("codex://threads/") { return false; }
-    let exe = CODEX_DESKTOP_APPS.iter().find_map(|app| super::window_focus::open_app_exe(app));
-    exe.is_some_and(|exe| Command::new(exe).args(["--single-argument", link])
-        .creation_flags(crate::system::CREATE_NO_WINDOW)
-        .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().is_ok())
+    #[cfg(target_os = "macos")]
+    {
+        let bundle = CODEX_DESKTOP_APPS.iter().find_map(|app| super::window_focus::open_app_exe(app));
+        let Some(bundle) = bundle else {
+            return false;
+        };
+        let mut command = Command::new("open");
+        command.args(["-a", &bundle, link]);
+        crate::platform::configure_background_command(&mut command);
+        command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().is_ok()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let exe = CODEX_DESKTOP_APPS.iter().find_map(|app| super::window_focus::open_app_exe(app));
+        exe.is_some_and(|exe| {
+            let mut command = Command::new(exe);
+            command.args(["--single-argument", link]);
+            crate::platform::configure_background_command(&mut command);
+            command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().is_ok()
+        })
+    }
 }

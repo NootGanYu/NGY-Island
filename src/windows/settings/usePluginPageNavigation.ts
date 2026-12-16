@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isNativePluginPage, isPluginPage, standalonePages, type PlacedPlugin } from "../../features/plugins/placement.ts";
+import { isSettingsCategorySupported } from "../../lib/platformCapabilities.ts";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 import type { SettingsCategory } from "./categories";
 import { pluginToolAnchor } from "./agentToolPlacement";
 import type { SettingsSearchTarget } from "./useSettingsSearch";
@@ -13,13 +15,15 @@ export function useAvailableCategory(
   placed: readonly PlacedPlugin[],
   setCategory: (category: SettingsCategory) => void,
 ): SettingsCategory {
-  const available = !isPluginPage(category) || standalonePages(placed).some((plugin) => plugin.category === category);
+  const capabilities = usePlatformCapabilities();
+  const supported = isSettingsCategorySupported(category, capabilities);
+  const available = supported && (!isPluginPage(category) || standalonePages(placed).some((plugin) => plugin.category === category));
   const shown = useRef<SettingsCategory | null>(null);
   useEffect(() => {
     if (available) shown.current = category;
-    else if (shown.current === category || isNativePluginPage(category)) setCategory("plugins");
-  }, [available, category, setCategory]);
-  return available ? category : "plugins";
+    else if (!supported || shown.current === category || isNativePluginPage(category)) setCategory(supported ? "plugins" : "general");
+  }, [available, supported, category, setCategory]);
+  return available ? category : (supported ? "plugins" : "general");
 }
 
 /** Opens the page a plugin declared and, on a shared page, scrolls to its group. */

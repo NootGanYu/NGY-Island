@@ -6,6 +6,7 @@ export type SettingsConfigTransferText = {
   invalidJson: string; wrongApp: string; unsupportedVersion: string; invalidStructure: string;
   tooLarge: string; storageUnavailable: string; storageRollbackFailed: string; failed: string;
   clipboardIncluded: string; clipboardExcluded: string; startupFailed: string;
+  shortcutNeedsRerecord: (shortcuts: string) => string;
 };
 
 export const zhCN: SettingsConfigTransferText = {
@@ -27,6 +28,9 @@ export const zhCN: SettingsConfigTransferText = {
   failed: "配置迁移失败：", clipboardIncluded: "此备份包含剪贴板历史，将替换当前历史。",
   clipboardExcluded: "此备份不含剪贴板历史；本机历史将保留，剪贴板设置会更新。",
   startupFailed: "配置恢复未能完成，请重启 ngy-island 后重试。",
+  shortcutNeedsRerecord: (shortcuts) => shortcuts
+    ? `部分导入的快捷键在当前系统可能无效或冲突（${shortcuts}），配置已成功导入，请在对应设置页重新录制。`
+    : "部分导入的快捷键在当前系统可能无效或冲突，配置已成功导入，请在对应设置页重新录制。",
 };
 
 export const en: SettingsConfigTransferText = {
@@ -48,4 +52,7 @@ export const en: SettingsConfigTransferText = {
   failed: "Configuration transfer failed: ", clipboardIncluded: "This backup includes clipboard history and will replace the current history.",
   clipboardExcluded: "This backup excludes clipboard history. This computer's history will remain; clipboard preferences will be updated.",
   startupFailed: "Configuration recovery could not finish. Restart ngy-island and try again.",
+  shortcutNeedsRerecord: (shortcuts) => shortcuts
+    ? `Some imported shortcuts may be invalid or conflict on this system (${shortcuts}). Your configuration was imported; re-record them in Settings.`
+    : "Some imported shortcuts may be invalid or conflict on this system. Your configuration was imported; re-record them in Settings.",
 };

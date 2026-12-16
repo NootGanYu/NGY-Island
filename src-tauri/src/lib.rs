@@ -9,30 +9,81 @@ mod file_shelf;
 mod gold_price;
 mod holidays;
 mod island;
+#[cfg(windows)]
 mod lyrics;
+#[cfg(not(windows))]
+#[path = "lyrics/stub.rs"]
+mod lyrics;
+#[cfg(windows)]
 mod media_control;
+#[cfg(not(windows))]
+#[path = "media_control/stub.rs"]
+mod media_control;
+#[cfg(windows)]
+mod media_plugins;
+#[cfg(not(windows))]
+#[path = "media_plugins/stub.rs"]
 mod media_plugins;
 mod legacy_migration;
+mod platform;
 mod plugin_host;
+#[cfg(windows)]
 mod eye_care;
+#[cfg(not(windows))]
+#[path = "eye_care/stub.rs"]
+mod eye_care;
+#[cfg(windows)]
 mod external_storage;
+#[cfg(not(windows))]
+#[path = "external_storage/stub.rs"]
+mod external_storage;
+#[cfg(windows)]
+mod device_battery;
+#[cfg(not(windows))]
+#[path = "device_battery/stub.rs"]
 mod device_battery;
 mod release_flags;
+#[cfg(windows)]
 mod messenger_activation;
 mod notification_diagnostics;
 mod mail;
+#[cfg(windows)]
 mod qq_notifications;
+#[cfg(not(windows))]
+#[path = "qq_notifications/stub.rs"]
+mod qq_notifications;
+#[cfg(windows)]
 mod notification_capture;
+#[cfg(not(windows))]
+#[path = "notification_capture/stub.rs"]
+mod notification_capture;
+#[cfg(windows)]
+mod telegram_notifications;
+#[cfg(not(windows))]
+#[path = "telegram_notifications/stub.rs"]
 mod telegram_notifications;
 mod settings_window;
 mod system;
 mod translation;
 mod tray;
+#[cfg(windows)]
 mod office_im;
+#[cfg(not(windows))]
+#[path = "office_im/stub.rs"]
+mod office_im;
+#[cfg(windows)]
+mod screenshot;
+#[cfg(not(windows))]
+#[path = "screenshot/stub.rs"]
 mod screenshot;
 mod window_topmost;
 mod weather;
+#[cfg(windows)]
 mod wechat_reminders;
+#[cfg(not(windows))]
+#[path = "wechat_reminders/stub.rs"]
+mod wechat_reminders;
+#[cfg(windows)]
 mod win32;
 
 use tauri::{Manager, WindowEvent};
@@ -85,6 +136,10 @@ pub fn run() {
 
             if let WindowEvent::Moved(position) = event {
                 island::record_dragged_position(*position);
+                #[cfg(target_os = "macos")]
+                if let Ok(main_win) = island::main_window(window.app_handle()) {
+                    platform::macos_panel::sync_island_frame_cache(&main_win);
+                }
             }
 
             // Native Acrylic/Region is intentionally not reapplied on DPI
@@ -124,6 +179,8 @@ pub fn run() {
                 eprintln!("failed to initialize notification diagnostics: {error}");
             }
             if let Ok(window) = island::main_window(app.handle()) {
+                #[cfg(target_os = "macos")]
+                platform::macos_panel::configure_island_window(&window);
                 island::start_taskbar_tracking(window.clone());
                 island::start_gpu_adapter_watch(window.clone());
                 if let Err(error) = island::apply_stage_geometry(
@@ -135,6 +192,7 @@ pub fn run() {
                 }
                 // A transparent topmost window in Alt+Tab took the user's quick Alt+Tab after
                 // hover focus made it the last active window (docs/investigations).
+                #[cfg(windows)]
                 if !window.hwnd().is_ok_and(win32::task_switcher::hide_from_task_switcher) {
                     eprintln!("failed to keep the island window out of Alt+Tab");
                 }

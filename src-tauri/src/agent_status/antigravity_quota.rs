@@ -20,6 +20,7 @@ use super::{
     title::shorten,
     usage::{AgentUsage, UsageSource, UsageWindow},
 };
+#[cfg(windows)]
 use crate::win32::{ipv4_listeners::localhost_listener_owner, process::image_path};
 
 const MAX_HUB_BYTES: u64 = 16 * 1024;
@@ -32,6 +33,7 @@ const STATUS_PATH: &str = "/exa.language_server_pb.LanguageServerService/GetUser
 const CSRF_HEADER: &str = "X-Codeium-Csrf-Token";
 static LAST: Mutex<Option<(Instant, Option<AgentUsage>)>> = Mutex::const_new(None);
 
+#[cfg_attr(not(windows), allow(dead_code))]
 struct Hub {
     port: u16,
     pid: u32,
@@ -75,6 +77,7 @@ fn parse_hub(name: &str, json: &str) -> Option<Hub> {
     })
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 fn language_server_image(image: &Path) -> bool {
     let Some(file) = image.file_name().and_then(|name| name.to_str()) else {
         return false;
@@ -92,8 +95,16 @@ fn language_server_image(image: &Path) -> bool {
 }
 
 fn owns_listener(hub: &Hub) -> bool {
-    localhost_listener_owner(hub.port) == Some(hub.pid)
-        && image_path(hub.pid).is_some_and(|image| language_server_image(Path::new(&image)))
+    #[cfg(windows)]
+    {
+        localhost_listener_owner(hub.port) == Some(hub.pid)
+            && image_path(hub.pid).is_some_and(|image| language_server_image(Path::new(&image)))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = hub;
+        false
+    }
 }
 
 fn hubs(home: &Path) -> Option<Vec<Hub>> {
@@ -299,6 +310,7 @@ mod tests {
         assert!(!owns_listener(&hub));
     }
 
+    #[cfg(windows)]
     #[test]
     fn a_listener_that_is_not_antigravity_is_refused() {
         let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).unwrap();
@@ -330,6 +342,7 @@ mod tests {
             {"label": "x", "quotaInfo": {"remainingFraction": "a lot"}}]}}}), 1).is_none());
     }
 
+    #[cfg(windows)]
     #[test]
     fn only_accepts_the_expected_server_in_the_antigravity_installation() {
         assert!(language_server_image(Path::new(

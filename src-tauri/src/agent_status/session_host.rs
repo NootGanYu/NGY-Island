@@ -3,8 +3,10 @@
 //! the nearest ancestor that owns a window is its host. A host stays known after the session ends
 //! (session_memory.rs). Codex records its origin in the rollout instead.
 
+#[cfg(windows)]
+use std::collections::HashSet;
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     path::Path,
 };
 
@@ -12,11 +14,14 @@ use serde::Serialize;
 
 use super::orca;
 use super::session_memory::{self, SeenSession};
-use super::session_process::{ancestor_chain, running_sessions};
+#[cfg(windows)]
+use super::session_process::ancestor_chain;
+use super::session_process::running_sessions;
 use super::session_records;
 use super::snapshot::current_unix_millis;
 use super::sessions::AgentSessionSummary;
 use super::window_focus::{app_name, NOT_SESSION_HOSTS};
+#[cfg(windows)]
 use crate::win32;
 
 /// The program an agent session runs in.
@@ -74,7 +79,8 @@ pub(super) fn host_for_exe(exe: &str) -> SessionHost {
         .find(|(known, _, _)| *known == app)
         .map(|&(_, name, kind)| (name.to_string(), kind))
         .unwrap_or_else(|| {
-            let stem = Path::new(exe)
+            let file = exe.rsplit(['\\', '/']).next().unwrap_or(exe);
+            let stem = Path::new(file)
                 .file_stem()
                 .map(|stem| stem.to_string_lossy().to_string())
                 .unwrap_or(app);
@@ -96,6 +102,7 @@ pub(super) fn codex_host(originator: &str) -> SessionHost {
 
 /// The host of the nearest process in `chain` that owns a window; `windows` maps a process id to
 /// its executable for every process with a visible top-level window.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) fn host_of_chain(chain: &[u32], windows: &HashMap<u32, String>) -> Option<String> {
     chain.iter().find_map(|pid| {
         windows
@@ -109,6 +116,7 @@ pub(super) fn host_of_chain(chain: &[u32], windows: &HashMap<u32, String>) -> Op
 /// the parent chain breaks: Git Bash's fork and exec (as when Happy starts the session) leave a
 /// parent process that has already exited. `var` reads the session's variable, `open` gives the
 /// executable of an open window of an app.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) fn host_from_env(
     var: impl Fn(&str) -> Option<String>,
     open: impl Fn(&str) -> Option<String>,
@@ -155,21 +163,37 @@ pub(super) fn attach_hosts(home_dir: &Path, app_dir: Option<&Path>, sessions: &m
         })
         .collect();
     if !unknown.is_empty() {
-        let windows = window_owners();
-        let parents = win32::process_tree::parent_process_ids();
-        for (id, pid, recorded_tab) in unknown {
-            let chain = ancestor_chain(pid, &parents, win32::process_times::start_time);
-            let seen = SeenSession {
-                pid,
-                started: win32::process_times::start_time(pid),
-                host_exe: host_of_chain(&chain, &windows).or_else(|| {
-                    let var = |name: &str| win32::process_env::environment_variable(pid, name);
-                    host_from_env(var, |app| windows.values().find(|exe| app_name(exe) == app).cloned())
-                }),
-                orca_handle: orca::terminal_handle_of_process(pid).or(recorded_tab),
-                seen_at: now,
-            };
-            session_memory::remember(app_dir, &id, seen);
+        #[cfg(windows)]
+        {
+            let windows = window_owners();
+            let parents = win32::process_tree::parent_process_ids();
+            for (id, pid, recorded_tab) in unknown {
+                let chain = ancestor_chain(pid, &parents, win32::process_times::start_time);
+                let seen = SeenSession {
+                    pid,
+                    started: win32::process_times::start_time(pid),
+                    host_exe: host_of_chain(&chain, &windows).or_else(|| {
+                        let var = |name: &str| win32::process_env::environment_variable(pid, name);
+                        host_from_env(var, |app| windows.values().find(|exe| app_name(exe) == app).cloned())
+                    }),
+                    orca_handle: orca::terminal_handle_of_process(pid).or(recorded_tab),
+                    seen_at: now,
+                };
+                session_memory::remember(app_dir, &id, seen);
+            }
+        }
+        #[cfg(not(windows))]
+        {
+            for (id, pid, recorded_tab) in unknown {
+                let seen = SeenSession {
+                    pid,
+                    started: None,
+                    host_exe: None,
+                    orca_handle: orca::terminal_handle_of_process(pid).or(recorded_tab),
+                    seen_at: now,
+                };
+                session_memory::remember(app_dir, &id, seen);
+            }
         }
     }
 
@@ -182,6 +206,7 @@ pub(super) fn attach_hosts(home_dir: &Path, app_dir: Option<&Path>, sessions: &m
 }
 
 /// Process id -> executable path, for every process with a visible, unowned, titled window.
+#[cfg(windows)]
 fn window_owners() -> HashMap<u32, String> {
     let mut owners = HashSet::new();
     let _ = win32::window::for_each_top_level_window(|window| {

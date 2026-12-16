@@ -14,6 +14,8 @@ import { useNativePluginStates, usePlugins } from "../../features/plugins";
 import { usePluginName } from "../../features/plugins/usePlacedPlugins";
 import { pluginsOnPage, type PlacedPlugin } from "../../features/plugins/placement";
 import { useLocale, useTranslation } from "../../i18n";
+import { isBuiltinAgentSupported } from "../../lib/platformCapabilities";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 import { AgentToolCard, type ToolSection } from "./AgentToolCard";
 import { AgentQuotaToolRow } from "./AgentQuotaToolRow";
 import { PackagedAgentToolCard } from "./PackagedAgentToolCard";
@@ -37,6 +39,7 @@ export function AgentToolList({ settings, onSettingsChange, placed, controller, 
   target: SettingsSearchTarget | null; indexing: boolean; onOpenMarket: () => void;
 }) {
   const t = useTranslation();
+  const capabilities = usePlatformCapabilities();
   const text = t.settings.agent;
   const { locale } = useLocale();
   const nameFor = usePluginName();
@@ -44,7 +47,10 @@ export function AgentToolList({ settings, onSettingsChange, placed, controller, 
   const { live } = usePlugins();
   const native = useNativeAgents(settings);
   const sessions = useAgentSessions(settings.agentStatusEnabled, 5000, settings.agentSessionHours, nativeSessionSources(native));
-  const workbuddy = useWorkbuddyUsage(settings.agentShowWorkbuddy, settings.agentStatusEnabled && settings.agentShowWorkbuddy && settings.agentQuotaSources.includes("workbuddy"));
+  const workbuddy = useWorkbuddyUsage(
+    capabilities.agentWorkbuddy && settings.agentShowWorkbuddy,
+    capabilities.agentWorkbuddy && settings.agentStatusEnabled && settings.agentShowWorkbuddy && settings.agentQuotaSources.includes("workbuddy"),
+  );
   const agents = pluginsOnPage(placed, "agents");
   const reportsFor = (anchor: string) => (controller.agentStatus.others ?? []).filter((report) => reportedToolAnchor(report, agents) === anchor);
   const sessionFor = (provider: AgentProvider) => sessions.filter((session) => session.provider === provider);
@@ -86,7 +92,7 @@ export function AgentToolList({ settings, onSettingsChange, placed, controller, 
 
   return <section className="agent-tool-list" aria-label={text.tools.title}>
     <div className="settings-group__header"><h2 className="settings-group__title">{text.tools.title}</h2></div>
-    {BUILTIN_TOOLS.map(({ id, setting }) => {
+    {BUILTIN_TOOLS.filter(({ id }) => isBuiltinAgentSupported(id, capabilities)).map(({ id, setting }) => {
       const key = builtinToolAnchor(id);
       const reports = reportsFor(key);
       const hook = id === "claudeCode" || id === "codex" ? id : null;

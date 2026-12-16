@@ -11,11 +11,15 @@ use crate::legacy_migration;
 use arboard::Clipboard;
 use keyring::{Entry, Error as KeyringError};
 use provider::{find_provider, parse_completion, Provider, ProviderKind};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    OnceLock,
+};
+#[cfg(target_os = "macos")]
+use std::sync::{Arc, Mutex};
+#[cfg(windows)]
 use std::{
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        mpsc, Mutex, OnceLock,
-    },
+    sync::{mpsc, Mutex},
     thread,
     time::{Duration, Instant},
 };
@@ -23,21 +27,30 @@ use tauri::{
     AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, Position, Size,
     WebviewWindowBuilder,
 };
+#[cfg(windows)]
 use windows::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, WPARAM},
     UI::WindowsAndMessaging::{WM_APP, WM_HOTKEY},
 };
 
+#[cfg(windows)]
 use crate::win32::{
     self,
     message_window::{self, WindowMessages},
 };
 
 const WINDOW_LABEL: &str = "translation";
+#[cfg(any(windows, target_os = "macos"))]
 const MAIN_WINDOW_LABEL: &str = "main";
+#[cfg(target_os = "macos")]
+const DEFAULT_SHORTCUT: &str = "Ctrl+Alt+F";
+#[cfg(windows)]
 const DEFAULT_SHORTCUT: &str = "Ctrl+Shift+F";
+#[cfg(any(windows, target_os = "macos"))]
 const HOTKEY_ID: i32 = 0x4654;
+#[cfg(windows)]
 const CHANGE_HOTKEY_MESSAGE: u32 = WM_APP + 0x52;
+#[cfg(any(windows, target_os = "macos"))]
 const TRANSLATION_ISLAND_SHORTCUT_EVENT: &str = "translation-island-shortcut";
 const MAX_CHARACTERS: usize = 5_000;
 static CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
@@ -51,7 +64,9 @@ fn client() -> Result<&'static reqwest::Client, String> {
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
 static HAS_POSITIONED_WINDOW: AtomicBool = AtomicBool::new(false);
+#[cfg(windows)]
 static HOTKEY_WINDOW: Mutex<Option<isize>> = Mutex::new(None);
+#[cfg(any(windows, target_os = "macos"))]
 static ACTIVE_BINDING: Mutex<Option<ShortcutBinding>> = Mutex::new(None);
 /// Off when translation is switched off in settings: the shortcut is unregistered,
 /// so its keys reach other programs again, and stays so until it is switched on.
@@ -61,17 +76,26 @@ static ENABLED: AtomicBool = AtomicBool::new(true);
 static OPENS_IN_ISLAND: AtomicBool = AtomicBool::new(false);
 /// A requested shortcut (None to unregister) and where to report the result (the
 /// registered label, empty after unregistering, or an error).
+#[cfg(windows)]
 type PendingBinding = (Option<ShortcutBinding>, mpsc::Sender<Result<String, String>>);
 
+#[cfg(windows)]
 static PENDING_BINDING: Mutex<Option<PendingBinding>> = Mutex::new(None);
 
 pub fn init(app: &AppHandle) {
     if APP.set(app.clone()).is_ok() {
+        #[cfg(windows)]
         thread::spawn(|| {
             if let Err(error) = run_hotkey_loop() {
                 eprintln!("failed to initialize translation shortcut: {error}");
             }
         });
+        #[cfg(target_os = "macos")]
+        if ENABLED.load(Ordering::SeqCst) {
+            if let Some(binding) = parse_shortcut_binding(DEFAULT_SHORTCUT) {
+                let _ = change_hotkey(Some(binding));
+            }
+        }
     }
 }
 
@@ -94,6 +118,7 @@ fn toggle(app: &AppHandle) -> Result<(), String> {
             .map_err(|error| error.to_string())?
     };
     if window.is_visible().map_err(|error| error.to_string())? {
+        #[cfg(windows)]
         let _ = win32::webview_memory::set_low(&window, true);
         return window.hide().map_err(|error| error.to_string());
     }
@@ -102,13 +127,18 @@ fn toggle(app: &AppHandle) -> Result<(), String> {
         let monitors = window
             .available_monitors()
             .map_err(|error| error.to_string())?;
-        let foreground = win32::window::foreground_window();
-        let center = if foreground.0.is_null() {
-            None
-        } else {
-            win32::window::window_rect(foreground)
-                .map(|rect| ((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2))
+        #[cfg(windows)]
+        let center = {
+            let foreground = win32::window::foreground_window();
+            if foreground.0.is_null() {
+                None
+            } else {
+                win32::window::window_rect(foreground)
+                    .map(|rect| ((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2))
+            }
         };
+        #[cfg(not(windows))]
+        let center: Option<(i32, i32)> = None;
         let monitor = monitors
             .into_iter()
             .find(|monitor| {
@@ -147,10 +177,13 @@ fn toggle(app: &AppHandle) -> Result<(), String> {
     }
     // Appears in place, without the system's zoom-in: the owner found any motion here
     // distracting. Best effort; the window opens either way.
-    if let Ok(hwnd) = window.hwnd() {
-        let _ = win32::window::disable_show_animation(hwnd);
+    #[cfg(windows)]
+    {
+        if let Ok(hwnd) = window.hwnd() {
+            let _ = win32::window::disable_show_animation(hwnd);
+        }
+        let _ = win32::webview_memory::set_low(&window, false);
     }
-    let _ = win32::webview_memory::set_low(&window, false);
     window.show().map_err(|error| error.to_string())?;
     crate::system::window_focus::focus_window(&window)?;
     let _ = app.emit("translation-window-opened", ());
@@ -165,6 +198,7 @@ pub async fn toggle_translation_window(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 pub fn hide_translation_window(app: AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window(WINDOW_LABEL) {
+        #[cfg(windows)]
         let _ = win32::webview_memory::set_low(&window, true);
         window.hide().map_err(|error| error.to_string())?;
     }
@@ -196,7 +230,7 @@ fn credential(provider: &Provider) -> Result<Entry, String> {
 fn read_secret(provider: &Provider) -> Result<Option<String>, String> {
     match legacy_migration::read_credential("com.ngyisland.shell.dev.translation", provider.id) {
         Ok(secret) => Ok(secret),
-        Err(error) => Err(format!("无法读取 Windows 凭据：{error}")),
+        Err(error) => Err(format!("无法读取系统凭据：{error}")),
     }
 }
 
@@ -214,14 +248,14 @@ pub fn save_translation_secret(secret: String, provider: Option<String>) -> Resu
     }
     credential(provider)?
         .set_password(secret)
-        .map_err(|error| format!("无法保存到 Windows 凭据：{error}"))
+        .map_err(|error| format!("无法保存到系统凭据：{error}"))
 }
 
 #[tauri::command]
 pub fn delete_translation_secret(provider: Option<String>) -> Result<(), String> {
     match legacy_migration::delete_credential("com.ngyisland.shell.dev.translation", find_provider(provider.as_deref())?.id) {
         Ok(()) | Err(KeyringError::NoEntry) => Ok(()),
-        Err(error) => Err(format!("无法删除 Windows 凭据：{error}")),
+        Err(error) => Err(format!("无法删除系统凭据：{error}")),
     }
 }
 
@@ -288,10 +322,66 @@ pub fn set_translation_target(island: bool) {
 }
 
 /// Hands `binding` to the hotkey thread, which owns the registration, and waits for it.
+#[cfg(windows)]
 fn change_hotkey(binding: Option<ShortcutBinding>) -> Result<String, String> {
     post_binding(&PENDING_BINDING, CHANGE_HOTKEY_MESSAGE, binding)
 }
 
+#[cfg(target_os = "macos")]
+fn trigger_translation_shortcut() {
+    if let Some(app) = APP.get().filter(|_| ENABLED.load(Ordering::SeqCst)) {
+        if OPENS_IN_ISLAND.load(Ordering::SeqCst) {
+            if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
+                let _ = window.show();
+                crate::island::focus::focus_island_for_shortcut(&window);
+            }
+            let _ = app.emit(TRANSLATION_ISLAND_SHORTCUT_EVENT, ());
+        } else {
+            // Defer window creation/toggling outside the Carbon event handler to avoid
+            // WKWebView re-entrancy inside HIToolbox dispatch.
+            let handle = app.clone();
+            let _ = app.run_on_main_thread(move || {
+                let _ = toggle(&handle);
+            });
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn change_hotkey(binding: Option<ShortcutBinding>) -> Result<String, String> {
+    let Some(app) = APP.get() else {
+        return Err("快捷键服务尚未准备好。".to_string());
+    };
+    let Some(binding) = binding else {
+        crate::platform::macos_hotkey::unregister(app, HOTKEY_ID as u32);
+        if let Ok(mut active) = ACTIVE_BINDING.lock() {
+            *active = None;
+        }
+        return Ok(String::new());
+    };
+    let result = crate::platform::macos_hotkey::register(
+        app,
+        HOTKEY_ID as u32,
+        binding.modifiers,
+        binding.key_code,
+        Arc::new(trigger_translation_shortcut),
+    )
+    .map(|()| binding.label.clone())
+    .map_err(|error| format!("快捷键 {} 已被占用或无法注册：{error}", binding.label));
+    if result.is_ok() {
+        if let Ok(mut active) = ACTIVE_BINDING.lock() {
+            *active = Some(binding);
+        }
+    }
+    result
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn change_hotkey(binding: Option<ShortcutBinding>) -> Result<String, String> {
+    Ok(binding.map(|value| value.label).unwrap_or_default())
+}
+
+#[cfg(windows)]
 fn post_binding(
     slot: &Mutex<Option<PendingBinding>>,
     message: u32,
@@ -324,6 +414,7 @@ fn post_binding(
         .map_err(|error| format!("快捷键更新超时：{error}"))?
 }
 
+#[cfg(windows)]
 fn run_hotkey_loop() -> Result<(), String> {
     let class_name = "ngy-islandTranslationHotkey";
     let instance = message_window::module_instance().map_err(|error| error.to_string())?;
@@ -343,6 +434,7 @@ fn run_hotkey_loop() -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(windows)]
 fn register_default(
     hwnd: HWND,
     shortcut: &str,
@@ -357,11 +449,13 @@ fn register_default(
     Ok(())
 }
 
+#[cfg(windows)]
 fn register_binding(hwnd: HWND, id: i32, binding: &ShortcutBinding) -> Result<(), String> {
     win32::hotkey::register(hwnd, id, binding.modifiers, binding.key_code)
         .map_err(|error| format!("快捷键 {} 已被占用或无法注册：{error}", binding.label))
 }
 
+#[cfg(windows)]
 fn apply_binding_change(
     hwnd: HWND,
     id: i32,
@@ -391,8 +485,10 @@ fn apply_binding_change(
     let _ = sender.send(result);
 }
 
+#[cfg(windows)]
 struct TranslationHotkeyWindow;
 
+#[cfg(windows)]
 impl WindowMessages for TranslationHotkeyWindow {
     fn handle(hwnd: HWND, message: u32, wparam: WPARAM, _: LPARAM) -> Option<LRESULT> {
         if message == WM_HOTKEY && wparam.0 == HOTKEY_ID as usize {

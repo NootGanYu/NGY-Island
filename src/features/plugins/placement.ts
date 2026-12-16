@@ -4,6 +4,10 @@ import {
   NATIVE_PLUGINS, PACKAGED_MARKET_PLUGINS,
   type NativePluginId, type PluginSettingsPlacement, type PluginSettingsPlacementName,
 } from "./native/catalog.ts";
+import {
+  getPlatformCapabilities, isNativePluginSupported, isPackagedPluginSupported,
+  type PlatformCapabilities,
+} from "../../lib/platformCapabilities.ts";
 import type { InstalledPlugin, PluginManifest } from "./api";
 
 /** The settings page a placement leads to. */
@@ -57,13 +61,18 @@ export function placedPlugins(
   enabledNative: Readonly<Record<NativePluginId, boolean>>,
   installed: Readonly<Record<string, InstalledPlugin>>,
   installedNative: Readonly<Record<NativePluginId, boolean>> = enabledNative,
+  capabilities: PlatformCapabilities = getPlatformCapabilities(),
 ): PlacedPlugin[] {
-  const placed: PlacedPlugin[] = NATIVE_PLUGINS.flatMap((plugin) => plugin.settings && (enabledNative[plugin.id] || (plugin.settings.placement === "agentTools" && installedNative[plugin.id]))
-    ? [{ ...destinations(plugin.id, plugin.settings), native: plugin.id }]
-    : []);
+  const placed: PlacedPlugin[] = NATIVE_PLUGINS.flatMap((plugin) =>
+    plugin.settings
+    && isNativePluginSupported(plugin.id, capabilities)
+    && (enabledNative[plugin.id] || (plugin.settings.placement === "agentTools" && installedNative[plugin.id]))
+      ? [{ ...destinations(plugin.id, plugin.settings), native: plugin.id }]
+      : []);
   const listed: readonly string[] = PACKAGED_MARKET_PLUGINS.map((plugin) => plugin.id);
   const ids = [...listed, ...Object.keys(installed).filter((id) => !listed.includes(id)).sort()];
   for (const id of ids) {
+    if (!isPackagedPluginSupported(id, capabilities)) continue;
     const external = installed[id];
     if (!external) continue;
     const settings = externalPlacement(id, external.manifest);

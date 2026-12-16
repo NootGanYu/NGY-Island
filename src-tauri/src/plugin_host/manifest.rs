@@ -119,8 +119,12 @@ impl Manifest {
     }
 
     pub fn validate(&self) -> Result<(), String> {
+        #[cfg(windows)]
+        let executable_ok = self.runtime.command.ends_with(".exe");
+        #[cfg(not(windows))]
+        let executable_ok = !self.runtime.command.is_empty();
         if !valid_id(&self.id) || self.api_version != 1 || semver::Version::parse(&self.version).is_err()
-            || !relative_path(&self.runtime.command) || !self.runtime.command.ends_with(".exe")
+            || !relative_path(&self.runtime.command) || !executable_ok
             || self.name.zh.is_empty() || self.name.en.is_empty() {
             return Err("Invalid plugin identity, API version or executable path".into());
         }

@@ -15,12 +15,14 @@ use super::{
     local_agent_files::{directory, entry},
     markers::AGENT_RUNNING_STALE_AFTER_MS,
     session_host::SessionHost,
-    session_process::ancestor_chain,
     sessions::AgentSessionSummary,
     snapshot::system_time_to_unix_millis,
     title::folder_title,
     workbuddy_sessions::{parsed, Parsed},
 };
+#[cfg(windows)]
+use super::session_process::ancestor_chain;
+#[cfg(windows)]
 use crate::win32;
 
 /// Shown on the Agent page as where the session runs, like WorkBuddy's own name.
@@ -112,7 +114,14 @@ pub(super) fn list_sessions(home: &Path, now: i64, window_ms: i64) -> Vec<AgentS
 pub(super) fn live_process_chain(home: &Path, session_id: &str) -> Vec<u32> {
     let pid = directory(home, ".codebuddy").and_then(|root| open_sessions(&root).get(session_id).copied());
     let Some(pid) = pid else { return Vec::new() };
-    ancestor_chain(pid, &win32::process_tree::parent_process_ids(), win32::process_times::start_time)
+    #[cfg(windows)]
+    {
+        ancestor_chain(pid, &win32::process_tree::parent_process_ids(), win32::process_times::start_time)
+    }
+    #[cfg(not(windows))]
+    {
+        vec![pid]
+    }
 }
 
 #[cfg(test)]

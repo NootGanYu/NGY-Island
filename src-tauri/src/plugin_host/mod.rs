@@ -9,6 +9,7 @@ mod service;
 mod storage;
 pub(crate) mod transfer;
 #[cfg(test)] mod tests;
+#[cfg(test)] mod platform_tests;
 
 use std::sync::Arc;
 use tauri::Manager;
@@ -17,6 +18,7 @@ use serde_json::Value;
 
 pub(crate) use manifest::Manifest as PluginManifest;
 pub(crate) use protocol::Contributions as PluginContributions;
+#[cfg(windows)]
 pub(crate) use service::EVENT;
 
 pub(crate) type PluginHost = Arc<Host>;

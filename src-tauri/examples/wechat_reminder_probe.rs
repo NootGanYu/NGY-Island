@@ -1,3 +1,13 @@
+#[cfg(not(windows))]
+fn main() {}
+
+#[cfg(windows)]
+fn main() -> std::process::ExitCode {
+    windows_only::main()
+}
+
+#[cfg(windows)]
+mod windows_only {
 #[path = "../src/wechat_reminders/source.rs"]
 mod wechat_reminder_source;
 
@@ -37,7 +47,7 @@ use wechat_reminder_source::{
     ReminderListener, ReminderSignal,
 };
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     match run() {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::from(2),
@@ -127,4 +137,5 @@ fn run() -> Result<bool, String> {
         })
     );
     Ok(counts[0] > 0)
+}
 }

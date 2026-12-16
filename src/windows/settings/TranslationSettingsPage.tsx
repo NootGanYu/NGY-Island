@@ -11,6 +11,8 @@ import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { hasTranslationShortcut } from "../../features/translation/storage";
 import { useMusicShortcuts } from "../../features/media/useMusicShortcuts";
 import { useSettingsShortcutOwners } from "./useSettingsShortcutOwners";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
+import { formatShortcutForPlatform } from "../../utils/shortcutFormat";
 import type { RequestPanelPreview } from "./panelPreview";
 
 export function TranslationSettingsPage({
@@ -29,6 +31,8 @@ export function TranslationSettingsPage({
   const owners = useSettingsShortcutOwners(settings, clipboardSettings, translationSettings, musicShortcuts);
   const takenBy = (shortcut: string) => findShortcutOwner(shortcut, owners, "translation");
   const text = t.settings.translation;
+  const os = usePlatformCapabilities().os;
+  const displayShortcut = formatShortcutForPlatform(translationSettings.shortcut, os);
   const forced = !settings.translationShowInBar && !hasTranslationShortcut(translationSettings);
 
   return (
@@ -45,7 +49,7 @@ export function TranslationSettingsPage({
             onShortcutChanged={settings.translationShowInBar ? undefined : () => onPreview("expanded")} />
           <SettingsToggleRow title={text.showInBar} checked={settings.translationShowInBar}
             description={<>
-              {translationSettings.shortcut.trim() && text.showInBarDescription(translationSettings.shortcut)}
+              {translationSettings.shortcut.trim() && text.showInBarDescription(displayShortcut)}
               {forced && <span className="settings-row__warning" role="status">{text.barRequired}</span>}
             </>}
             onChange={(translationShowInBar) => onSettingsChange({ ...settings, translationShowInBar })} />

@@ -8,25 +8,34 @@
 //! older versions and entries pointing at a removed installation are repaired in the background
 //! when ngy-island is opened by hand.
 
+#[cfg(windows)]
+use std::io::ErrorKind;
+#[cfg(any(windows, test))]
+use std::path::Path;
 use std::{
-    io::ErrorKind,
-    path::Path,
     sync::{Mutex, OnceLock},
-    thread,
-    time::{Duration, Instant},
+    time::Instant,
 };
+#[cfg(windows)]
+use std::{thread, time::Duration};
 
+#[cfg(windows)]
 use windows::Win32::System::Registry::HKEY_CURRENT_USER;
 
+#[cfg(windows)]
 use crate::win32::registry;
 
 /// The Run key under `HKEY_CURRENT_USER`.
+#[cfg(windows)]
 pub(super) const STARTUP_REGISTRY_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+#[cfg(any(windows, test))]
 pub(super) const STARTUP_REGISTRY_VALUE: &str = "ngy-island";
+#[cfg(windows)]
 const STARTUP_APPROVED_RUN_KEY: &str =
     r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
 /// Passed by the Run value; any other launch has no arguments.
 const AUTOSTART_ARG: &str = "--autostart";
+#[cfg(windows)]
 const RUN_COMMAND_LIMIT: usize = 260;
 
 static LAUNCHED_AT: OnceLock<Instant> = OnceLock::new();
@@ -55,6 +64,7 @@ pub fn is_autostart_launch() -> bool {
 
 /// On a launch at sign-in, blocks the calling background thread until `delay` after the
 /// process started; at once otherwise. Each service passes its own delay so they start in turn.
+#[cfg(windows)]
 pub(crate) fn hold_after_autostart(delay: Duration) {
     if !launched_at_startup() {
         return;
@@ -65,16 +75,19 @@ pub(crate) fn hold_after_autostart(delay: Duration) {
     }
 }
 
+#[cfg(windows)]
 pub(crate) fn startup_value() -> Result<String, String> {
     let executable = std::env::current_exe()
         .map_err(|error| format!("Failed to resolve current executable: {error}"))?;
     checked_command(startup_value_for(&executable))
 }
 
+#[cfg(any(windows, test))]
 fn startup_value_for(executable: &Path) -> String {
     format!("\"{}\" {AUTOSTART_ARG}", executable.display())
 }
 
+#[cfg(windows)]
 fn checked_command(command: String) -> Result<String, String> {
     if command.encode_utf16().count() > RUN_COMMAND_LIMIT {
         return Err("The executable path is too long for Windows launch at startup.".into());
@@ -82,12 +95,14 @@ fn checked_command(command: String) -> Result<String, String> {
     Ok(command)
 }
 
+#[cfg(windows)]
 fn read_value() -> Option<String> {
     registry::read_string(HKEY_CURRENT_USER, STARTUP_REGISTRY_KEY, STARTUP_REGISTRY_VALUE)
 }
 
 /// Parses the executable and the remaining arguments from a managed Run entry. Older values
 /// without arguments may also be unquoted.
+#[cfg(windows)]
 fn registered_command(command: &str) -> Option<(&Path, &str)> {
     let command = command.trim();
     let (path, args) = if let Some(quoted) = command.strip_prefix('"') {
@@ -104,6 +119,7 @@ fn registered_command(command: &str) -> Option<(&Path, &str)> {
         .then_some((path, args.trim()))
 }
 
+#[cfg(windows)]
 fn repaired_command(command: &str, current: &Path, target_missing: impl FnOnce(&Path) -> bool) -> Option<String> {
     if command.trim().is_empty() {
         return Some(startup_value_for(current));
@@ -128,10 +144,12 @@ fn repaired_command(command: &str, current: &Path, target_missing: impl FnOnce(&
 
 /// Explorer marks a disabled Run entry with a DWORD state of 3 at the start of its binary blob.
 /// Unknown or malformed values are treated as not disabled so the UI only warns on known state.
+#[cfg(any(windows, test))]
 fn startup_approved_is_disabled(value: &[u8]) -> bool {
     value.len() >= 12 && value[..4] == [3, 0, 0, 0]
 }
 
+#[cfg(windows)]
 fn disabled_by_windows() -> bool {
     registry::read_binary(
         HKEY_CURRENT_USER,
@@ -141,10 +159,21 @@ fn disabled_by_windows() -> bool {
     .is_some_and(|value| startup_approved_is_disabled(&value))
 }
 
-/// Read-only status of the Task Manager / Startup Apps disable marker.
+/// Read-only status of the system Startup Apps / macOS Login Items approval state.
 #[tauri::command]
 pub fn is_launch_at_startup_disabled() -> bool {
-    read_value().is_some() && disabled_by_windows()
+    #[cfg(windows)]
+    {
+        read_value().is_some() && disabled_by_windows()
+    }
+    #[cfg(target_os = "macos")]
+    {
+        crate::platform::startup_macos::is_disabled_by_system()
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        false
+    }
 }
 
 /// Repair from a manual launch, keeping Windows' separate Startup Apps setting intact.
@@ -152,13 +181,17 @@ pub(crate) fn repair_registration() {
     if launched_at_startup() {
         return;
     }
+    #[cfg(windows)]
     tauri::async_runtime::spawn_blocking(|| {
         if let Err(error) = try_repair_registration() {
             eprintln!("failed to repair the startup entry: {error}");
         }
     });
+    #[cfg(target_os = "macos")]
+    tauri::async_runtime::spawn_blocking(crate::platform::startup_macos::repair_registration);
 }
 
+#[cfg(windows)]
 fn try_repair_registration() -> Result<(), String> {
     let Some(previous) = read_value() else { return Ok(()); };
     let executable = std::env::current_exe().map_err(|error| error.to_string())?;
@@ -177,21 +210,45 @@ fn try_repair_registration() -> Result<(), String> {
 
 #[tauri::command]
 pub fn get_launch_at_startup() -> Result<bool, String> {
-    Ok(read_value().is_some())
+    #[cfg(windows)]
+    {
+        Ok(read_value().is_some())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        crate::platform::startup_macos::is_enabled()
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        Ok(false)
+    }
 }
 
 #[tauri::command]
 pub fn set_launch_at_startup(enabled: bool) -> Result<(), String> {
     let _guard = REGISTRATION.lock().map_err(|error| error.to_string())?;
-    if enabled {
-        write_value(&startup_value()?)?;
-    } else {
-        registry::delete_value(HKEY_CURRENT_USER, STARTUP_REGISTRY_KEY, STARTUP_REGISTRY_VALUE)
-            .map_err(|error| format!("Failed to update startup registry: {error}"))?;
+    #[cfg(windows)]
+    {
+        if enabled {
+            write_value(&startup_value()?)?;
+        } else {
+            registry::delete_value(HKEY_CURRENT_USER, STARTUP_REGISTRY_KEY, STARTUP_REGISTRY_VALUE)
+                .map_err(|error| format!("Failed to update startup registry: {error}"))?;
+        }
+        Ok(())
     }
-    Ok(())
+    #[cfg(target_os = "macos")]
+    {
+        crate::platform::startup_macos::set_enabled(enabled)
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = enabled;
+        Ok(())
+    }
 }
 
+#[cfg(windows)]
 fn write_value(command: &str) -> Result<(), String> {
     registry::write_string(HKEY_CURRENT_USER, STARTUP_REGISTRY_KEY, STARTUP_REGISTRY_VALUE, command)
         .map_err(|error| format!("Failed to update startup registry: {error}"))
@@ -201,6 +258,7 @@ fn write_value(command: &str) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    #[cfg(windows)]
     #[test]
     fn repairs_a_removed_installation_even_if_it_already_had_the_startup_argument() {
         let current = Path::new(r"D:\Apps\ngy-island.exe");
@@ -209,6 +267,7 @@ mod tests {
         assert_eq!(repaired_command(old, current, |_| false), None);
     }
 
+    #[cfg(windows)]
     #[test]
     fn updates_legacy_working_paths_and_keeps_their_arguments() {
         let current = Path::new(r"D:\Apps\ngy-island.exe");

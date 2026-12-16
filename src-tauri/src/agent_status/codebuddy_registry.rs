@@ -3,7 +3,6 @@ use std::{collections::HashMap, fs, path::Path};
 use serde_json::Value;
 
 use super::local_agent_files::{directory, read_small_text};
-use crate::win32::process_times;
 
 const MAX_BYTES: u64 = 16 * 1024;
 const MAX_ENTRIES: usize = 256;
@@ -38,7 +37,7 @@ pub(super) fn open_sessions(root: &Path) -> HashMap<String, u32> {
         .take(MAX_ENTRIES)
         .filter_map(|(name, pid)| {
             let (id, entry_pid) = registry_entry(&read_small_text(&sessions, name, MAX_BYTES)?)?;
-            (pid == entry_pid && process_times::start_time(pid).is_some()).then_some((id, pid))
+            (pid == entry_pid && crate::platform::process_alive(pid)).then_some((id, pid))
         })
         .collect()
 }

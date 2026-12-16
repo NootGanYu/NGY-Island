@@ -46,6 +46,11 @@ pub(crate) fn export(include_history: bool) -> Result<ClipboardTransfer, String>
 impl ClipboardTransfer {
     pub(crate) fn includes_history(&self) -> bool { self.history.is_some() }
 
+    pub(crate) fn enabled_shortcut(&self) -> Option<&str> {
+        (self.settings.enabled && self.settings.shortcut_enabled && !self.settings.shortcut.trim().is_empty())
+            .then_some(self.settings.shortcut.as_str())
+    }
+
     pub(crate) fn validate(&self) -> Result<(), String> {
         if let Some(history) = &self.history {
             if history.items.len() > 10000 { return Err("Too many clipboard items".into()); }

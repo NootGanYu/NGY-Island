@@ -19,6 +19,7 @@ import { useMailAccounts } from "../../features/messages/mail/useMailAccounts";
 import type { QQNotificationsController } from "../../features/messages/qq-notifications/QQNotifications";
 import type { WeChatRemindersController } from "../../features/messages/wechat/WeChatReminders";
 import { useTranslation } from "../../i18n";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 import "./MessagesSettingsPage.css";
 
 /**
@@ -37,6 +38,7 @@ export function MessagesSettingsPage({
   onSettingsChange: (settings: IslandSettings) => void;
 }) {
   const t = useTranslation();
+  const capabilities = usePlatformCapabilities();
   const labels = t.settings.messageSources;
   const { snapshot: wechat, actionError, setEnabled, setPreviewEnabled, setHideMinimizedTaskbar } = wechatReminders;
   const wechatHint = wechat.previewEnabled && wechat.enabled
@@ -53,9 +55,9 @@ export function MessagesSettingsPage({
           onChange={(messagePreviewSeconds) => onSettingsChange({ ...settings, messagePreviewSeconds })} />
         <NoticeRows settings={settings} onSettingsChange={onSettingsChange} />
       </SettingsGroup>
-      <QQGroup controller={qqNotifications} title={labels.qqTitle} hint={labels.qqHint} />
-      <NotificationCaptureSettings />
-      <SettingsGroup title={labels.wechatTitle} footer={<Problem error={actionError || wechat.error} hint={wechatHint} />}>
+      {capabilities.qqNotifications && <QQGroup controller={qqNotifications} title={labels.qqTitle} hint={labels.qqHint} />}
+      {capabilities.notificationCapture && <NotificationCaptureSettings />}
+      {capabilities.wechatReminders && <SettingsGroup title={labels.wechatTitle} footer={<Problem error={actionError || wechat.error} hint={wechatHint} />}>
         <SettingsToggleRow
           title={t.wechat.receive}
           checked={wechat.enabled}
@@ -79,7 +81,7 @@ export function MessagesSettingsPage({
             onChange={(hidden) => void setHideMinimizedTaskbar(hidden)}
           />
         )}
-      </SettingsGroup>
+      </SettingsGroup>}
       <MailGroups settings={settings} onSettingsChange={onSettingsChange} />
       <PluginPageGroups page="messages"
         renderNative={(id) => id === "telegram" ? <TelegramSettingsGroup /> : <OfficeImSettingsGroup id={id} />} />

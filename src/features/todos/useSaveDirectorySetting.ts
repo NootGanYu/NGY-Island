@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TODO_SAVE_DIRECTORY_STORAGE_KEY, loadSaveDirectory, saveSaveDirectory } from "./storage";
+import { isValidTodoSaveDirectory } from "./saveDirectory";
 import type { SavePathState } from "./types";
 
 const SAVED_CONFIRMATION_MS = 2_500;
@@ -27,6 +28,13 @@ export function useSaveDirectorySetting() {
 
   const commitDirectory = useCallback((directory: string) => {
     const nextDirectory = directory.trim();
+
+    // Out-of-bounds or relative paths are rejected here so the native write never runs on them.
+    if (!isValidTodoSaveDirectory(nextDirectory)) {
+      window.clearTimeout(savedTimer.current);
+      setSavePathState("invalid");
+      return;
+    }
 
     // Storage unavailable: keep the draft and do not report "saved".
     if (!saveSaveDirectory(nextDirectory)) return;

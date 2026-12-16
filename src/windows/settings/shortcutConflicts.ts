@@ -4,14 +4,20 @@ export type ShortcutOwner = { id: string; label: string; shortcut: string };
 const MODIFIER_ALIASES: Record<string, string> = {
   control: "ctrl",
   ctrl: "ctrl",
+  "⌃": "ctrl",
   alt: "alt",
-  shift: "shift",
-  win: "win",
-  windows: "win",
-  meta: "win",
-  cmd: "win",
-  super: "win",
   option: "alt",
+  opt: "alt",
+  "⌥": "alt",
+  shift: "shift",
+  "⇧": "shift",
+  win: "meta",
+  windows: "meta",
+  meta: "meta",
+  cmd: "meta",
+  command: "meta",
+  super: "meta",
+  "⌘": "meta",
 };
 
 /** Same keys whatever the case, spacing or modifier order ("ctrl + alt+t" is "Alt+Ctrl+T"). */

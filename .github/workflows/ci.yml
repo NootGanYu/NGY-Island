@@ -12,8 +12,12 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  check:
-    runs-on: windows-latest
+  check-platform:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
@@ -34,7 +38,9 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          workspaces: |
+            src-tauri
+            plugins
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -56,12 +62,36 @@ jobs:
           cargo build --manifest-path plugins/example-hello/Cargo.toml
           cargo test --manifest-path src-tauri/Cargo.toml
 
-      - name: Plugin workspace tests
+      - name: Plugin workspace tests (Windows)
+        if: runner.os == 'Windows'
         run: cargo test --manifest-path plugins/Cargo.toml --workspace
 
-      - name: Plugin workspace clippy
+      - name: Plugin workspace clippy (Windows)
+        if: runner.os == 'Windows'
         run: cargo clippy --manifest-path plugins/Cargo.toml --workspace --all-targets -- -D warnings
+
+      - name: Cross-platform plugin tests (macOS)
+        if: runner.os == 'macOS'
+        run: cargo test --manifest-path plugins/Cargo.toml -p fly-island-plugin-sdk -p example-hello -p kimi -p grok-bot -p gemini -p zcode -p hermes
+
+      - name: Cross-platform plugin clippy (macOS)
+        if: runner.os == 'macOS'
+        run: cargo clippy --manifest-path plugins/Cargo.toml -p fly-island-plugin-sdk -p example-hello -p kimi -p grok-bot -p gemini -p zcode -p hermes --all-targets -- -D warnings
 
       # 结构重构后 clippy 为 0 告警（AGENTS.md），新告警直接让检查失败。
       - name: Clippy
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+
+  # Preserve the exact `check` check-run name expected by branch protection and release-gate.mjs.
+  check:
+    name: check
+    needs: [check-platform]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify all platform checks passed
+        run: |
+          if [ "${{ needs.check-platform.result }}" != "success" ]; then
+            echo "Platform check matrix finished with result: ${{ needs.check-platform.result }}" >&2
+            exit 1
+          fi

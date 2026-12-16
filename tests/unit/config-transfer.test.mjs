@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { filterStorage, isTransferableKey, parseBackup, validateBackup } from "../../src/features/config-transfer/format.ts";
+import { transferError } from "../../src/features/config-transfer/errors.ts";
 import { applyConfigStorage, collectConfigStorage } from "../../src/features/config-transfer/storage.ts";
+import { TRANSLATIONS } from "../../src/i18n/index.ts";
 import { legacyBackupAppValue, legacyStorageKey } from "../../src/shared/storage/legacyMigration.ts";
 import { normalizeSettings } from "../../src/features/appearance/settings.ts";
 
@@ -95,4 +97,11 @@ test("failed writes roll the app keys back", () => {
   const data = mockStorage(initial, "fly-island-new");
   assert.throws(() => applyConfigStorage({ "fly-island-new": "next" }), /storageUnavailable/);
   assert.deepEqual(Object.fromEntries(data), initial);
+});
+
+test("incompatible imported shortcuts map to a non-blocking localized rerecord hint in all locales", () => {
+  for (const [locale, dict] of Object.entries(TRANSLATIONS)) {
+    const rendered = transferError("configTransfer:shortcutNeedsRerecord: Alt+C, Alt+V", dict.settings.configTransfer);
+    assert.ok(rendered.includes("Alt+C, Alt+V"), locale);
+  }
 });

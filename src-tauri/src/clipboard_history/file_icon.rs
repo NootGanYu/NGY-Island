@@ -48,6 +48,7 @@ mod tests {
         assert_eq!(icon_of(&FileIcons::default(), r"Z:\definitely\not\here\a.pdf"), None);
     }
 
+    #[cfg(any(windows, target_os = "macos"))]
     #[test]
     fn an_existing_file_and_folder_get_an_icon() {
         let icons = FileIcons::default();

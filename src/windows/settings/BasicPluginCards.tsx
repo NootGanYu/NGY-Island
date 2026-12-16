@@ -9,6 +9,8 @@ import { setNativePluginInstalled, useNativePluginStates } from "../../features/
 import { OWN } from "../../features/plugins/native/catalog";
 import { BASIC_PLUGIN_IDS, type BasicPluginId } from "../../features/plugins/native/storage";
 import { useTranslation } from "../../i18n";
+import { isBasicPluginSupported } from "../../lib/platformCapabilities";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 import type { StaticSettingsCategory } from "./categories";
 import { useLegacySettingsUi } from "./legacyUi";
 import { legacySidebarIcon } from "./legacySidebarIcons";
@@ -36,11 +38,12 @@ export function BasicPluginCards({ settings, onSettingsChange, qq, wechat, onOpe
   onOpen: (page: StaticSettingsCategory) => void;
 }) {
   const t = useTranslation();
+  const capabilities = usePlatformCapabilities();
   const classic = useLegacySettingsUi();
   const { categories, modules, messageSources: messages } = t.settings;
   const { basics } = useNativePluginStates();
   const [clipboard, setClipboard] = useClipboardSettings();
-  const capture = useCaptureSwitch();
+  const capture = useCaptureSwitch(capabilities.notificationCapture);
   const bind = (key: ModuleKey) => ({
     enabled: settings[key],
     change: (enabled: boolean) => onSettingsChange({ ...settings, [key]: enabled }),
@@ -61,7 +64,7 @@ export function BasicPluginCards({ settings, onSettingsChange, qq, wechat, onOpe
     "base-agents": { name: categories.agents, description: modules.agents, page: "agents", ...bind("agentStatusEnabled") },
   };
 
-  return BASIC_PLUGIN_IDS.map((id) => {
+  return BASIC_PLUGIN_IDS.filter((id) => isBasicPluginSupported(id, capabilities)).map((id) => {
     const card = cards[id];
     const Icon = card.icon ?? legacySidebarIcon(card.page);
     const installed = card.enabled || basics.has(id);
@@ -78,16 +81,17 @@ export function BasicPluginCards({ settings, onSettingsChange, qq, wechat, onOpe
 }
 
 // Keep the user's application list, sound and filters even when the feature is removed.
-function useCaptureSwitch() {
-  const [enabled, setEnabled] = useState<boolean | null>(null);
+function useCaptureSwitch(supported: boolean) {
+  const [enabled, setEnabled] = useState<boolean | null>(supported ? null : false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
+    if (!supported) return;
     let active = true;
     void getCaptureConfig().then((config) => { if (active) setEnabled(config.enabled); })
       .catch((reason: unknown) => { if (active) setError(String(reason)); });
     return () => { active = false; };
-  }, []);
+  }, [supported]);
   const change = async (next: boolean) => {
     setBusy(true);
     setError("");

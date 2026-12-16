@@ -13,6 +13,7 @@ const MAX_CHECKPOINT_BYTES: u64 = 512 * 1024;
 const MAX_CHECKPOINTS: usize = 512;
 type CachedJson = ((u64, Option<SystemTime>), Value);
 static CHECKPOINTS: Mutex<Option<HashMap<PathBuf, CachedJson>>> = Mutex::new(None);
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) const DESKTOP_APPS: &[&str] = super::dsh_desktop::APPS;
 
 pub(super) fn read_json(path: &Path, maximum: u64) -> Option<Value> {
@@ -193,17 +194,26 @@ pub(super) fn focus_desktop(id: Option<&str>) -> bool {
 }
 
 /// Do not mark every desktop conversation as read merely because the app is foreground.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) fn session_in_front(home: &Path, id: &str) -> bool {
-    let front = crate::win32::process::window_process_id(crate::win32::window::foreground_window());
-    let front_exe = crate::win32::process::image_path(front);
-    super::dsh_desktop::roots(home, env::var_os("APPDATA").map(PathBuf::from)).into_iter().any(|(root, owner)| {
-        if !front_exe.as_deref().is_some_and(|exe| super::dsh_desktop::owns(owner, exe)) { return false; }
-        ["desktop", "web"].iter().any(|profile| {
-            read_json(&root.join("profiles").join(profile).join("desktop-storage.json"), MAX_CHECKPOINT_BYTES)
-                .and_then(|v| v["dsh.sessions.current"].as_str().and_then(|s| serde_json::from_str::<Value>(s).ok()))
-                .is_some_and(|current| current["sessionId"] == id)
+    #[cfg(windows)]
+    {
+        let front = crate::win32::process::window_process_id(crate::win32::window::foreground_window());
+        let front_exe = crate::win32::process::image_path(front);
+        super::dsh_desktop::roots(home, env::var_os("APPDATA").map(PathBuf::from)).into_iter().any(|(root, owner)| {
+            if !front_exe.as_deref().is_some_and(|exe| super::dsh_desktop::owns(owner, exe)) { return false; }
+            ["desktop", "web"].iter().any(|profile| {
+                read_json(&root.join("profiles").join(profile).join("desktop-storage.json"), MAX_CHECKPOINT_BYTES)
+                    .and_then(|v| v["dsh.sessions.current"].as_str().and_then(|s| serde_json::from_str::<Value>(s).ok()))
+                    .is_some_and(|current| current["sessionId"] == id)
+            })
         })
-    })
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (home, id);
+        false
+    }
 }
 
 #[cfg(test)]

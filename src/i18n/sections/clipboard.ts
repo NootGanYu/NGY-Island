@@ -11,6 +11,8 @@ export type ClipboardText = {
   finishSelection: string;
   deleteSelected: (count: number) => string;
   deleteFailed: string;
+  autoPasteDegraded: string;
+  openAccessibilitySettings: string;
   imagePreview: string;
   contentPreview: string;
   closePreview: string;
@@ -68,6 +70,8 @@ export const zhCN: ClipboardText = {
   finishSelection: "完成选择",
   deleteSelected: (count) => `删除已选的 ${count} 条记录`,
   deleteFailed: "删除失败，请再试一次",
+  autoPasteDegraded: "已复制到剪贴板（未授予辅助功能权限，已降级为仅复制）",
+  openAccessibilitySettings: "系统设置",
   imagePreview: "预览图片",
   contentPreview: "完整剪贴板内容",
   closePreview: "关闭预览",
@@ -124,6 +128,8 @@ export const en: ClipboardText = {
   finishSelection: "Done selecting",
   deleteSelected: (count) => `Delete ${count} selected`,
   deleteFailed: "Couldn't delete. Try again.",
+  autoPasteDegraded: "Copied to clipboard (Accessibility permission needed for auto-paste)",
+  openAccessibilitySettings: "System Settings",
   imagePreview: "Preview image",
   contentPreview: "Full clipboard content",
   closePreview: "Close preview",

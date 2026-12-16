@@ -8,10 +8,16 @@ pub(super) type FilePlan = BTreeMap<PathBuf, Option<Vec<u8>>>;
 
 pub(super) fn check_path(path: &Path) -> Result<(), String> {
     for ancestor in path.ancestors() {
+        #[cfg(target_os = "macos")]
+        if ancestor == Path::new("/var")
+            || ancestor == Path::new("/tmp")
+            || ancestor == Path::new("/etc")
+        {
+            continue;
+        }
         match fs::symlink_metadata(ancestor) {
             Ok(metadata) => {
-                use std::os::windows::fs::MetadataExt;
-                if metadata.file_attributes() & 0x400 != 0 { return Err("Configuration path contains a link or junction".into()); }
+                if crate::platform::is_link_or_reparse(&metadata) { return Err("Configuration path contains a link or junction".into()); }
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => return Err(e.to_string()),

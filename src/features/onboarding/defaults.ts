@@ -1,4 +1,5 @@
 import { FIRST_LAUNCH_SETTINGS } from "../appearance/index.ts";
+import { MACOS_DEFAULT_CLIPBOARD_SHORTCUT, MACOS_DEFAULT_TRANSLATION_SHORTCUT } from "../clipboard/shortcut.ts";
 
 /** Only preferences: no accounts, secrets, histories, machine paths or runtime state. */
 export const FIRST_LAUNCH_STORAGE: Readonly<Record<string, string>> = {
@@ -33,3 +34,19 @@ export const FIRST_LAUNCH_CLIPBOARD = {
   enabled: true, captureImages: true, maxItems: 75, shortcut: "Alt+C", shortcutEnabled: true,
 };
 export const FIRST_LAUNCH_APP_LOG_ENABLED = true;
+
+export function firstLaunchStorageForPlatform(os = "windows"): Readonly<Record<string, string>> {
+  if (os !== "macos") return FIRST_LAUNCH_STORAGE;
+  return {
+    ...FIRST_LAUNCH_STORAGE,
+    "fly-island-translation-settings": JSON.stringify({
+      shortcut: MACOS_DEFAULT_TRANSLATION_SHORTCUT, shortcutEnabled: true, direction: "auto", provider: "mymemory",
+      customBaseUrl: "", models: {}, pasteClipboardOnOpen: true, autoTranslate: false,
+    }),
+  };
+}
+
+export function firstLaunchClipboardForPlatform(os = "windows") {
+  if (os !== "macos") return FIRST_LAUNCH_CLIPBOARD;
+  return { ...FIRST_LAUNCH_CLIPBOARD, shortcut: MACOS_DEFAULT_CLIPBOARD_SHORTCUT };
+}

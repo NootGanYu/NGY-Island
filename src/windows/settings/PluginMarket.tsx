@@ -26,6 +26,8 @@ import { clearPluginJob, runPluginJob, usePluginJobs } from "../../features/plug
 import { isJobActive } from "../../features/plugins/jobs.ts";
 import { listedMarketCards, orderMarketCards } from "../../features/plugins/marketOrder.ts";
 import { useTranslation } from "../../i18n";
+import { isNativePluginSupported, isPackagedPluginSupported } from "../../lib/platformCapabilities";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 import { PluginMarketCard } from "./PluginMarketCard";
 import { useLegacySettingsUi } from "./legacyUi";
 import "./PluginMarket.css";
@@ -52,6 +54,7 @@ type PluginMarketProps = {
  * pitch and installation controls. No plugin's settings are drawn here; each card links to where they were placed.
  */
 export function PluginMarket({ settings, onSettingsChange, onOpenSettings, children }: PluginMarketProps) {
+  const capabilities = usePlatformCapabilities();
   const classic = useLegacySettingsUi();
   const text = useTranslation().settings.plugins;
   const t = text.market;
@@ -128,7 +131,9 @@ export function PluginMarket({ settings, onSettingsChange, onOpenSettings, child
   // The order as last drawn, so a card with a running job can keep its place.
   const [shown, setShown] = useState<readonly string[]>([]);
   const activeIds = new Set(Object.values(jobs).filter(isJobActive).map((job) => job.id));
-  const cards = orderMarketCards(listedMarketCards(MARKET_CARDS, isCardInstalled), isCardInstalled, activeIds, shown);
+  const supportedCards = MARKET_CARDS.filter(({ id }) =>
+    isNativePluginId(id) ? isNativePluginSupported(id, capabilities) : isPackagedPluginSupported(id, capabilities));
+  const cards = orderMarketCards(listedMarketCards(supportedCards, isCardInstalled), isCardInstalled, activeIds, shown);
   if (cards.map(({ id }) => id).join() !== shown.join()) setShown(cards.map(({ id }) => id));
   return <section className={classic ? "plugin-market plugin-market--classic" : "plugin-market"} aria-label={t.title}>
     <header className="plugin-market__header">

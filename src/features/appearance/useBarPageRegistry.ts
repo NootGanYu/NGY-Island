@@ -1,21 +1,23 @@
 import { useMemo } from "react";
 import { TRANSLATIONS } from "../../i18n";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 import { useNativePluginStates, usePlugins, usePluginsReady } from "../plugins";
 import { PLUGIN_MARKET_ENABLED, PLUGIN_RUNTIME_ENABLED } from "../releaseFlags";
 import { barPluginPagesFrom, type BarPageRegistry, type BarPluginPage, type NativeBarPage } from "./barRegistry";
 
 export function useBarPageRegistry(): BarPageRegistry {
+  const capabilities = usePlatformCapabilities();
   const { installed, enabled } = useNativePluginStates();
   const plugins = usePlugins();
   const loaded = usePluginsReady();
   return useMemo(() => {
     const native: NativeBarPage[] = [
-      ...(installed.battery ? ["battery" as const] : []),
+      ...(installed.battery && capabilities.notebookBattery ? ["battery" as const] : []),
       ...(installed.offWorkCountdown ? ["offWorkCountdown" as const] : []),
       ...(installed.goldPrice ? ["goldPrice" as const] : []),
       ...(installed.clockWeather ? ["forecast" as const] : []),
     ];
-    const nativePluginPages: BarPluginPage[] = PLUGIN_MARKET_ENABLED && installed.externalStorage
+    const nativePluginPages: BarPluginPage[] = PLUGIN_MARKET_ENABLED && installed.externalStorage && capabilities.externalStorage
       ? [{
           page: "plugin:externalStorage",
           name: {
@@ -39,5 +41,5 @@ export function useBarPageRegistry(): BarPageRegistry {
       hasPluginMessages: PLUGIN_RUNTIME_ENABLED && Object.values(plugins.registry.installed)
         .some((plugin) => plugin.enabled && plugin.manifest.contributes.includes("notifications")),
     };
-  }, [installed, enabled, plugins.registry, loaded]);
+  }, [installed, enabled, plugins.registry, loaded, capabilities.notebookBattery, capabilities.externalStorage]);
 }

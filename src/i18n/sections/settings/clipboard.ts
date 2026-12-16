@@ -9,6 +9,10 @@ export type SettingsClipboardText = {
   /** Unpinned clipboard window closes when another window is clicked. */
   closeOnBlur: string;
   closeOnBlurHint: string;
+  autoPaste: string;
+  autoPasteHint: string;
+  autoPastePermissionHint: string;
+  openAccessibilitySettings: string;
   /** Where the history and its images are stored. */
   storageTitle: string;
   storageFolder: string;
@@ -33,6 +37,10 @@ export const zhCN: SettingsClipboardText = {
   detached: "在单独窗口中打开剪贴板",
   closeOnBlur: "点击窗口外时关闭",
   closeOnBlurHint: "仅在窗口未钉选时生效",
+  autoPaste: "选中后自动粘贴回原应用",
+  autoPasteHint: "默认仅复制到剪贴板；开启后需授予 macOS 辅助功能权限",
+  autoPastePermissionHint: "尚未授予辅助功能权限，当前将自动降级为仅复制到剪贴板。",
+  openAccessibilitySettings: "前往系统设置",
   storageTitle: "存储位置",
   storageFolder: "剪贴板数据文件夹",
   storageHint: "更换文件夹时会把已有记录和图片一起移过去，全部复制成功后才删除旧文件",
@@ -56,6 +64,10 @@ export const en: SettingsClipboardText = {
   detached: "Open in a separate window",
   closeOnBlur: "Close when clicking elsewhere",
   closeOnBlurHint: "Only while the window is not pinned",
+  autoPaste: "Auto-paste into previous app",
+  autoPasteHint: "Copies to clipboard only by default; requires macOS Accessibility permission",
+  autoPastePermissionHint: "Accessibility permission isn't granted yet — clicks will copy only until enabled.",
+  openAccessibilitySettings: "Open System Settings",
   storageTitle: "Storage",
   storageFolder: "Clipboard data folder",
   storageHint: "Changing the folder moves the existing history and images with it; old files are removed only after everything has been copied",

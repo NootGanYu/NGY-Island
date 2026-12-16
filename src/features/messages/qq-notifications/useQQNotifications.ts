@@ -1,4 +1,5 @@
 import { useTranslation } from "../../../i18n";
+import { usePlatformCapabilities } from "../../../lib/usePlatformCapabilities";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { nextQQPreview, type QQPreviewTiming } from "../qqNotificationTiming";
@@ -17,9 +18,10 @@ const EMPTY_SNAPSHOT: QQNotificationSnapshot = {
 
 export function useQQNotifications(canPreview: boolean, previewSeconds = 5, onArrival?: MessageArrivalListener) {
   const t = useTranslation();
+  const supported = usePlatformCapabilities().qqNotifications;
   const [snapshot, setSnapshot] = useState(EMPTY_SNAPSHOT);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(isTauri);
+  const [busy, setBusy] = useState(() => isTauri() && supported);
   const [previewWindow, setPreviewWindow] = useState<{ id: string; expiresAt: number; receivedAt: number } | null>(null);
   const canPreviewRef = useRef(canPreview);
   const previewSecondsRef = useRef(previewSeconds);
@@ -48,7 +50,10 @@ export function useQQNotifications(canPreview: boolean, previewSeconds = 5, onAr
   }, []);
 
   useEffect(() => {
-    if (!isTauri()) return;
+    if (!isTauri() || !supported) {
+      setBusy(false);
+      return;
+    }
     let cancelled = false;
     let unlisten: (() => void) | undefined;
     void (async () => {
@@ -93,7 +98,7 @@ export function useQQNotifications(canPreview: boolean, previewSeconds = 5, onAr
       if (!cancelled) setBusy(false);
     });
     return () => { cancelled = true; unlisten?.(); };
-  }, [acceptSnapshot, onArrival]);
+  }, [acceptSnapshot, onArrival, supported]);
 
   useEffect(() => {
     if (!previewWindow) return;

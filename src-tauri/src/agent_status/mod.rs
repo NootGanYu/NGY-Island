@@ -20,6 +20,7 @@ mod codex_usage;
 mod dsh_approvals;
 mod dsh_credentials;
 mod dsh_desktop;
+#[cfg_attr(not(windows), allow(dead_code))]
 mod dsh_sessions;
 pub(crate) mod dsh_usage;
 mod claude_desktop_usage;
@@ -65,6 +66,7 @@ mod wezterm;
 mod window_focus;
 mod workbuddy_auth;
 pub(crate) mod workbuddy_connection;
+#[cfg_attr(not(windows), allow(dead_code))]
 mod workbuddy_sessions;
 mod workbuddy_cookie_vault;
 mod workbuddy_curl;
@@ -101,27 +103,61 @@ use snapshot::{
 
 pub(super) const AGENT_STATUS_FILE_NAME: &str = "agent-status.json";
 
+#[cfg(windows)]
 pub(super) const AGENT_RUNNING_SCRIPT_FILE_NAME: &str = "ngy-island-agent-running.cmd";
+#[cfg(not(windows))]
+pub(super) const AGENT_RUNNING_SCRIPT_FILE_NAME: &str = "ngy-island-agent-running.sh";
+
+#[cfg(windows)]
 pub(super) const AGENT_STATUS_SCRIPT_FILE_NAME: &str = "ngy-island-agent-status.ps1";
+#[cfg(not(windows))]
+pub(super) const AGENT_STATUS_SCRIPT_FILE_NAME: &str = "ngy-island-agent-status.sh";
+
+#[cfg(windows)]
 pub(super) const AGENT_SESSION_SCRIPT_FILE_NAME: &str = "ngy-island-agent-session.ps1";
+#[cfg(not(windows))]
+pub(super) const AGENT_SESSION_SCRIPT_FILE_NAME: &str = "ngy-island-agent-session.sh";
 
 pub(super) const FLY_ISLAND_AGENT_HOOK_SIGNATURE: &str = "ngy-island-agent-";
 /// Second argument of the running script for the Notification and PermissionRequest hooks (Claude
 /// Code and Codex): save the hook input instead of marking the session as running (see
-/// ngy-island-agent-running.cmd). Installs from before the session script also pass `session` from
-/// SessionStart, which the script still handles.
+/// ngy-island-agent-running.cmd / .sh). Installs from before the session script also pass `session`
+/// from SessionStart, which the script still handles.
 pub(super) const AGENT_RUNNING_NOTIFICATION_ARG: &str = "notification";
+#[cfg(windows)]
 pub(super) const AGENT_RUNNING_SCRIPT: &str =
     include_str!("hooks/fly-island-agent-running.cmd");
+#[cfg(not(windows))]
+pub(super) const AGENT_RUNNING_SCRIPT: &str =
+    include_str!("hooks/ngy-island-agent-running.sh");
+
+#[cfg(windows)]
 pub(super) const AGENT_STATUS_SCRIPT: &str =
     include_str!("hooks/fly-island-agent-status.ps1");
+#[cfg(not(windows))]
+pub(super) const AGENT_STATUS_SCRIPT: &str =
+    include_str!("hooks/ngy-island-agent-status.sh");
+
 /// SessionStart / SessionEnd: records the session's process and terminal (session_records.rs).
+#[cfg(windows)]
 pub(super) const AGENT_SESSION_SCRIPT: &str =
     include_str!("hooks/fly-island-agent-session.ps1");
+#[cfg(not(windows))]
+pub(super) const AGENT_SESSION_SCRIPT: &str =
+    include_str!("hooks/ngy-island-agent-session.sh");
+
 /// Codex PermissionRequest: forwards the request to the island's approval endpoint (agent_approval).
+#[cfg(windows)]
 pub(super) const AGENT_APPROVAL_SCRIPT_FILE_NAME: &str = "ngy-island-agent-approval.ps1";
+#[cfg(not(windows))]
+pub(super) const AGENT_APPROVAL_SCRIPT_FILE_NAME: &str = "ngy-island-agent-approval.sh";
+
+#[cfg(windows)]
 pub(super) const AGENT_APPROVAL_SCRIPT: &str =
     include_str!("hooks/fly-island-agent-approval.ps1");
+#[cfg(not(windows))]
+pub(super) const AGENT_APPROVAL_SCRIPT: &str =
+    include_str!("hooks/ngy-island-agent-approval.sh");
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -281,6 +317,21 @@ fn install_agent_status_hooks_now(app: &AppHandle) -> Result<AgentHooksInstallRe
     })
 }
 
+/// Removes only NGY-Island's managed hooks (`ngy-island-agent-` prefix) from Codex and Claude Code
+/// configs and deletes the managed hook scripts from app data without touching user or upstream hooks.
+#[tauri::command]
+pub async fn uninstall_agent_status_hooks(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let app_dir = app
+            .path()
+            .app_data_dir()
+            .map_err(|error| format!("Failed to resolve app data directory: {error}"))?;
+        uninstall::remove_installed_hooks(&app_dir)
+    })
+    .await
+    .map_err(|error| format!("Failed to join the agent hooks uninstall task: {error}"))?
+}
+
 /// Claude Code, Codex, DSH and WorkBuddy sessions active in the last two hours, running and waiting ones first.
 #[tauri::command]
 /// `window_hours` (1-24, default 2): how long ago a listed session may have last changed.
@@ -305,8 +356,11 @@ pub async fn list_agent_sessions(
         windows_home_dir().map(|home_dir| {
             let mut sessions = session_scan::list_sessions(&home_dir, Some(&app_dir), &waiting, window_ms);
             session_host::attach_hosts(&home_dir, Some(&app_dir), &mut sessions);
-            sessions.extend(dsh_sessions::list_sessions(&home_dir, current_unix_millis(), window_ms));
-            sessions.extend(workbuddy_sessions::list_sessions(&home_dir, current_unix_millis(), window_ms));
+            #[cfg(windows)]
+            {
+                sessions.extend(dsh_sessions::list_sessions(&home_dir, current_unix_millis(), window_ms));
+                sessions.extend(workbuddy_sessions::list_sessions(&home_dir, current_unix_millis(), window_ms));
+            }
             if wants("codebuddy") {
                 sessions.extend(throttled(&CODEBUDDY, window_ms, || {
                     codebuddy_sessions::list_sessions(&home_dir, current_unix_millis(), window_ms)
@@ -483,22 +537,26 @@ fn read_agent_hooks_state(app_dir: &Path) -> Result<AgentHooksState, String> {
 
 pub(super) fn install_agent_hook_scripts(app_dir: &Path) -> Result<(), String> {
     remove_legacy_hook_inputs(app_dir);
-    write_text_file(
-        &app_dir.join(AGENT_RUNNING_SCRIPT_FILE_NAME),
-        &normalize_windows_line_endings(AGENT_RUNNING_SCRIPT),
-    )?;
-    write_text_file(
-        &app_dir.join(AGENT_STATUS_SCRIPT_FILE_NAME),
-        &normalize_windows_line_endings(AGENT_STATUS_SCRIPT),
-    )?;
-    write_text_file(
-        &app_dir.join(AGENT_SESSION_SCRIPT_FILE_NAME),
-        &normalize_windows_line_endings(AGENT_SESSION_SCRIPT),
-    )?;
-    write_text_file(
-        &app_dir.join(AGENT_APPROVAL_SCRIPT_FILE_NAME),
-        &normalize_windows_line_endings(AGENT_APPROVAL_SCRIPT),
-    )
+    for (file_name, content) in [
+        (AGENT_RUNNING_SCRIPT_FILE_NAME, AGENT_RUNNING_SCRIPT),
+        (AGENT_STATUS_SCRIPT_FILE_NAME, AGENT_STATUS_SCRIPT),
+        (AGENT_SESSION_SCRIPT_FILE_NAME, AGENT_SESSION_SCRIPT),
+        (AGENT_APPROVAL_SCRIPT_FILE_NAME, AGENT_APPROVAL_SCRIPT),
+    ] {
+        let path = app_dir.join(file_name);
+        #[cfg(windows)]
+        let formatted = normalize_windows_line_endings(content);
+        #[cfg(not(windows))]
+        let formatted = content.replace("\r\n", "\n");
+        write_text_file(&path, &formatted)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o755))
+                .map_err(|error| format!("Failed to chmod {}: {error}", path.display()))?;
+        }
+    }
+    Ok(())
 }
 
 /// Where Claude Code's approval hook posts; None when the endpoint did not start, and then only
@@ -552,6 +610,7 @@ macro_rules! tauri_commands {
             crate::agent_status::get_agent_status,
             crate::agent_status::clear_agent_status,
             crate::agent_status::install_agent_status_hooks,
+            crate::agent_status::uninstall_agent_status_hooks,
             crate::agent_status::get_agent_hooks_state,
             crate::agent_status::focus_agent_window,
             crate::agent_status::agent_sessions_in_front,

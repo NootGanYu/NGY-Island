@@ -9,6 +9,7 @@ use super::{
     geometry::{apply_stage_geometry, monitor_at},
     state::{mutate_window_state, read_window_state, IslandMode, IslandWindowState, MonitorFollow},
 };
+#[cfg(windows)]
 use crate::win32;
 
 // Mirrored by ISLAND_POSITION_CLEARED_EVENT in src/windows/island/api.ts: following another monitor
@@ -125,19 +126,39 @@ fn monitor_topology_signature(window: &WebviewWindow) -> Option<MonitorTopology>
 fn followed_point(window: &WebviewWindow, state: IslandWindowState) -> Option<(i32, i32)> {
     match state.monitor_follow {
         MonitorFollow::Primary => None,
-        MonitorFollow::Cursor => win32::window::cursor_position().map(|point| (point.x, point.y)),
+        MonitorFollow::Cursor => {
+            #[cfg(windows)]
+            {
+                win32::window::cursor_position().map(|point| (point.x, point.y))
+            }
+            #[cfg(not(windows))]
+            {
+                window
+                    .cursor_position()
+                    .ok()
+                    .map(|point| (point.x.round() as i32, point.y.round() as i32))
+            }
+        }
         MonitorFollow::Foreground => {
-            let foreground = win32::window::foreground_window();
-            let own = window.hwnd().is_ok_and(|island| island == foreground)
-                || win32::process::window_process_id(foreground) == std::process::id();
-            if own || foreground.is_invalid() {
-                return None;
+            #[cfg(windows)]
+            {
+                let foreground = win32::window::foreground_window();
+                let own = window.hwnd().is_ok_and(|island| island == foreground)
+                    || win32::process::window_process_id(foreground) == std::process::id();
+                if own || foreground.is_invalid() {
+                    return None;
+                }
+                let rect = win32::window::window_rect(foreground)?;
+                if rect.right <= rect.left || rect.bottom <= rect.top {
+                    return None;
+                }
+                Some(((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2))
             }
-            let rect = win32::window::window_rect(foreground)?;
-            if rect.right <= rect.left || rect.bottom <= rect.top {
-                return None;
+            #[cfg(not(windows))]
+            {
+                let _ = window;
+                None
             }
-            Some(((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2))
         }
     }
 }

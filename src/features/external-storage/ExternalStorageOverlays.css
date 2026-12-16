@@ -135,6 +135,7 @@
   padding: 8px;
   border-radius: inherit;
   background: rgba(var(--panel-deep-rgb), 0.7);
+  -webkit-backdrop-filter: blur(7px);
   backdrop-filter: blur(7px);
   animation: ext-storage-conflict-in 150ms ease-out;
 }

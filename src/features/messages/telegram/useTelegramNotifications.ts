@@ -1,3 +1,4 @@
+import { usePlatformCapabilities } from "../../../lib/usePlatformCapabilities";
 import { isTauri } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MessageArrivalListener, MessagePreview } from "../messagePreview";
@@ -14,7 +15,8 @@ const EMPTY: TelegramSnapshot = { revision: -1, enabled: false, status: "disable
  * switch, as the office clients do; the settings window saves the switch and follows.
  */
 export function useTelegramNotifications(canPreview = false, previewSeconds = 5, island = false, onArrival?: MessageArrivalListener) {
-  const wanted = useTelegramWanted();
+  const supported = usePlatformCapabilities().telegramNotifications;
+  const wanted = useTelegramWanted() && supported;
   const [, saveEnabled] = useTelegramEnabled();
   const nativeEnabled = useRef(false);
   const [snapshot, setSnapshot] = useState(EMPTY);
@@ -38,7 +40,7 @@ export function useTelegramNotifications(canPreview = false, previewSeconds = 5,
   }, []);
 
   useEffect(() => {
-    if (!isTauri()) return;
+    if (!isTauri() || !supported) return;
     let cancelled = false;
     let unlisten: (() => void) | undefined;
     void (async () => {
@@ -59,7 +61,7 @@ export function useTelegramNotifications(canPreview = false, previewSeconds = 5,
       if (!cancelled) setActionError(String(error));
     });
     return () => { cancelled = true; unlisten?.(); };
-  }, [accept, onArrival]);
+  }, [accept, onArrival, supported]);
 
   // Without the plugin both sides are off already, so nothing is called and nothing listens.
   const ready = snapshot.revision >= 0;

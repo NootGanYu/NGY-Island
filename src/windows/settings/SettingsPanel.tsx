@@ -38,6 +38,7 @@ import type { QQNotificationsController } from "../../features/messages/qq-notif
 import type { WeChatRemindersController } from "../../features/messages/wechat/WeChatReminders";
 import { useSaveDirectorySetting } from "../../features/todos/useSaveDirectorySetting";
 import { useLocale, useTranslation } from "../../i18n";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 import { useCategoryTitle } from "./useCategoryTitle";
 import { useSettingsSearch, type SettingsSearchTarget } from "./useSettingsSearch";
 import { builtinToolAnchor, hookRepairTarget, pluginToolAnchor } from "./agentToolPlacement";
@@ -106,12 +107,13 @@ export function SettingsPanel({
   const saveDirectory = useSaveDirectorySetting();
   const [category, setCategory] = useState<SettingsCategory>(DEFAULT_SETTINGS_CATEGORY);
   const [searchTarget, setSearchTarget] = useState<SettingsSearchTarget | null>(null);
+  const capabilities = usePlatformCapabilities();
   const placed = usePlacedPlugins();
   const categoryTitle = useCategoryTitle();
   const pluginPages = standalonePages(placed);
   const categoryList = useMemo(
-    () => settingsGroups(pluginPages.map((plugin) => plugin.category as SettingsCategory)).flatMap((group) => group.categories),
-    [pluginPages],
+    () => settingsGroups(pluginPages.map((plugin) => plugin.category as SettingsCategory), capabilities).flatMap((group) => group.categories),
+    [pluginPages, capabilities],
   );
   const revealSetting = useCallback((target: SettingsSearchTarget) => {
     const tool = classic && target.category === "agents" && /^(builtin|native|package):/.test(target.anchor ?? "");

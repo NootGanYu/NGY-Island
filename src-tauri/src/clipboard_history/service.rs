@@ -4,8 +4,12 @@ use arboard::{Clipboard, ImageData};
 use image::{ImageReader, RgbaImage};
 use std::{borrow::Cow, fs, path::Path, thread, time::Duration};
 use tauri::Emitter;
+#[cfg(target_os = "macos")]
+use tauri::Manager;
 
-use super::hotkey::{request_hotkey_refresh, HOTKEY_EVENT};
+use super::hotkey::request_hotkey_refresh;
+#[cfg(any(windows, target_os = "macos"))]
+use super::hotkey::HOTKEY_EVENT;
 use super::store::{
     create_item_id, encode_png, hash_bytes, make_thumbnail, preview_text, write_history_file,
     PersistedClipboardHistory, MAX_IMAGE_PNG_BYTES,
@@ -16,6 +20,7 @@ use super::{
     ClipboardHistorySnapshot, ClipboardHistoryState, HISTORY_CHANGED_EVENT,
     MAX_NOTE_CHARACTERS, SHORT_DUPLICATE_WINDOW_MS,
 };
+#[cfg(windows)]
 use crate::win32;
 
 const CLIPBOARD_WRITE_RETRY_ATTEMPTS: usize = 8;
@@ -133,6 +138,8 @@ impl ClipboardHistoryService {
         }
 
         let mut state = self.state.lock().map_err(|error| error.to_string())?;
+        #[cfg(target_os = "macos")]
+        let auto_paste = state.settings.auto_paste;
         state.last_capture_hash = Some(item.hash.clone());
         if let Some(index) = state
             .items
@@ -148,6 +155,30 @@ impl ClipboardHistoryService {
         drop(state);
 
         self.emit_changed();
+        #[cfg(target_os = "macos")]
+        if auto_paste {
+            let app = self.app.clone();
+            thread::spawn(move || {
+                let target_window = app
+                    .get_webview_window(crate::island::WINDOW_LABEL)
+                    .or_else(|| app.get_webview_window(crate::clipboard_window::WINDOW_LABEL));
+                let outcome = match target_window {
+                    Some(win) => crate::platform::macos_clipboard::paste_to_previous_app(&win),
+                    None => Err("未找到有效窗口。".to_string()),
+                };
+                match outcome {
+                    Ok(true) => {
+                        let _ = app.emit(super::AUTO_PASTE_STATUS_EVENT, Option::<&str>::None);
+                    }
+                    Ok(false) => {
+                        let _ = app.emit(super::AUTO_PASTE_STATUS_EVENT, Some("accessibility-denied"));
+                    }
+                    Err(_) => {
+                        let _ = app.emit(super::AUTO_PASTE_STATUS_EVENT, Some("paste-failed"));
+                    }
+                }
+            });
+        }
         Ok(snapshot)
     }
 
@@ -507,6 +538,7 @@ impl ClipboardHistoryService {
         let _ = self.app.emit(HISTORY_CHANGED_EVENT, ());
     }
 
+    #[cfg(any(windows, target_os = "macos"))]
     pub(super) fn emit_shortcut(&self) {
         // Only the main frontend routes this event, using its saved presentation setting.
         let _ = self.app.emit(HOTKEY_EVENT, ());
@@ -548,7 +580,11 @@ fn read_clipboard_capture(capture_images: bool) -> Result<Option<ClipboardCaptur
     }
 
     if capture_images {
-        if let Some(image) = clipboard.get_image().ok().or_else(win32::clipboard::read_bitmap) {
+        #[cfg(windows)]
+        let image = clipboard.get_image().ok().or_else(win32::clipboard::read_bitmap);
+        #[cfg(not(windows))]
+        let image = clipboard.get_image().ok();
+        if let Some(image) = image {
             let mut hash_input = Vec::with_capacity(16 + image.bytes.len());
             hash_input.extend_from_slice(&image.width.to_le_bytes());
             hash_input.extend_from_slice(&image.height.to_le_bytes());
@@ -634,14 +670,23 @@ fn write_clipboard_text(text: &str) -> Result<(), String> {
 }
 
 fn write_clipboard_files(paths: &[String]) -> Result<(), String> {
-    let paths: Vec<std::path::PathBuf> = paths.iter().map(std::path::PathBuf::from).collect();
-    retry_clipboard_write("set clipboard files", || {
-        Clipboard::new()
-            .map_err(|error| format!("Failed to open clipboard: {error}"))?
-            .set()
-            .file_list(&paths)
-            .map_err(|error| format!("Failed to set clipboard files: {error}"))
-    })
+    #[cfg(target_os = "macos")]
+    {
+        retry_clipboard_write("set clipboard files", || {
+            crate::platform::macos_clipboard::write_file_urls(paths)
+        })
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let paths: Vec<std::path::PathBuf> = paths.iter().map(std::path::PathBuf::from).collect();
+        retry_clipboard_write("set clipboard files", || {
+            Clipboard::new()
+                .map_err(|error| format!("Failed to open clipboard: {error}"))?
+                .set()
+                .file_list(&paths)
+                .map_err(|error| format!("Failed to set clipboard files: {error}"))
+        })
+    }
 }
 
 /// "report.docx", or "report.docx and 2 more" in the language-neutral form the row shows
@@ -683,10 +728,18 @@ fn write_clipboard_image_with_files(
             })
             .map_err(|error| format!("Failed to set clipboard image: {error}"))?;
 
-        let _clipboard = clipboard_win::Clipboard::new_attempts(10)
-            .map_err(|error| format!("Failed to open clipboard for files: {error}"))?;
-        clipboard_win::raw::set_file_list(files)
-            .map_err(|error| format!("Failed to set clipboard files: {error}"))
+        #[cfg(windows)]
+        {
+            let _clipboard = clipboard_win::Clipboard::new_attempts(10)
+                .map_err(|error| format!("Failed to open clipboard for files: {error}"))?;
+            clipboard_win::raw::set_file_list(files)
+                .map_err(|error| format!("Failed to set clipboard files: {error}"))?;
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = files;
+        }
+        Ok(())
     })
 }
 

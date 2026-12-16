@@ -1,7 +1,13 @@
 //! Global shortcut that opens the clipboard page: parsing and registration.
 
-use std::sync::{Mutex, OnceLock};
+use std::sync::Mutex;
+#[cfg(target_os = "macos")]
+use std::sync::Arc;
+#[cfg(windows)]
+use std::sync::OnceLock;
+#[cfg(any(windows, target_os = "macos"))]
 use tauri::Emitter;
+#[cfg(windows)]
 use windows::Win32::{
     Foundation::HWND,
     UI::{
@@ -10,21 +16,50 @@ use windows::Win32::{
     },
 };
 
-use super::{default_shortcut_binding, service, ShortcutBinding};
+#[cfg(not(windows))]
+const MOD_ALT_BITS: u32 = 0x0001;
+#[cfg(not(windows))]
+const MOD_CONTROL_BITS: u32 = 0x0002;
+#[cfg(not(windows))]
+const MOD_SHIFT_BITS: u32 = 0x0004;
+#[cfg(not(windows))]
+const MOD_WIN_BITS: u32 = 0x0008;
+
+#[cfg(windows)]
+const MOD_ALT_BITS: u32 = MOD_ALT.0;
+#[cfg(windows)]
+const MOD_CONTROL_BITS: u32 = MOD_CONTROL.0;
+#[cfg(windows)]
+const MOD_SHIFT_BITS: u32 = MOD_SHIFT.0;
+#[cfg(windows)]
+const MOD_WIN_BITS: u32 = MOD_WIN.0;
+
+#[cfg(any(windows, target_os = "macos", test))]
+use super::default_shortcut_binding;
+#[cfg(any(windows, target_os = "macos"))]
+use super::service;
+use super::ShortcutBinding;
+#[cfg(windows)]
 use crate::win32;
 
+#[cfg(any(windows, target_os = "macos"))]
 pub(super) const HOTKEY_EVENT: &str = "clipboard-history-shortcut";
 
 /// Sent after each registration attempt; the payload is the error, or null when the
 /// shortcut is registered or turned off.
+#[cfg(any(windows, target_os = "macos"))]
 const HOTKEY_STATUS_EVENT: &str = "clipboard-history-shortcut-status";
 
+#[cfg(any(windows, target_os = "macos"))]
 pub(super) const HOTKEY_ID: i32 = 0x4643;
 
+#[cfg(windows)]
 pub(super) const HOTKEY_REFRESH_MESSAGE: u32 = WM_APP + 0x51;
 
+#[cfg(windows)]
 pub(super) static CLIPBOARD_HOTKEY_WINDOW: OnceLock<Mutex<Option<isize>>> = OnceLock::new();
 
+#[cfg(windows)]
 static CLIPBOARD_HOTKEY_REGISTERED: OnceLock<Mutex<bool>> = OnceLock::new();
 
 /// Why the last registration failed, kept so a settings page opened later can show it.
@@ -37,6 +72,7 @@ pub(super) fn hotkey_error() -> Option<String> {
         .and_then(|error| error.clone())
 }
 
+#[cfg(any(windows, target_os = "macos"))]
 fn report_hotkey_error(error: Option<String>) {
     if let Ok(mut current) = CLIPBOARD_HOTKEY_ERROR.lock() {
         current.clone_from(&error);
@@ -47,17 +83,65 @@ fn report_hotkey_error(error: Option<String>) {
 }
 
 pub(super) fn request_hotkey_refresh() {
-    let hwnd = CLIPBOARD_HOTKEY_WINDOW
-        .get()
-        .and_then(|window| window.lock().ok())
-        .and_then(|window| *window)
-        .map(|window| HWND(window as *mut core::ffi::c_void));
+    #[cfg(windows)]
+    {
+        let hwnd = CLIPBOARD_HOTKEY_WINDOW
+            .get()
+            .and_then(|window| window.lock().ok())
+            .and_then(|window| *window)
+            .map(|window| HWND(window as *mut core::ffi::c_void));
 
-    if let Some(hwnd) = hwnd {
-        let _ = win32::message_window::post_message(hwnd, HOTKEY_REFRESH_MESSAGE);
+        if let Some(hwnd) = hwnd {
+            let _ = win32::message_window::post_message(hwnd, HOTKEY_REFRESH_MESSAGE);
+        }
+    }
+    #[cfg(target_os = "macos")]
+    refresh_macos_hotkey();
+}
+
+#[cfg(target_os = "macos")]
+fn refresh_macos_hotkey() {
+    let Ok(svc) = service() else {
+        return;
+    };
+
+    let snapshot = svc.snapshot().ok();
+    if snapshot
+        .as_ref()
+        .is_some_and(|snapshot| !snapshot.settings.enabled || !snapshot.settings.shortcut_enabled)
+    {
+        crate::platform::macos_hotkey::unregister(&svc.app, HOTKEY_ID as u32);
+        report_hotkey_error(None);
+        return;
+    }
+
+    let Some(binding) = snapshot
+        .and_then(|snapshot| parse_shortcut_binding(&snapshot.settings.shortcut))
+        .or_else(default_shortcut_binding)
+    else {
+        return;
+    };
+
+    match crate::platform::macos_hotkey::register(
+        &svc.app,
+        HOTKEY_ID as u32,
+        binding.modifiers,
+        binding.key_code,
+        Arc::new(|| {
+            if let Ok(svc) = service() {
+                svc.emit_shortcut();
+            }
+        }),
+    ) {
+        Ok(()) => report_hotkey_error(None),
+        Err(error) => report_hotkey_error(Some(format!(
+            "快捷键 {} 已被占用或无法注册：{error}",
+            binding.label
+        ))),
     }
 }
 
+#[cfg(windows)]
 pub(super) fn refresh_registered_hotkey(hwnd: HWND) {
     unregister_current_hotkey(hwnd);
 
@@ -94,6 +178,7 @@ pub(super) fn refresh_registered_hotkey(hwnd: HWND) {
     }
 }
 
+#[cfg(windows)]
 pub(super) fn unregister_current_hotkey(hwnd: HWND) {
     if hotkey_registered() {
         let _ = win32::hotkey::unregister(hwnd, HOTKEY_ID);
@@ -101,6 +186,7 @@ pub(super) fn unregister_current_hotkey(hwnd: HWND) {
     }
 }
 
+#[cfg(windows)]
 fn hotkey_registered() -> bool {
     CLIPBOARD_HOTKEY_REGISTERED
         .get_or_init(|| Mutex::new(false))
@@ -109,6 +195,7 @@ fn hotkey_registered() -> bool {
         .unwrap_or(false)
 }
 
+#[cfg(windows)]
 fn set_hotkey_registered(value: bool) {
     if let Ok(mut registered) = CLIPBOARD_HOTKEY_REGISTERED
         .get_or_init(|| Mutex::new(false))
@@ -159,22 +246,22 @@ pub(crate) fn parse_shortcut_binding(shortcut: &str) -> Option<ShortcutBinding> 
 
     if has_ctrl {
         label_parts.push("Ctrl".to_string());
-        modifiers |= MOD_CONTROL.0;
+        modifiers |= MOD_CONTROL_BITS;
     }
 
     if has_alt {
         label_parts.push("Alt".to_string());
-        modifiers |= MOD_ALT.0;
+        modifiers |= MOD_ALT_BITS;
     }
 
     if has_shift {
         label_parts.push("Shift".to_string());
-        modifiers |= MOD_SHIFT.0;
+        modifiers |= MOD_SHIFT_BITS;
     }
 
     if has_win {
         label_parts.push("Win".to_string());
-        modifiers |= MOD_WIN.0;
+        modifiers |= MOD_WIN_BITS;
     }
 
     label_parts.push(key_label?);
@@ -190,25 +277,45 @@ pub(crate) fn parse_shortcut_binding(shortcut: &str) -> Option<ShortcutBinding> 
     })
 }
 
-/// Combinations Windows itself uses to switch, close or lock windows. RegisterHotKey
-/// accepts some of them (Alt+Tab, Alt+Esc, Ctrl+Esc) and the island would then
-/// swallow the system's own action, so they are never registered.
+/// Combinations the active OS itself reserves to switch, close or lock windows.
+/// RegisterHotKey / Carbon accepts some of them and would otherwise swallow the
+/// system's own action, so they are never registered.
 fn is_system_shortcut(modifiers: u32, key_code: u32) -> bool {
     const TAB: u32 = 0x09;
     const ESC: u32 = 0x1B;
+    const SPACE: u32 = 0x20;
     const F4: u32 = 0x73;
-    const L: u32 = b'L' as u32;
     const DELETE: u32 = 0x2E;
-    let alt = modifiers & MOD_ALT.0 != 0;
-    let ctrl = modifiers & MOD_CONTROL.0 != 0;
-    let win = modifiers & MOD_WIN.0 != 0;
-    match key_code {
-        TAB => alt || win,
-        ESC => alt || ctrl || win,
-        F4 => alt,
-        L => win,
-        DELETE => ctrl && alt,
-        _ => false,
+    let alt = modifiers & MOD_ALT_BITS != 0;
+    let ctrl = modifiers & MOD_CONTROL_BITS != 0;
+    let shift = modifiers & MOD_SHIFT_BITS != 0;
+    let win = modifiers & MOD_WIN_BITS != 0;
+    #[cfg(target_os = "macos")]
+    {
+        let _ = (alt, ESC, F4, DELETE);
+        // Cmd maps to `MOD_WIN_BITS`. Reserve standard macOS system shortcuts
+        // (Cmd+Space, Cmd+Tab, Cmd+Q, Cmd+H, Cmd+M, Cmd+W, Ctrl+Cmd+Q) while
+        // permitting Option+Tab / Option+F4 which are non-reserved on macOS.
+        let pure_cmd = win && !ctrl && !alt && !shift;
+        match key_code {
+            SPACE | TAB => pure_cmd,
+            k if k == b'Q' as u32 => pure_cmd || (win && ctrl && !alt && !shift),
+            k if k == b'H' as u32 || k == b'M' as u32 || k == b'W' as u32 => pure_cmd,
+            _ => false,
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (SPACE, shift);
+        const L: u32 = b'L' as u32;
+        match key_code {
+            TAB => alt || win,
+            ESC => alt || ctrl || win,
+            F4 => alt,
+            L => win,
+            DELETE => ctrl && alt,
+            _ => false,
+        }
     }
 }
 
@@ -292,11 +399,23 @@ mod tests {
 
     #[test]
     fn system_switching_shortcuts_are_never_registered() {
-        for shortcut in ["Alt+Tab", "Alt+Shift+Tab", "Win+Tab", "Alt+Esc", "Ctrl+Esc", "Ctrl+Shift+Esc", "Alt+F4", "Win+L", "Ctrl+Alt+Delete"] {
-            assert!(parse_shortcut_binding(shortcut).is_none(), "{shortcut} belongs to Windows");
+        #[cfg(target_os = "macos")]
+        {
+            for shortcut in ["Win+Space", "Win+Tab", "Win+Q", "Win+H", "Win+M", "Win+W", "Ctrl+Win+Q"] {
+                assert!(parse_shortcut_binding(shortcut).is_none(), "{shortcut} belongs to macOS");
+            }
+            for shortcut in ["Ctrl+Tab", "Ctrl+Shift+Tab", "Alt+Tab", "Alt+F4", "Ctrl+Alt+V", "Ctrl+L"] {
+                assert!(parse_shortcut_binding(shortcut).is_some(), "{shortcut} is an ordinary shortcut on macOS");
+            }
         }
-        for shortcut in ["Ctrl+Tab", "Ctrl+Shift+Tab", "Alt+F5", "Ctrl+L", "Alt+L"] {
-            assert!(parse_shortcut_binding(shortcut).is_some(), "{shortcut} is an ordinary shortcut");
+        #[cfg(not(target_os = "macos"))]
+        {
+            for shortcut in ["Alt+Tab", "Alt+Shift+Tab", "Win+Tab", "Alt+Esc", "Ctrl+Esc", "Ctrl+Shift+Esc", "Alt+F4", "Win+L", "Ctrl+Alt+Delete"] {
+                assert!(parse_shortcut_binding(shortcut).is_none(), "{shortcut} belongs to Windows");
+            }
+            for shortcut in ["Ctrl+Tab", "Ctrl+Shift+Tab", "Alt+F5", "Ctrl+L", "Alt+L"] {
+                assert!(parse_shortcut_binding(shortcut).is_some(), "{shortcut} is an ordinary shortcut");
+            }
         }
     }
 

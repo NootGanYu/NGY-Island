@@ -1,4 +1,5 @@
 import { useTranslation } from "../../i18n";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 import { SettingsChoice } from "../../components/settings/SettingsChoice";
 import { SettingsLinkButton } from "../../components/settings/SettingsLinkButton";
 import { SettingsRow } from "../../components/settings/SettingsRow";
@@ -120,6 +121,7 @@ export function GameModeRow({ settings, onSettingsChange }: RowsProps) {
 /** A way back to the default position, and locking it. */
 export function PositionRows({ settings, onSettingsChange, onResetPosition }: RowsProps & { onResetPosition: () => void }) {
   const position = useTranslation().settings.position;
+  const isMac = usePlatformCapabilities().os === "macos";
   return (
     <>
       <SettingsRow
@@ -133,8 +135,8 @@ export function PositionRows({ settings, onSettingsChange, onResetPosition }: Ro
         onChange={(positionLocked) => onSettingsChange({ ...settings, positionLocked })}
       />
       <SettingsToggleRow
-        title={position.expandedCtrlDrag}
-        description={position.expandedCtrlDragHint}
+        title={isMac ? position.expandedCmdDrag : position.expandedCtrlDrag}
+        description={isMac ? position.expandedCmdDragHint : position.expandedCtrlDragHint}
         checked={settings.expandedCtrlDrag}
         disabled={settings.positionLocked}
         onChange={(expandedCtrlDrag) => onSettingsChange({ ...settings, expandedCtrlDrag })}

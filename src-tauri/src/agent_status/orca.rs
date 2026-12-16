@@ -7,7 +7,6 @@
 use std::{
     fs,
     io::Read,
-    os::windows::process::CommandExt,
     path::{Path, PathBuf},
     process::{Command, Stdio},
     thread,
@@ -18,13 +17,12 @@ use serde_json::Value;
 
 use super::title::tab_shows_title;
 
-use crate::system::CREATE_NO_WINDOW;
-
 /// Folder in the app data folder with one file per Orca terminal; must match the hook script.
 pub(super) const AGENT_TERMINALS_DIR_NAME: &str = "agent-terminals";
 /// Executable name (lowercase, without `.exe`) of the Orca app.
 pub(super) const ORCA_APP: &str = "orca";
 /// The variable Orca sets in every terminal it runs.
+#[cfg(windows)]
 const TERMINAL_HANDLE_VARIABLE: &str = "ORCA_TERMINAL_HANDLE";
 /// `orca terminal list` takes about a second; give up well before the user wonders.
 const LIST_TIMEOUT: Duration = Duration::from_secs(6);
@@ -82,8 +80,16 @@ pub(super) fn terminal_handle_for(app_dir: &Path, session_id: &str) -> Option<St
 /// The Orca terminal a running process is in, from its own `ORCA_TERMINAL_HANDLE`. This finds
 /// sessions started before the SessionStart hook was installed, without a resume.
 pub(super) fn terminal_handle_of_process(process_id: u32) -> Option<String> {
-    crate::win32::process_env::environment_variable(process_id, TERMINAL_HANDLE_VARIABLE)
-        .filter(|handle| is_terminal_handle(handle))
+    #[cfg(windows)]
+    {
+        crate::win32::process_env::environment_variable(process_id, TERMINAL_HANDLE_VARIABLE)
+            .filter(|handle| is_terminal_handle(handle))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = process_id;
+        None
+    }
 }
 
 fn same_folder(a: &str, b: &str) -> bool {
@@ -130,9 +136,10 @@ pub(super) fn list_terminals(orca_exe: &Path) -> Option<String> {
     if !cli.is_file() {
         return None;
     }
-    let mut child = Command::new(cli)
-        .args(["terminal", "list", "--json"])
-        .creation_flags(CREATE_NO_WINDOW)
+    let mut command = Command::new(cli);
+    command.args(["terminal", "list", "--json"]);
+    crate::platform::configure_background_command(&mut command);
+    let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -173,14 +180,16 @@ pub(super) fn cli_path(orca_exe: &Path) -> PathBuf {
 /// Asks Orca to bring the terminal tab `handle` to the front. Does not wait: the CLI takes a few
 /// seconds to reach Orca, and the window is already in front by then. False when the CLI is
 /// missing or the handle is not valid.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) fn switch_terminal(orca_exe: &Path, handle: &str) -> bool {
     let cli = cli_path(orca_exe);
     if !is_terminal_handle(handle) || !cli.is_file() {
         return false;
     }
-    Command::new(cli)
-        .args(["terminal", "switch", "--terminal", handle])
-        .creation_flags(CREATE_NO_WINDOW)
+    let mut command = Command::new(cli);
+    command.args(["terminal", "switch", "--terminal", handle]);
+    crate::platform::configure_background_command(&mut command);
+    command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())

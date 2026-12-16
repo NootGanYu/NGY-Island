@@ -10,10 +10,13 @@ import { openSettingsWindow } from "../settings/api";
 import { useAutoTranslate } from "../../features/translation/useAutoTranslate";
 import { useTranslationRequest } from "../../features/translation/useTranslationRequest";
 import { useDocumentTheme, useStoredTheme } from "../../features/appearance/useDocumentTheme";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
+import { formatShortcutForPlatform } from "../../utils/shortcutFormat";
 import "./TranslationWindow.css";
 
 export function TranslationWindow() {
   const t = useTranslation();
+  const os = usePlatformCapabilities().os;
   const [settings, setSettings] = useTranslationSettings();
   useDocumentTheme(useStoredTheme());
   const [input, setInput] = useState("");
@@ -153,7 +156,7 @@ export function TranslationWindow() {
         <header className="translation-window__header" onPointerDown={startWindowDrag}>
           <span className="translation-window__mark" aria-hidden="true"><Languages size={18} /></span>
           <div className="translation-window__heading"><h1>{t.translator.title}</h1></div>
-          <kbd className="translation-window__shortcut">{settings.shortcut}</kbd>
+          <kbd className="translation-window__shortcut">{formatShortcutForPlatform(settings.shortcut, os)}</kbd>
           <div className="translation-window__actions">
             <button type="button" aria-label={t.translator.settings} onClick={openSettings}><Settings2 size={18} /></button>
             <button type="button" aria-label={t.translator.closeLabel} onClick={close}><X size={18} /></button>
