@@ -1,10 +1,12 @@
 # 对外契约清单
 
-## ngy-island Windows 开发版契约
+## ngy-island 双端开发版契约
 
-本节优先于下文保留的上游契约。应用名与 Windows 自启动项为 `ngy-island`，标识为 `com.ngyisland.shell.dev`。AI 工具脚本使用 `ngy-island-agent-` 前缀，审批端口优先使用 47831。启动时不接管其他产品的旧目录、自启项、凭据、回复标记或钩子。仅显式配置导入保留原备份兼容性。
+本节优先于下文保留的上游契约。应用名与双端自启动项为 `ngy-island`，标识为 `com.ngyisland.shell.dev`。凭据在 Windows 存入凭据管理器、在 macOS 存入系统 Keychain，service 均使用同一标识前缀。AI 工具脚本使用 `ngy-island-agent-` 前缀，审批端口优先使用 47831。启动时不接管其他产品的旧目录、自启项、凭据、回复标记或钩子。仅显式配置导入保留原备份兼容性。
 
 窗口标签、事件、命令、WebView 键名及插件清单文件名沿用上游协议。应用更新地址为空，原版插件市场的公钥只用于验证插件目录，安装包的 SHA-256 与大小仍由原版宿主校验。
+
+macOS 双端适配（2026-12-16）：新增 `get_platform_capabilities()`，返回 camelCase 能力清单（`os`、`arch` 及 B/C 档布尔能力位）；Windows 全部为 true，macOS 仅 A 档与跨平台插件能力为 true，`clipboard_auto_paste_authorized` 按当前辅助功能授权实时返回。新增只读 `get_clipboard_accessibility_status()` 与 `open_clipboard_accessibility_settings()`（非 macOS 分别返回 true 与成功空操作，查询不触发系统权限弹窗）。新增 `uninstall_agent_status_hooks()`，只移除 Claude Code / Codex 配置中的 `ngy-island-agent-` 受管钩子与受管脚本。macOS 钩子脚本为 `ngy-island-agent-{running,status,session,approval}.sh`，Windows 保持原 `.cmd` / `.ps1`。`get_default_todo_save_directory()` 在 macOS 返回应用数据目录下的 `markdown/`（避免 `~/Documents` TCC 提示），Windows 保持 `~/Documents/ngy-island`；前端拒绝相对路径或含 `..` 的保存目录并显示 `invalidPath` 提示。macOS 快捷键显示使用平台符号，存储格式与 `fly-island-*` 键不变。
 
 ## 配置备份 / Configuration backup（2026-11-19，issue #87）
 

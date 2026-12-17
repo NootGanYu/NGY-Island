@@ -1,4 +1,7 @@
 import { normalizeOrder } from "../../utils/order.ts";
+import {
+  getPlatformCapabilities, isCollapsedSlotSupported, type PlatformCapabilities,
+} from "../../lib/platformCapabilities.ts";
 import { COLLAPSED_SLOTS } from "./settingsLimits.ts";
 import type { CollapsedSlot } from "./types";
 
@@ -47,7 +50,11 @@ export function placeCollapsedLayout(saved: readonly CollapsedSlot[], shown: rea
   return saved.map((slot) => absent.includes(slot) ? slot : queue.shift() ?? slot);
 }
 
-/** What the collapsed island shows, left to right. */
-export function visibleCollapsedSlots(layout: readonly CollapsedSlot[], hidden: readonly CollapsedSlot[]): CollapsedSlot[] {
-  return layout.filter((slot) => !hidden.includes(slot));
+/** What the collapsed island shows, left to right, skipping slots unsupported on this OS. */
+export function visibleCollapsedSlots(
+  layout: readonly CollapsedSlot[],
+  hidden: readonly CollapsedSlot[],
+  capabilities: PlatformCapabilities = getPlatformCapabilities(),
+): CollapsedSlot[] {
+  return layout.filter((slot) => !hidden.includes(slot) && isCollapsedSlotSupported(slot, capabilities));
 }

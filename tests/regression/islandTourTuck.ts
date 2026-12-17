@@ -42,12 +42,17 @@ export async function checkTuckMorph({ tuckStyle, island, check, settle, interac
     return;
   }
   const scale = Number.parseFloat(getComputedStyle(island()).getPropertyValue("--island-collapsed-scale")) || 1;
-  await settle(120);
+  const midTuck = (style: CSSStyleDeclaration) => tuckStyle === "line"
+    ? Number.parseFloat(style.width) > 72 * scale + 2 && Number.parseFloat(style.width) < expandedWidth - 2
+    : Number.parseFloat(style.opacity) > 0.02 && Number.parseFloat(style.opacity) < 0.98;
   let mid = getComputedStyle(island());
-  check(tuckStyle === "line"
-    ? Number.parseFloat(mid.width) > 72 * scale + 2 && Number.parseFloat(mid.width) < expandedWidth - 2
-    : Number.parseFloat(mid.opacity) > 0.02 && Number.parseFloat(mid.opacity) < 0.98,
-  `贴边样式 ${tuckStyle}：收起过程中途是连续变形，不是瞬间切换（${mid.width} / ${mid.opacity}）`);
+  const tuckDeadline = performance.now() + 2500;
+  while (!midTuck(mid) && performance.now() < tuckDeadline) {
+    await settle(16);
+    mid = getComputedStyle(island());
+  }
+  check(midTuck(mid),
+    `贴边样式 ${tuckStyle}：收起过程中途是连续变形，不是瞬间切换（${mid.width} / ${mid.opacity}）`);
   await settle(450);
   const style = getComputedStyle(island());
   const material = island().querySelector<HTMLElement>(".island__material")!;
@@ -73,11 +78,16 @@ export async function checkTuckMorph({ tuckStyle, island, check, settle, interac
     requestAnimationFrame(frame);
   });
   await clickLive(".island__open-button");
-  await settle(120);
+  const midUntuck = (style: CSSStyleDeclaration) => tuckStyle === "line"
+    ? Number.parseFloat(style.height) > 5 * scale + 2 && island().classList.contains("island--untuck-line") && style.transform === "none"
+    : Number.parseFloat(style.opacity) > 0.02 && Number.parseFloat(style.opacity) < 0.98 && island().classList.contains("island--untuck-hidden");
   mid = getComputedStyle(island());
-  check(tuckStyle === "line"
-    ? Number.parseFloat(mid.height) > 5 * scale + 2 && island().classList.contains("island--untuck-line") && mid.transform === "none"
-    : Number.parseFloat(mid.opacity) > 0.02 && Number.parseFloat(mid.opacity) < 0.98 && island().classList.contains("island--untuck-hidden"),
+  const untuckDeadline = performance.now() + 3000;
+  while (!midUntuck(mid) && performance.now() < untuckDeadline) {
+    await settle(16);
+    mid = getComputedStyle(island());
+  }
+  check(midUntuck(mid),
   `贴边样式 ${tuckStyle}：从边缘出来的中途在变形，不是闪现（${mid.height} / ${mid.opacity} / ${mid.transform}）`);
   await settle(600);
   await measured;

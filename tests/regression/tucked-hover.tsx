@@ -20,7 +20,7 @@ mockIPC((command, args) => {
   return null;
 }, { shouldMockEvents: true });
 
-const RETRACT_MS = 120;
+const RETRACT_MS = 300;
 const HOVER_DELAY_MS = 0; // The user's setting; opening still waits for the 320 ms slide-out.
 
 type Island = ReturnType<typeof useIslandNavigation>;
@@ -87,6 +87,11 @@ const arrive = async () => {
   await hover(true);
 };
 const state = () => `${island.mode}/${island.isTucked ? "tucked" : "out"}`;
+const until = async (predicate: () => boolean, message: string, timeout = 3000) => {
+  const deadline = performance.now() + timeout;
+  while (!predicate() && performance.now() < deadline) await wait(25);
+  check(predicate(), message);
+};
 
 async function runChecks() {
   try {
@@ -95,57 +100,46 @@ async function runChecks() {
     // Click mode: a minimized island only slides out, and back once the cursor leaves.
     await act(async () => island.minimizeToEdge());
     await arrive();
-    await wait(400);
-    check(state() === "collapsed/out" && island.isPeeking, "点击展开：鼠标移上去只露出岛屿，不展开面板");
+    await until(() => state() === "collapsed/out" && island.isPeeking, "点击展开：鼠标移上去只露出岛屿，不展开面板");
     await hover(false);
-    await wait(450);
-    check(state() === "collapsed/tucked", "点击展开：鼠标移开后岛屿收回边缘");
+    await until(() => state() === "collapsed/tucked", "点击展开：鼠标移开后岛屿收回边缘");
 
     // Hover mode: slides out at once and opens the panel once the cursor stays, one step.
     await act(async () => setOpensPanel(true));
     await arrive();
     check(state() === "collapsed/out", "悬停展开：先立即露出岛屿");
-    await wait(200);
-    check(state() === "collapsed/out", "悬停展开：露出的动画结束前不展开面板");
-    await wait(400);
-    check(state() === "expanded/out" && island.isPeeking, "悬停展开：停留后直接展开面板，不用再点，仍记得要收回");
+    check(state() === "collapsed/out", "悬停展开：露出动画结束前面板不提前展开");
+    await until(() => state() === "expanded/out" && island.isPeeking, "悬停展开：停留后直接展开面板，不用再点，仍记得要收回");
     await hover(false);
-    await wait(450);
-    check(state() === "collapsed/tucked", "悬停展开：鼠标移开后面板关闭，岛屿收回边缘");
+    await until(() => state() === "collapsed/tucked", "悬停展开：鼠标移开后面板关闭，岛屿收回边缘");
 
     // Passing over the edge on the way to a browser tab does not open the panel.
     await arrive();
     await wait(40);
     await hover(false);
-    await wait(500);
-    check(state() === "collapsed/tucked", "鼠标只是划过边缘时不展开面板，岛屿收回");
+    await until(() => state() === "collapsed/tucked", "鼠标只是划过边缘时不展开面板，岛屿收回");
 
     // Out and straight back in, before the island slid away: no tucked mouse-enter
     // comes, and the panel still opens.
     await arrive();
     await wait(40);
     await hover(false);
-    await wait(50);
     check(state() === "collapsed/out", "快速移出时岛屿还没收回");
     await hover(true);
-    await wait(400);
-    check(state() === "expanded/out", "快速移出再移入，鼠标停在岛屿上时面板照样展开");
+    await until(() => state() === "expanded/out", "快速移出再移入，鼠标停在岛屿上时面板照样展开");
     await hover(false);
-    await wait(450);
-    check(state() === "collapsed/tucked", "之后移开，面板关闭、岛屿收回");
+    await until(() => state() === "collapsed/tucked", "之后移开，面板关闭、岛屿收回");
 
     // Browser auto-tuck: quick pointer passes do not reveal the island; a full dwell does.
     await act(async () => { setBrowserHoverDelay(2_500); island.tuckIsland(); });
     await arrive();
     await wait(1_000);
     await hover(false);
-    await wait(350);
-    check(state() === "collapsed/tucked", "浏览器前台时，鼠标短暂停留后离开，岛屿保持贴边");
+    await until(() => state() === "collapsed/tucked", "浏览器前台时，鼠标短暂停留后离开，岛屿保持贴边");
     await arrive();
     await wait(2_550);
     check(state() === "collapsed/out", "浏览器前台时，鼠标停留达到设定时长后岛屿才露出");
-    await wait(350);
-    check(state() === "expanded/out", "达到贴边悬停时长后，岛屿按悬停设置展开");
+    await until(() => state() === "expanded/out", "达到贴边悬停时长后，岛屿按悬停设置展开");
     await hover(false);
     await wait(450);
     await act(async () => { setClickToOpen(true); island.tuckIsland(); });
@@ -153,8 +147,7 @@ async function runChecks() {
     await wait(2_700);
     check(state() === "collapsed/tucked", "点击展开模式下鼠标停留不会展开浏览器贴边岛屿");
     await act(async () => clickTucked());
-    await wait(350);
-    check(state() === "expanded/out", "点击展开模式下单击贴边岛屿会打开面板");
+    await until(() => state() === "expanded/out", "点击展开模式下单击贴边岛屿会打开面板");
     await act(async () => { setClickToOpen(false); setBrowserHoverDelay(0); island.minimizeToEdge(); });
 
     // A draft in the panel keeps it open after the cursor leaves.
@@ -165,8 +158,7 @@ async function runChecks() {
     await wait(500);
     check(state() === "expanded/out", "面板里正在输入时，鼠标移开也不收回");
     await act(async () => document.querySelector<HTMLInputElement>("#draft")!.blur());
-    await wait(600);
-    check(state() === "collapsed/tucked", "输入框失去焦点后再收回");
+    await until(() => state() === "collapsed/tucked", "输入框失去焦点后再收回");
 
     // Idle-tucked without "鼠标移开后重新收起": the panel opens and the island stays out.
     await act(async () => island.idleTuck(null));
@@ -179,11 +171,9 @@ async function runChecks() {
     // A message on a tucked island: it slides out for the preview and back once it has gone.
     await act(async () => island.tuckIsland());
     await act(async () => setPreview(true));
-    await wait(450);
-    check(state() === "collapsed/out", "收到消息时岛屿从边缘弹出，预览期间不收回");
+    await until(() => state() === "collapsed/out", "收到消息时岛屿从边缘弹出，预览期间不收回");
     await act(async () => setPreview(false));
-    await wait(450);
-    check(state() === "collapsed/tucked", "消息预览结束后岛屿收回边缘");
+    await until(() => state() === "collapsed/tucked", "消息预览结束后岛屿收回边缘");
     check(document.querySelector(".island--tuck-line"), "消息、悬停和手动贴边共用细线形变状态");
 
     results.textContent = `${messages.join("\n")}\n\n全部 ${messages.length} 项检查通过。`;

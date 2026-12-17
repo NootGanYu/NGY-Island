@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Keyboard } from "lucide-react";
+import { formatShortcutForPlatform } from "../../utils/shortcutFormat";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 
 /** The parts of a key event a shortcut is named from. */
 export type ShortcutKeys = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "altKey" | "shiftKey" | "metaKey">;
@@ -30,6 +32,7 @@ export function ShortcutRecordButton({ shortcut, pressKeysLabel, disabled, toSho
   /** Recording stopped because another program took the keys being pressed. */
   onInterrupted?: () => void;
 }) {
+  const { os } = usePlatformCapabilities();
   const [recording, setRecording] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const latest = useRef({ toShortcut, onRecord, onInterrupted });
@@ -133,7 +136,7 @@ export function ShortcutRecordButton({ shortcut, pressKeysLabel, disabled, toSho
       onClick={() => setRecording(true)}
     >
       <Keyboard size={14} strokeWidth={2.3} />
-      <span>{recording ? pressKeysLabel : shortcut}</span>
+      <span>{recording ? pressKeysLabel : formatShortcutForPlatform(shortcut, os)}</span>
     </button>
   );
 }

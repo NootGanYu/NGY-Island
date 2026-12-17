@@ -9,6 +9,7 @@ import { useAgentUsages } from "../../features/agent-status/useAgentUsages";
 import { filterQuotaUsages } from "../../features/agent-status/usage";
 import { useWorkbuddyUsage } from "../../features/agent-status/useWorkbuddyUsage";
 import { useNativeAgents } from "../../features/agent-status/nativeAgents";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 
 const NO_QUOTA_RINGS: readonly SelectableQuotaSource[] = [];
 
@@ -17,6 +18,7 @@ const NO_QUOTA_RINGS: readonly SelectableQuotaSource[] = [];
  * and Codex's usage limits for the Agent page.
  */
 export function useIslandAgents(settings: IslandSettings) {
+  const capabilities = usePlatformCapabilities();
   const agentStatus = useAgentStatus(settings.agentStatusEnabled);
   const [agentListHeight, setAgentListHeight] = useState<number | null>(null);
   const sessions = useIslandAgentSessions(settings);
@@ -41,10 +43,10 @@ export function useIslandAgents(settings: IslandSettings) {
     [agentQuotaSources, agentShowMinimaxQuota, agentShowUsage]);
   const watchesQuota = settings.agentQuotaAlertPercent > 0;
   const alertSources = {
-    claudeCode: watchesQuota && settings.agentShowClaudeCode,
-    codex: watchesQuota && settings.agentShowCodex,
-    dsh: watchesQuota && settings.agentShowDsh,
-    workbuddy: watchesQuota && settings.agentShowWorkbuddy,
+    claudeCode: watchesQuota && capabilities.agentClaudeCode && settings.agentShowClaudeCode,
+    codex: watchesQuota && capabilities.agentCodex && settings.agentShowCodex,
+    dsh: watchesQuota && capabilities.agentDsh && settings.agentShowDsh,
+    workbuddy: watchesQuota && capabilities.agentWorkbuddy && settings.agentShowWorkbuddy,
     kimiCode: watchesQuota && native.kimiCode,
     zcode: watchesQuota && native.zcode,
     antigravity: watchesQuota && native.antigravity,
@@ -52,15 +54,15 @@ export function useIslandAgents(settings: IslandSettings) {
   };
   // Read once for both rings and alerts. Either setting can need the data independently.
   const usages = useAgentUsages(settings.agentStatusEnabled, {
-    claudeCode: shown.includes("claudeCode") || alertSources.claudeCode,
-    codex: shown.includes("codex") || alertSources.codex,
-    dsh: shown.includes("dsh") || alertSources.dsh,
+    claudeCode: capabilities.agentClaudeCode && (shown.includes("claudeCode") || alertSources.claudeCode),
+    codex: capabilities.agentCodex && (shown.includes("codex") || alertSources.codex),
+    dsh: capabilities.agentDsh && (shown.includes("dsh") || alertSources.dsh),
     kimiCode: native.kimiCode && (shown.includes("kimiCode") || alertSources.kimiCode),
     zcode: native.zcode && (shown.includes("zcode") || alertSources.zcode),
     antigravity: native.antigravity && (shown.includes("antigravity") || alertSources.antigravity),
     relay: native.relay && (shown.includes("relay") || alertSources.relay),
   });
-  const { state: workbuddy } = useWorkbuddyUsage(settings.agentStatusEnabled && (shown.includes("workbuddy") || alertSources.workbuddy));
+  const { state: workbuddy } = useWorkbuddyUsage(capabilities.agentWorkbuddy && settings.agentStatusEnabled && (shown.includes("workbuddy") || alertSources.workbuddy));
   const workbuddyUsage = workbuddy.status === "connected" ? workbuddy.usage : null;
   const activeSources = useMemo(() => shown.filter((source) =>
     source === "kimiCode" ? native.kimiCode

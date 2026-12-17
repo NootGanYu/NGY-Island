@@ -371,3 +371,7 @@ export function clearAgentProviderStatus(provider: string) {
 export function installAgentStatusHooks() {
   return invoke<AgentHooksInstallResult>("install_agent_status_hooks");
 }
+
+export function uninstallAgentStatusHooks() {
+  return invoke<void>("uninstall_agent_status_hooks");
+}

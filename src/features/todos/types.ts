@@ -30,4 +30,4 @@ export type TodoArchive = {
 };
 
 export type SaveState = "idle" | "saving" | "saved" | "needs-path" | "error";
-export type SavePathState = "idle" | "saved";
+export type SavePathState = "idle" | "saved" | "invalid";

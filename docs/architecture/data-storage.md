@@ -1,8 +1,8 @@
 # 数据存放位置
 
-## ngy-island Windows 开发版
+## ngy-island 双端开发版
 
-本分支的漫游数据位于 `%APPDATA%\com.ngyisland.shell.dev`，WebView 数据位于 `%LOCALAPPDATA%\com.ngyisland.shell.dev` 下。凭据服务使用同一标识前缀。下文的上游路径供追溯原实现。应用保留 WebView 内的 `fly-island-*` 键，空壳版本的 `fly-island-shell.*` 偏好原样保留，不阻止首次初始化。新配置不写入可选插件清单。
+Windows 下本分支的漫游数据位于 `%APPDATA%\com.ngyisland.shell.dev`，WebView 数据位于 `%LOCALAPPDATA%\com.ngyisland.shell.dev` 下，凭据服务使用同一标识前缀。macOS 下应用数据位于 `~/Library/Application Support/com.ngyisland.shell.dev`，WebKit 数据位于 `~/Library/WebKit/com.ngyisland.shell.dev`，缓存位于 `~/Library/Caches/com.ngyisland.shell.dev`，凭据写入系统 Keychain（service 前缀同为 `com.ngyisland.shell.dev`）。macOS 默认待办 Markdown 目录为应用数据目录下的 `markdown/`，不触发 `~/Documents` 访问提示；开机自启在 `.app` 下使用 `SMAppService.mainAppService`，非 `.app` 开发二进制回退 `~/Library/LaunchAgents/com.ngyisland.shell.dev.plist`。下文的上游路径供追溯原实现。应用保留 WebView 内的 `fly-island-*` 键，空壳版本的 `fly-island-shell.*` 偏好原样保留，不阻止首次初始化。新配置不写入可选插件清单。
 
 `fly-island-native-plugins` 中的 `base-*` 标识记录基础插件的安装状态。启用状态以原模块设置和原生服务为准。模块已开启时卡片始终显示已安装，停用卡片保留安装记录，卸载会关闭功能并移除记录。安装和卸载沿用原版开关的行为。
 

@@ -6,9 +6,12 @@ use std::{
     sync::{Mutex, MutexGuard, PoisonError},
 };
 
+#[cfg(windows)]
 use image::{DynamicImage, RgbaImage};
 
+#[cfg(windows)]
 use crate::file_shelf::png_data_url;
+#[cfg(windows)]
 use crate::win32::icon::{shell_icon, ShellIconSource};
 
 /// Types whose icon is the file's own (a program's, a shortcut's target's), not its type's.
@@ -28,13 +31,17 @@ enum IconKey {
 
 /// The key `path` looks its icon up by.
 fn icon_key(path: &str, is_dir: bool) -> IconKey {
-    if is_dir {
-        return IconKey::Folder;
-    }
     let extension = Path::new(path)
         .extension()
         .map(|extension| extension.to_string_lossy().to_lowercase())
         .unwrap_or_default();
+    #[cfg(target_os = "macos")]
+    if is_dir && extension == "app" {
+        return IconKey::Item(path.to_string());
+    }
+    if is_dir {
+        return IconKey::Folder;
+    }
     if OWN_ICON_EXTENSIONS.contains(&extension.as_str()) {
         IconKey::Item(path.to_lowercase())
     } else {
@@ -56,16 +63,35 @@ impl FileIcons {
         if let Some(url) = self.lock().get(&key) {
             return url.clone();
         }
-        let pixels = match &key {
-            IconKey::Folder => shell_icon("folder", ShellIconSource::Folder),
-            IconKey::FileType(extension) => shell_icon(&format!("file.{extension}"), ShellIconSource::FileType),
-            IconKey::Item(_) if available => shell_icon(path, ShellIconSource::Item),
-            IconKey::Item(_) => return None,
+        #[cfg(windows)]
+        let url = {
+            let pixels = match &key {
+                IconKey::Folder => shell_icon("folder", ShellIconSource::Folder),
+                IconKey::FileType(extension) => {
+                    shell_icon(&format!("file.{extension}"), ShellIconSource::FileType)
+                }
+                IconKey::Item(_) if available => shell_icon(path, ShellIconSource::Item),
+                IconKey::Item(_) => return None,
+            };
+            pixels.and_then(|icon| {
+                let image = RgbaImage::from_raw(icon.width, icon.height, icon.rgba)?;
+                png_data_url(&DynamicImage::ImageRgba8(image))
+            })
         };
-        let url = pixels.and_then(|icon| {
-            let image = RgbaImage::from_raw(icon.width, icon.height, icon.rgba)?;
-            png_data_url(&DynamicImage::ImageRgba8(image))
-        });
+        #[cfg(target_os = "macos")]
+        let url: Option<String> = {
+            if matches!(key, IconKey::Item(_)) && !available {
+                return None;
+            }
+            crate::platform::macos_files::file_icon_png_data_url(path, is_dir, available)
+        };
+        #[cfg(not(any(windows, target_os = "macos")))]
+        let url: Option<String> = {
+            if matches!(key, IconKey::Item(_)) && !available {
+                return None;
+            }
+            None
+        };
         let mut cache = self.lock();
         if cache.len() >= MAX_CACHED {
             cache.clear();

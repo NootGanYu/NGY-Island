@@ -14,6 +14,7 @@ use std::{
 };
 
 use serde_json::Value;
+#[cfg(windows)]
 use windows::Win32::System::Registry::HKEY_CLASSES_ROOT;
 
 use super::{
@@ -25,6 +26,7 @@ use super::{
     tool_call::{codex_tool_call, ToolCall},
     window_focus::{self, SessionHints},
 };
+#[cfg(windows)]
 use crate::win32;
 
 /// The desktop program, as `window_focus::app_name` spells it.
@@ -206,7 +208,7 @@ pub(super) fn open_sessions(root: &Path) -> HashSet<String> {
         .filter(|entry| entry.path().extension().is_some_and(|extension| extension == "json"))
         .filter_map(|entry| fs::read_to_string(entry.path()).ok())
         .filter_map(|text| registry_entry(&text))
-        .filter(|(_, pid)| win32::process_times::start_time(*pid).is_some())
+        .filter(|(_, pid)| crate::platform::process_alive(*pid))
         .map(|(id, _)| id)
         .collect()
 }
@@ -304,17 +306,28 @@ pub(super) fn list_sessions(home: &Path, now: i64, window_ms: i64) -> Vec<AgentS
 /// the island sends the same link, but only when that scheme belongs to WorkBuddy: the overseas
 /// build registers `workbuddy-ai://`, and an unclaimed scheme makes Windows offer to find an app.
 pub(super) fn focus_desktop(session_id: Option<&str>) -> bool {
-    let handler = win32::registry::read_string(HKEY_CLASSES_ROOT, LINK_HANDLER_KEY, "");
-    let link = session_id.and_then(conversation_link).filter(|_| opens_links(handler.as_deref()));
-    let opened = link.is_some_and(|link| tauri_plugin_opener::open_url(&link, None::<&str>).is_ok());
-    let focused = window_focus::focus_session_window(&SessionHints::default(), &[], Some(DESKTOP_APP)).is_some();
-    opened || focused
+    #[cfg(windows)]
+    {
+        let handler = win32::registry::read_string(HKEY_CLASSES_ROOT, LINK_HANDLER_KEY, "");
+        let link = session_id.and_then(conversation_link).filter(|_| opens_links(handler.as_deref()));
+        let opened = link.is_some_and(|link| tauri_plugin_opener::open_url(&link, None::<&str>).is_ok());
+        let focused = window_focus::focus_session_window(&SessionHints::default(), &[], Some(DESKTOP_APP)).is_some();
+        opened || focused
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = session_id;
+        let _ = SessionHints::default();
+        false
+    }
 }
 
+#[cfg(windows)]
 const LINK_HANDLER_KEY: &str = r"workbuddy\shell\open\command";
 
 /// WorkBuddy's link to one conversation. Only ids of the characters its session ids use (a
 /// UUID), so nothing else can reach the command line the link is handed to.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) fn conversation_link(session_id: &str) -> Option<String> {
     let valid = !session_id.is_empty()
         && session_id.len() <= 64
@@ -323,6 +336,7 @@ pub(super) fn conversation_link(session_id: &str) -> Option<String> {
 }
 
 /// Whether the registered `workbuddy:` handler is WorkBuddy itself (`"D:\workbuddy\WorkBuddy.exe" "%1"`).
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) fn opens_links(handler: Option<&str>) -> bool {
     handler.is_some_and(|command| command.to_ascii_lowercase().contains("workbuddy.exe"))
 }
@@ -330,6 +344,7 @@ pub(super) fn opens_links(handler: Option<&str>) -> bool {
 /// The conversation most recently written: with WorkBuddy in front, the one the user is in.
 /// WorkBuddy does not say which conversation its window shows; the one just written is the
 /// best guess, so it counts as looked at like a session whose terminal is in front.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) fn newest_session_id(home: &Path) -> Option<String> {
     let root = data_root(home);
     fs::read_dir(root.join("projects"))

@@ -1,3 +1,7 @@
+import {
+  getPlatformCapabilities, isSettingsCategorySupported, type PlatformCapabilities,
+} from "../../lib/platformCapabilities.ts";
+
 /** Plugins always has an entry; its page follows the release flag. */
 const ALL_SETTINGS_CATEGORIES = [
   "general",
@@ -37,10 +41,17 @@ export const SETTINGS_GROUPS: readonly { label: SettingsGroup | null; categories
 ];
 
 /** The sidebar groups, with the installed plugin pages at the end of Features. */
-export function settingsGroups(pluginCategories: readonly SettingsCategory[] = []) {
-  return SETTINGS_GROUPS.map((group) => group.label === "features"
-    ? { ...group, categories: [...group.categories, ...pluginCategories] }
-    : group);
+export function settingsGroups(
+  pluginCategories: readonly SettingsCategory[] = [],
+  capabilities: PlatformCapabilities = getPlatformCapabilities(),
+) {
+  return SETTINGS_GROUPS.map((group) => {
+    const categories = (group.label === "features"
+      ? [...group.categories, ...pluginCategories]
+      : group.categories
+    ).filter((category) => isSettingsCategorySupported(category, capabilities));
+    return { ...group, categories };
+  }).filter((group) => group.categories.length > 0);
 }
 
 export const DEFAULT_SETTINGS_CATEGORY: SettingsCategory = "general";

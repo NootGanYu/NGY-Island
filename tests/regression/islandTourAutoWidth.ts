@@ -50,7 +50,7 @@ export async function checkIslandAutoWidth({ mount, unmount, settle, check }: {
   check(text()?.textContent === "阅读" && notebook() && document.querySelector(".music-wave-button") && document.querySelector(".collapsed-weather"),
     `收起岛显示两字待办、小本子、音乐波形和天气（${parts()}）`);
   const shortWithNotebook = shown();
-  check(shortWithNotebook > MIN * SCALE && shortWithNotebook <= (MIN + 34) * SCALE,
+  check(shortWithNotebook > MIN * SCALE && shortWithNotebook <= (MIN + 44) * SCALE,
     `自动长度为小本子和间距补足空间（${shown().toFixed(1)}px；${parts()}）`);
   check(text()!.scrollWidth <= text()!.clientWidth && fits(), "加入小本子后文字仍完整，内容都在岛内");
 

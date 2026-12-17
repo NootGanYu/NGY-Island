@@ -12,6 +12,7 @@ import { useIslandNotices } from "./useIslandNotices";
 // The page panels; before IslandShell so their CSS keeps its place in the cascade.
 import { IslandPages } from "./IslandPages";
 import { useTranslation } from "../../i18n";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 import { useSettingsPresentation } from "../settings/useSettingsPresentation";
 import { useSettingsNavigation } from "./useSettingsNavigation";
 import { useIslandSettings } from "../../features/appearance/useIslandSettings";
@@ -71,6 +72,7 @@ const NO_TODOS: TodoItem[] = [];
  * there rather than here, so parallel changes do not all meet in this file.
  */
 export function IslandApp() {
+  const capabilities = usePlatformCapabilities();
   useIslandScreenshot();
   useIslandWindowTopmost();
   const t = useTranslation();
@@ -89,8 +91,8 @@ export function IslandApp() {
   const { qqNotifications, wechatReminders, qqMail, telegram, preview: realPreview, hasMessagePreview, hasUnseenMessages, markMessagesSeen } = notices;
   // The output level shows only on the visible collapsed island (its waveform).
   const media = useMediaState(
-    settings.musicEnabled,
-    mode === "collapsed" && !isTucked && !settings.collapsedHidden.includes("music"),
+    capabilities.mediaControl && settings.musicEnabled,
+    capabilities.mediaControl && mode === "collapsed" && !isTucked && !settings.collapsedHidden.includes("music"),
     settings.musicWaveformPlayingOnly,
   );
   const { agentStatus, agentSessions, listedAgentSessions, activeAgentSessionCount, unseenAgentSessions, agentRemoval, agentSession, runningAgents, agentUsages, alertUsages, agentListHeight, setAgentListHeight } =
@@ -103,10 +105,10 @@ export function IslandApp() {
 
   const battery = useIslandBattery(settings, mode, page, isTucked);
   // A paused song keeps its lyric line (frozen) on the collapsed island instead of leaving it blank.
-  const songPlaying = settings.musicEnabled && media.mediaState.playbackStatus !== "unavailable" && Boolean(media.mediaState.title);
+  const songPlaying = capabilities.mediaControl && settings.musicEnabled && media.mediaState.playbackStatus !== "unavailable" && Boolean(media.mediaState.title);
   const { lines: collapsedLyrics } = useLyrics(media.mediaState, settings, songPlaying);
   // "Stay out while music plays" follows the media session itself, not the lyric line.
-  const musicHoldsIsland = useMusicGrace(settings.musicEnabled && media.mediaState.playbackStatus === "playing");
+  const musicHoldsIsland = useMusicGrace(capabilities.mediaControl && settings.musicEnabled && media.mediaState.playbackStatus === "playing");
   const cover = settings.collapsedShowCover && songPlaying ? media.mediaState.thumbnail : null;
   const { agentVisualState, agentStatusLabel } = useAgentIndicator(agentStatus, settings, activeAgentSessionCount, agentSessions, t);
 
@@ -325,7 +327,7 @@ export function IslandApp() {
         collapsedOrder={settings.collapsedLayout}
         collapsedLayout={visibleCollapsedSlots(settings.collapsedLayout, [...settings.collapsedHidden.filter((slot) => !todoIconPreview || slot !== "todoIcon"),
           ...(media.showWaveform ? [] : ["music" as const]),
-          ...(statusFit.clock ? [] : ["clock" as const]), ...(statusFit.weather ? [] : ["weather" as const])])}
+          ...(statusFit.clock ? [] : ["clock" as const]), ...(statusFit.weather ? [] : ["weather" as const])], capabilities)}
         battery={battery.collapsedSnapshot}
         batteryEstimate={battery.estimate}
         batteryDisplay={settings.batteryDisplayMode}

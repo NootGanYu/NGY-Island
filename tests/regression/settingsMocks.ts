@@ -5,6 +5,17 @@ import { emit } from "@tauri-apps/api/event";
 import type { WorkbuddyState } from "../../src/features/agent-status/api";
 import type { MailSnapshot } from "../../src/features/messages/mail/api";
 import type { MusicShortcuts } from "../../src/features/media/shortcuts";
+import {
+  setPlatformCapabilities,
+  WINDOWS_PLATFORM_CAPABILITIES,
+  type PlatformCapabilities,
+} from "../../src/lib/platformCapabilities";
+
+let platformCapabilities: PlatformCapabilities = WINDOWS_PLATFORM_CAPABILITIES;
+export function setMockPlatformCapabilities(next: PlatformCapabilities) {
+  platformCapabilities = next;
+  setPlatformCapabilities(next);
+}
 
 let revision = 0;
 export const commands: string[] = [];
@@ -37,6 +48,7 @@ mockIPC((command, payload) => {
   const handled = pluginMock.handle?.(command, args);
   if (handled !== undefined) return handled;
   switch (command) {
+    case "get_platform_capabilities": return platformCapabilities;
     case "list_installed_fonts": return [
       { family: "Consolas", label: "Consolas" },
       { family: "Microsoft YaHei", label: args.locale === "zh-CN" ? "微软雅黑" : "Microsoft YaHei" },

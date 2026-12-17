@@ -1,9 +1,10 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { Bot, Clock3, ListTodo, MicVocal } from "lucide-react";
 import { ReorderList } from "../../components/reorder/ReorderList";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
 import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { useTranslation } from "../../i18n";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 import { CollapsedIdleTextRows } from "./CollapsedIdleTextRows";
 import type { CollapsedItem, IslandSettings } from "./types";
 import { useCenteredClock } from "../centered-clock";
@@ -24,14 +25,18 @@ export function CollapsedIslandSection({
   onSettingsChange: (settings: IslandSettings) => void;
 }) {
   const text = useTranslation().settings.appearance.collapsedIsland;
+  const capabilities = usePlatformCapabilities();
   const { installed } = useCenteredClock();
-  const order = settings.collapsedPriority.filter((item) => item !== "centeredClock" || installed);
+  const absent = useMemo<CollapsedItem[]>(() => [
+    ...(installed ? [] : ["centeredClock" as const]),
+    ...(capabilities.mediaControl ? [] : ["lyrics" as const]),
+  ], [installed, capabilities.mediaControl]);
+  const order = settings.collapsedPriority.filter((item) => !absent.includes(item));
   const reorder = useCallback(
     (collapsedPriority: CollapsedItem[]) => onSettingsChange({
-      ...settings, collapsedPriority: placeCollapsedPriority(settings.collapsedPriority, collapsedPriority,
-        installed ? [] : ["centeredClock"]),
+      ...settings, collapsedPriority: placeCollapsedPriority(settings.collapsedPriority, collapsedPriority, absent),
     }),
-    [installed, onSettingsChange, settings],
+    [absent, onSettingsChange, settings],
   );
 
   return (
@@ -48,12 +53,14 @@ export function CollapsedIslandSection({
         onReorder={reorder}
         moveLabel={text.moveLabel}
       />
-      <SettingsToggleRow
-        title={text.showCover}
-        description={text.showCoverHint}
-        checked={settings.collapsedShowCover}
-        onChange={(collapsedShowCover) => onSettingsChange({ ...settings, collapsedShowCover })}
-      />
+      {capabilities.mediaControl && (
+        <SettingsToggleRow
+          title={text.showCover}
+          description={text.showCoverHint}
+          checked={settings.collapsedShowCover}
+          onChange={(collapsedShowCover) => onSettingsChange({ ...settings, collapsedShowCover })}
+        />
+      )}
       <CollapsedIdleTextRows settings={settings} onChange={onSettingsChange} />
     </SettingsGroup>
   );

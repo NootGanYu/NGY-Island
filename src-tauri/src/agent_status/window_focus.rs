@@ -6,10 +6,13 @@
 
 use std::path::Path;
 
+#[cfg(windows)]
 use windows::Win32::Foundation::HWND;
 
 use super::codex_process::CODEX_DESKTOP_APPS;
+#[cfg(windows)]
 use super::title::terminal_tab_for;
+#[cfg(windows)]
 use crate::win32;
 
 /// Editors whose window title names the open folder. Lowercase executable names without `.exe`.
@@ -37,9 +40,11 @@ const TERMINALS: &[&str] = &[
 ];
 
 /// Window titles are rarely longer; longer ones are cut, which only loses their end.
+#[cfg(windows)]
 const WINDOW_TITLE_UNITS: usize = 512;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) struct WindowCandidate {
     pub(super) title: String,
     /// Executable file name without extension, lowercase.
@@ -58,6 +63,7 @@ pub(super) struct SessionHints<'a> {
 }
 
 /// Index of the best match among windows given in z-order (front first), or `None`.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) fn best_window(candidates: &[WindowCandidate], hints: &SessionHints) -> Option<usize> {
     let folder = hints
         .folder
@@ -137,7 +143,11 @@ fn path_names_folder(window_title: &str, folder: &str) -> bool {
 
 /// Lowercase executable name without extension from a full image path.
 pub(super) fn app_name(image_path: &str) -> String {
-    Path::new(image_path)
+    let file = image_path
+        .rsplit(['\\', '/'])
+        .next()
+        .unwrap_or(image_path);
+    Path::new(file)
         .file_stem()
         .map(|stem| stem.to_string_lossy().to_lowercase())
         .unwrap_or_default()
@@ -151,6 +161,7 @@ pub(super) const NOT_SESSION_HOSTS: &[&str] = &["explorer", "sihost", "svchost",
 /// process, then its ancestors). The nearest ancestor that owns a window wins; when it owns
 /// several (an editor with many folders open), the title or folder picks one, else the frontmost.
 /// `owners[i]` is the process id of `candidates[i]`.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) fn window_of_process_chain(
     candidates: &[WindowCandidate],
     owners: &[u32],
@@ -168,25 +179,203 @@ pub(super) fn window_of_process_chain(
     })
 }
 
-/// The executable of a visible window of `app` (lowercase, no ".exe"), if that program is open.
+/// The executable (or `.app` bundle on macOS) of a visible window of `app`, if that program is open.
 pub(super) fn open_app_exe(app: &str) -> Option<String> {
-    let mut found = None;
-    let _ = win32::window::for_each_top_level_window(|window| {
-        if found.is_some() || !win32::window::is_visible(window) || win32::window::has_owner(window) {
-            return;
+    #[cfg(windows)]
+    {
+        let mut found = None;
+        let _ = win32::window::for_each_top_level_window(|window| {
+            if found.is_some() || !win32::window::is_visible(window) || win32::window::has_owner(window) {
+                return;
+            }
+            let process_id = win32::process::window_process_id(window);
+            if let Some(path) = win32::process::image_path(process_id).filter(|path| app_name(path) == app) {
+                found = Some(path);
+            }
+        });
+        found
+    }
+    #[cfg(target_os = "macos")]
+    {
+        macos_find_running_app(app).and_then(|(_, path)| path)
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = app;
+        None
+    }
+}
+
+#[cfg(target_os = "macos")]
+pub(super) fn macos_frontmost_app() -> Option<String> {
+    use objc2_app_kit::NSWorkspace;
+    let workspace = NSWorkspace::sharedWorkspace();
+    let front = workspace.frontmostApplication()?;
+    let bundle_id = front
+        .bundleIdentifier()
+        .map(|s| s.to_string().to_ascii_lowercase())
+        .unwrap_or_default();
+    let name = front
+        .localizedName()
+        .map(|s| s.to_string().to_ascii_lowercase())
+        .unwrap_or_default();
+    macos_canonical_app(&bundle_id, &name)
+}
+
+#[cfg(target_os = "macos")]
+fn macos_canonical_app(bundle_id: &str, localized_name: &str) -> Option<String> {
+    if bundle_id.contains("todesktop.230313mzl4w4u92") || localized_name == "cursor" {
+        return Some("cursor".to_string());
+    }
+    if bundle_id.contains("antigravity") || localized_name.contains("antigravity") {
+        return Some("antigravity".to_string());
+    }
+    if bundle_id == "com.microsoft.vscodeinsiders" || localized_name.contains("insiders") {
+        return Some("code - insiders".to_string());
+    }
+    if bundle_id == "com.microsoft.vscode" || localized_name == "visual studio code" || localized_name == "code" {
+        return Some("code".to_string());
+    }
+    if bundle_id.contains("windsurf") || localized_name == "windsurf" {
+        return Some("windsurf".to_string());
+    }
+    if bundle_id == "com.apple.terminal" || localized_name == "terminal" {
+        return Some("terminal".to_string());
+    }
+    if bundle_id == "com.googlecode.iterm2" || localized_name.contains("iterm") {
+        return Some("iterm2".to_string());
+    }
+    if bundle_id.contains("warp") || localized_name == "warp" {
+        return Some("warp".to_string());
+    }
+    if bundle_id.contains("wezterm") || localized_name.contains("wezterm") {
+        return Some("wezterm-gui".to_string());
+    }
+    if bundle_id.contains("alacritty") || localized_name == "alacritty" {
+        return Some("alacritty".to_string());
+    }
+    if bundle_id.contains("openai.codex") || localized_name == "codex" {
+        return Some("codex".to_string());
+    }
+    if bundle_id.contains("openai.chat") || localized_name == "chatgpt" {
+        return Some("chatgpt".to_string());
+    }
+    if bundle_id.contains("anthropic.claudefordesktop") || localized_name == "claude" {
+        return Some("claude".to_string());
+    }
+    if !localized_name.is_empty() {
+        return Some(localized_name.to_string());
+    }
+    None
+}
+
+#[cfg(target_os = "macos")]
+fn macos_find_running_app(target: &str) -> Option<(u32, Option<String>)> {
+    use objc2_app_kit::{NSApplicationActivationPolicy, NSWorkspace};
+    let target = target.to_ascii_lowercase();
+    let workspace = NSWorkspace::sharedWorkspace();
+    let apps = workspace.runningApplications();
+    for app in apps.iter() {
+        if app.activationPolicy() != NSApplicationActivationPolicy::Regular {
+            continue;
         }
-        let process_id = win32::process::window_process_id(window);
-        if let Some(path) = win32::process::image_path(process_id).filter(|path| app_name(path) == app) {
-            found = Some(path);
+        let bundle_id = app
+            .bundleIdentifier()
+            .map(|s| s.to_string().to_ascii_lowercase())
+            .unwrap_or_default();
+        let name = app
+            .localizedName()
+            .map(|s| s.to_string().to_ascii_lowercase())
+            .unwrap_or_default();
+        let canonical = macos_canonical_app(&bundle_id, &name).unwrap_or_default();
+        if canonical == target || name == target || bundle_id == target {
+            let pid = u32::try_from(app.processIdentifier()).unwrap_or(0);
+            let bundle_path = app
+                .bundleURL()
+                .and_then(|url| url.path())
+                .map(|path| path.to_string());
+            return Some((pid, bundle_path));
         }
-    });
-    found
+    }
+    None
+}
+
+#[cfg(target_os = "macos")]
+fn macos_activate_running_app(target: &str) -> Option<FocusedWindow> {
+    use objc2_app_kit::{NSApplicationActivationOptions, NSApplicationActivationPolicy, NSWorkspace};
+    let target_lower = target.to_ascii_lowercase();
+    let workspace = NSWorkspace::sharedWorkspace();
+    let apps = workspace.runningApplications();
+    for app in apps.iter() {
+        if app.activationPolicy() != NSApplicationActivationPolicy::Regular {
+            continue;
+        }
+        let bundle_id = app
+            .bundleIdentifier()
+            .map(|s| s.to_string().to_ascii_lowercase())
+            .unwrap_or_default();
+        let name = app
+            .localizedName()
+            .map(|s| s.to_string().to_ascii_lowercase())
+            .unwrap_or_default();
+        let canonical = macos_canonical_app(&bundle_id, &name).unwrap_or_default();
+        if canonical == target_lower || name == target_lower || bundle_id == target_lower {
+            #[expect(deprecated, reason = "NSRunningApplication::activateWithOptions is required to focus the agent host application.")]
+            let activated = app.activateWithOptions(NSApplicationActivationOptions::ActivateIgnoringOtherApps);
+            let pid = u32::try_from(app.processIdentifier()).unwrap_or(0);
+            return Some(FocusedWindow {
+                process_id: pid,
+                app: if canonical.is_empty() { target_lower } else { canonical },
+                in_front: activated,
+            });
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "macos")]
+fn macos_activate_by_pid_chain(chain: &[u32]) -> Option<FocusedWindow> {
+    use objc2_app_kit::{NSApplicationActivationOptions, NSApplicationActivationPolicy, NSWorkspace};
+    if chain.is_empty() {
+        return None;
+    }
+    let workspace = NSWorkspace::sharedWorkspace();
+    let apps = workspace.runningApplications();
+    for &target_pid in chain {
+        for app in apps.iter() {
+            if app.activationPolicy() != NSApplicationActivationPolicy::Regular {
+                continue;
+            }
+            if u32::try_from(app.processIdentifier()).ok() != Some(target_pid) {
+                continue;
+            }
+            let bundle_id = app
+                .bundleIdentifier()
+                .map(|s| s.to_string().to_ascii_lowercase())
+                .unwrap_or_default();
+            let name = app
+                .localizedName()
+                .map(|s| s.to_string().to_ascii_lowercase())
+                .unwrap_or_default();
+            let canonical = macos_canonical_app(&bundle_id, &name).unwrap_or(name);
+            #[expect(deprecated, reason = "NSRunningApplication::activateWithOptions is required to focus the agent host application.")]
+            let activated = app.activateWithOptions(NSApplicationActivationOptions::ActivateIgnoringOtherApps);
+            return Some(FocusedWindow {
+                process_id: target_pid,
+                app: canonical,
+                in_front: activated,
+            });
+        }
+    }
+    None
 }
 
 /// The window found for a session: the process that owns it, its executable name, and whether
 /// Windows let it come to the front (otherwise its taskbar button flashes).
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) struct FocusedWindow {
+    #[cfg(windows)]
     pub(super) window: HWND,
     pub(super) process_id: u32,
     pub(super) app: String,
@@ -201,78 +390,109 @@ pub(super) fn focus_session_window(
     chain: &[u32],
     prefer_app: Option<&str>,
 ) -> Option<FocusedWindow> {
-    let mut windows = Vec::new();
-    let mut candidates = Vec::new();
-    let enumerated = win32::window::for_each_top_level_window(|window| {
-        if !win32::window::is_visible(window) || win32::window::has_owner(window) {
-            return;
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(focused) = macos_activate_by_pid_chain(chain) {
+            return Some(focused);
         }
-        let title = win32::window::window_text(window, WINDOW_TITLE_UNITS);
-        if title.is_empty() {
-            return;
+        if let Some(app) = prefer_app {
+            if let Some(focused) = macos_activate_running_app(app) {
+                return Some(focused);
+            }
         }
-        let process_id = win32::process::window_process_id(window);
-        let Some(path) = win32::process::image_path(process_id) else {
-            return;
-        };
-        windows.push((window, process_id));
-        candidates.push(WindowCandidate {
-            title,
-            app: app_name(&path),
+        if hints.is_codex {
+            return macos_activate_running_app("codex");
+        }
+        None
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = (hints, chain, prefer_app);
+        None
+    }
+    #[cfg(windows)]
+    {
+        let mut windows = Vec::new();
+        let mut candidates = Vec::new();
+        let enumerated = win32::window::for_each_top_level_window(|window| {
+            if !win32::window::is_visible(window) || win32::window::has_owner(window) {
+                return;
+            }
+            let title = win32::window::window_text(window, WINDOW_TITLE_UNITS);
+            if title.is_empty() {
+                return;
+            }
+            let process_id = win32::process::window_process_id(window);
+            let Some(path) = win32::process::image_path(process_id) else {
+                return;
+            };
+            windows.push((window, process_id));
+            candidates.push(WindowCandidate {
+                title,
+                app: app_name(&path),
+            });
         });
-    });
-    if enumerated.is_err() {
-        return None;
-    }
+        if enumerated.is_err() {
+            return None;
+        }
 
-    let owners: Vec<u32> = windows.iter().map(|&(_, process_id)| process_id).collect();
-    let index = window_of_process_chain(&candidates, &owners, chain, hints)
-        .or_else(|| {
-            let app = prefer_app?;
-            let preferred: Vec<usize> = (0..candidates.len()).filter(|&i| candidates[i].app == app).collect();
-            let subset: Vec<WindowCandidate> = preferred.iter().map(|&i| candidates[i].clone()).collect();
-            // Several windows of that program: let the folder or title pick, else the frontmost.
-            best_window(&subset, hints).map(|i| preferred[i]).or_else(|| preferred.first().copied())
+        let owners: Vec<u32> = windows.iter().map(|&(_, process_id)| process_id).collect();
+        let index = window_of_process_chain(&candidates, &owners, chain, hints)
+            .or_else(|| {
+                let app = prefer_app?;
+                let preferred: Vec<usize> = (0..candidates.len()).filter(|&i| candidates[i].app == app).collect();
+                let subset: Vec<WindowCandidate> = preferred.iter().map(|&i| candidates[i].clone()).collect();
+                // Several windows of that program: let the folder or title pick, else the frontmost.
+                best_window(&subset, hints).map(|i| preferred[i]).or_else(|| preferred.first().copied())
+            })
+            .or_else(|| best_window(&candidates, hints))?;
+        let &(window, process_id) = windows.get(index)?;
+        win32::window::allow_set_foreground_window(process_id);
+        let in_front = win32::window::force_foreground(window);
+        if !in_front {
+            win32::window::flash(window);
+        }
+        Some(FocusedWindow {
+            window,
+            process_id,
+            app: candidates[index].app.clone(),
+            in_front,
         })
-        .or_else(|| best_window(&candidates, hints))?;
-    let &(window, process_id) = windows.get(index)?;
-    win32::window::allow_set_foreground_window(process_id);
-    let in_front = win32::window::force_foreground(window);
-    if !in_front {
-        win32::window::flash(window);
     }
-    Some(FocusedWindow {
-        window,
-        process_id,
-        app: candidates[index].app.clone(),
-        in_front,
-    })
 }
 
 /// Selects the Windows Terminal tab showing the session (title.rs `terminal_tab_for`): in the
 /// window already brought forward, else in another window of the same Windows Terminal process,
 /// which is then brought forward instead.
 pub(super) fn select_terminal_tab(focused: &FocusedWindow, title: Option<&str>, folder: Option<&str>) -> bool {
-    let choose = |tabs: &[String]| terminal_tab_for(tabs, title, folder);
-    if win32::uia_tabs::select_tab(focused.window, choose) {
-        return true;
+    #[cfg(not(windows))]
+    {
+        let _ = (focused, title, folder);
+        false
     }
-    let mut others = Vec::new();
-    let _ = win32::window::for_each_top_level_window(|window| {
-        if window != focused.window
-            && win32::window::is_visible(window)
-            && !win32::window::has_owner(window)
-            && win32::process::window_process_id(window) == focused.process_id
-        {
-            others.push(window);
+    #[cfg(windows)]
+    {
+        let choose = |tabs: &[String]| terminal_tab_for(tabs, title, folder);
+        if win32::uia_tabs::select_tab(focused.window, choose) {
+            return true;
         }
-    });
-    let Some(window) = others.into_iter().find(|&window| win32::uia_tabs::select_tab(window, choose)) else {
-        return false;
-    };
-    win32::window::allow_set_foreground_window(focused.process_id);
-    if !win32::window::force_foreground(window) {
-        win32::window::flash(window);
+        let mut others = Vec::new();
+        let _ = win32::window::for_each_top_level_window(|window| {
+            if window != focused.window
+                && win32::window::is_visible(window)
+                && !win32::window::has_owner(window)
+                && win32::process::window_process_id(window) == focused.process_id
+            {
+                others.push(window);
+            }
+        });
+        let Some(window) = others.into_iter().find(|&window| win32::uia_tabs::select_tab(window, choose)) else {
+            return false;
+        };
+        win32::window::allow_set_foreground_window(focused.process_id);
+        if !win32::window::force_foreground(window) {
+            win32::window::flash(window);
+        }
+        true
     }
-    true
 }

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { ShieldQuestion } from "lucide-react";
 import { useTranslation } from "../../../i18n";
+import { usePlatformCapabilities } from "../../../lib/usePlatformCapabilities";
+import { formatShortcutForPlatform } from "../../clipboard/shortcut";
 import { AgentProviderIcon } from "../AgentProviderIcon";
 import { focusAgentWindow, type AgentSessionSummary } from "../api";
 import { sessionProject } from "../sessionList";
@@ -19,6 +21,7 @@ export { APPROVAL_ARM_MS } from "./useApprovalCard";
  */
 export function AgentApprovalCard({ approvals, sessions }: { approvals: AgentApprovals; sessions: AgentSessionSummary[] }) {
   const t = useTranslation();
+  const { os } = usePlatformCapabilities();
   const request = approvals.current;
   const [expanded, setExpanded] = useState(false);
   const id = request?.id;
@@ -49,7 +52,10 @@ export function AgentApprovalCard({ approvals, sessions }: { approvals: AgentApp
     if (action === "terminal") toTerminal();
     else if (action !== "allowAlways" || rule) approvals.decide(action);
   };
-  const keyOf = (action: AgentApprovalDecision) => APPROVAL_HOTKEYS.find((hotkey) => hotkey.action === action)?.shortcut;
+  const keyOf = (action: AgentApprovalDecision) => {
+    const shortcut = APPROVAL_HOTKEYS.find((hotkey) => hotkey.action === action)?.shortcut;
+    return shortcut ? formatShortcutForPlatform(shortcut, os) : undefined;
+  };
 
   return (
     <section ref={cardRef} className="agent-approval" role="alertdialog" aria-label={`${title} · ${labels.label(request.toolName)}`} key={request.id}>

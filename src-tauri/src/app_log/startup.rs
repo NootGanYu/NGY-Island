@@ -1,15 +1,20 @@
 use tauri::AppHandle;
-use windows::Win32::System::Registry::HKEY_LOCAL_MACHINE;
 
 use super::{event, Category};
 
 pub(super) fn record(app: &AppHandle) {
-    let read = |value| crate::win32::registry::read_string(HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", value).unwrap_or_default();
-    event(Category::Startup, "version", &[
-        ("reason", "launch"), ("app", &app.package_info().version.to_string()),
-        ("windows", &read("DisplayVersion")), ("build", &read("CurrentBuild")),
-        ("webview", &tauri::webview_version().unwrap_or_default()),
-    ]);
+    let os_fields = crate::platform::os_version_fields();
+    let app_version = app.package_info().version.to_string();
+    let webview_version = tauri::webview_version().unwrap_or_default();
+    let mut fields: Vec<(&str, &str)> = vec![
+        ("reason", "launch"),
+        ("app", &app_version),
+    ];
+    for (key, value) in &os_fields {
+        fields.push((key, value));
+    }
+    fields.push(("webview", &webview_version));
+    event(Category::Startup, "version", &fields);
     match app.available_monitors() {
         Ok(monitors) => {
             let primary = app.primary_monitor().ok().flatten();
@@ -26,6 +31,7 @@ pub(super) fn record(app: &AppHandle) {
         }
         Err(_) => event(Category::Startup, "monitors", &[("reason", "unavailable")]),
     }
+    #[cfg(windows)]
     let _ = std::thread::Builder::new().name("app-log-taskbar".into()).spawn(|| {
         let (edge, auto_hide) = crate::win32::taskbar_edge::diagnostic_state();
         event(Category::Startup, "taskbar", &[("reason", "launch"), ("edge", edge), ("auto_hide", &auto_hide.to_string())]);

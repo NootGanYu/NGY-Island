@@ -8,6 +8,7 @@ import { standalonePages } from "../../features/plugins/placement.ts";
 import { pluginLineIcon } from "../../features/plugins/pluginLineIcons";
 import { usePlacedPlugins } from "../../features/plugins/usePlacedPlugins";
 import { useTranslation } from "../../i18n";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 import { settingsGroups, type SettingsCategory } from "./categories";
 import { hasSettingsIcon, SettingsCategoryIcon } from "./SettingsCategoryIcon";
 import { legacySidebarIcon } from "./legacySidebarIcons";
@@ -34,9 +35,10 @@ export function SettingsSidebar({
   const text = t.settings.categories;
   const categoryTitle = useCategoryTitle();
   const legacy = useLegacySettingsUi();
+  const capabilities = usePlatformCapabilities();
   // Plugins with a page of their own follow at the end of Features, as their catalog entry declares.
   const pluginPages = standalonePages(usePlacedPlugins());
-  const groups = settingsGroups(pluginPages.map((plugin) => plugin.category as SettingsCategory));
+  const groups = settingsGroups(pluginPages.map((plugin) => plugin.category as SettingsCategory), capabilities);
   const listRef = useRef<HTMLDivElement>(null);
   // About keeps a red dot until the community group on it has been opened.
   const community = useCommunityInvite();

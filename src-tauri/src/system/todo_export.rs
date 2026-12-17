@@ -3,6 +3,7 @@
 use serde::Serialize;
 use std::{fs, path::PathBuf};
 
+#[cfg(not(target_os = "macos"))]
 use super::windows_home_dir;
 
 #[derive(Debug, Serialize)]
@@ -23,11 +24,19 @@ pub fn save_todo_markdown(
         return Err("Todo save path is empty.".to_string());
     }
 
+    let directory_path = PathBuf::from(directory);
+    if !directory_path.is_absolute()
+        || directory_path
+            .components()
+            .any(|component| matches!(component, std::path::Component::ParentDir))
+    {
+        return Err("Todo save path must be an absolute folder path without '..'.".to_string());
+    }
+
     if !date.chars().all(|ch| ch.is_ascii_digit() || ch == '-') {
         return Err("Todo date contains invalid filename characters.".to_string());
     }
 
-    let directory_path = PathBuf::from(directory);
     fs::create_dir_all(&directory_path).map_err(|error| error.to_string())?;
 
     let file_path = directory_path.join(format!("{date}.md"));
@@ -39,9 +48,22 @@ pub fn save_todo_markdown(
 }
 
 #[tauri::command]
-pub fn get_default_todo_save_directory() -> Result<String, String> {
-    let home_dir = windows_home_dir()?;
-    let documents = home_dir.join("Documents");
-    let folder = documents.join("ngy-island");
-    Ok(folder.to_string_lossy().to_string())
+pub fn get_default_todo_save_directory(app: tauri::AppHandle) -> Result<String, String> {
+    // macOS protects ~/Documents behind a Files & Folders TCC prompt. Keeping the default
+    // inside the app's own data folder keeps a fresh launch zero-prompt; the user can still
+    // choose any folder from Settings.
+    #[cfg(target_os = "macos")]
+    {
+        use tauri::Manager;
+        let base = app.path().app_data_dir().map_err(|error| error.to_string())?;
+        Ok(base.join("markdown").to_string_lossy().to_string())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = app;
+        let home_dir = windows_home_dir()?;
+        let documents = home_dir.join("Documents");
+        let folder = documents.join("ngy-island");
+        Ok(folder.to_string_lossy().to_string())
+    }
 }

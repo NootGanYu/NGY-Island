@@ -187,8 +187,19 @@ const LIGHT_BACKGROUND: Color = Color(0xf3, 0xf3, 0xf6, 0xff);
 /// profile every window shares, and "follow Windows" would then read the island's choice back.
 #[tauri::command]
 pub fn set_settings_window_theme(window: WebviewWindow, dark: bool) -> Result<(), String> {
-    let hwnd = window.hwnd().map_err(|error| error.to_string())?;
-    crate::win32::window::set_dark_title_bar(hwnd, dark);
+    #[cfg(windows)]
+    {
+        let hwnd = window.hwnd().map_err(|error| error.to_string())?;
+        crate::win32::window::set_dark_title_bar(hwnd, dark);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = window.set_theme(Some(if dark {
+            tauri::Theme::Dark
+        } else {
+            tauri::Theme::Light
+        }));
+    }
     window
         .set_background_color(Some(if dark { DARK_BACKGROUND } else { LIGHT_BACKGROUND }))
         .map_err(|error| error.to_string())

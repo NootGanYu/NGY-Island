@@ -303,3 +303,69 @@
     }
   }
 }
+
+/*
+ * WebKit / WKWebView fallback when CSS `corner-shape: superellipse()` and `clip-path: shape()`
+ * are unsupported: render clean concave top-edge shoulder flares via radial-gradient wings so
+ * attached islands on macOS never collapse or show black artifacts.
+ */
+@supports not (corner-shape: superellipse(1.6)) {
+  :is(:root[data-island-top-edge="attached"] .island--shoulders:not(.island--tucked),
+      :root:not([data-island-top-edge]) .island--docked.island--shoulders:not(.island--tucked)) {
+    --wk-shoulder-size: calc(var(--island-shoulder-size-target, 10px) * var(--island-collapsed-scale));
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+
+  :is(:root[data-island-top-edge="attached"] .island--shoulders:not(.island--tucked) > .island__surface,
+      :root:not([data-island-top-edge]) .island--docked.island--shoulders:not(.island--tucked) > .island__surface) {
+    overflow: visible;
+  }
+
+  :is(:root[data-island-top-edge="attached"] .island--shoulders:not(.island--tucked):not(.island--preparing.island--collapsed) .island__surface-contents,
+      :root:not([data-island-top-edge]) .island--docked.island--shoulders:not(.island--tucked):not(.island--preparing.island--collapsed) .island__surface-contents) {
+    display: block;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    overflow: clip;
+    border-radius: inherit;
+  }
+
+  :is(:root[data-island-top-edge="attached"] .island--shoulders.island--expanded:not(.island--tucked),
+      :root:not([data-island-top-edge]) .island--docked.island--shoulders.island--expanded:not(.island--tucked)) {
+    --wk-shoulder-size: calc(var(--island-shoulder-size-target, 10px) * var(--island-expanded-scale));
+  }
+
+  :is(:root[data-island-top-edge="attached"] .island--shoulders:not(.island--tucked) .island__material,
+      :root:not([data-island-top-edge]) .island--docked.island--shoulders:not(.island--tucked) .island__material) {
+    display: block;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  :is(:root[data-island-top-edge="attached"] .island--shoulders:not(.island--tucked) .island__material::before,
+      :root:not([data-island-top-edge]) .island--docked.island--shoulders:not(.island--tucked) .island__material::before,
+      :root[data-island-top-edge="attached"] .island--shoulders:not(.island--tucked) .island__material::after,
+      :root:not([data-island-top-edge]) .island--docked.island--shoulders:not(.island--tucked) .island__material::after) {
+    content: "";
+    position: absolute;
+    top: 0;
+    width: var(--wk-shoulder-size);
+    height: var(--wk-shoulder-size);
+    pointer-events: none;
+  }
+
+  :is(:root[data-island-top-edge="attached"] .island--shoulders:not(.island--tucked) .island__material::before,
+      :root:not([data-island-top-edge]) .island--docked.island--shoulders:not(.island--tucked) .island__material::before) {
+    left: calc(-1 * var(--wk-shoulder-size));
+    background: radial-gradient(circle at 0 100%, transparent calc(var(--wk-shoulder-size) - 0.5px), var(--island-fill, var(--island-background-color)) var(--wk-shoulder-size));
+  }
+
+  :is(:root[data-island-top-edge="attached"] .island--shoulders:not(.island--tucked) .island__material::after,
+      :root:not([data-island-top-edge]) .island--docked.island--shoulders:not(.island--tucked) .island__material::after) {
+    right: calc(-1 * var(--wk-shoulder-size));
+    background: radial-gradient(circle at 100% 100%, transparent calc(var(--wk-shoulder-size) - 0.5px), var(--island-fill, var(--island-background-color)) var(--wk-shoulder-size));
+  }
+}

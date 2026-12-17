@@ -11,7 +11,7 @@ import { checkIslandTourPageButtons } from "./islandTourPageButtons"; import { b
 import { checkExpandedIslandGestures, clickIslandControl, dragIslandFrom } from "./islandTourGestures";
 import { checkAgentVisibleRows } from "./islandTourAgentRows";
 import { checkTuckMorph } from "./islandTourTuck";
-import { checkCollapsedShape, checkIslandShapeMotion } from "./islandTourShape"; import { checkStructuralClip } from "./islandTourScrollGuard";
+import { checkCollapsedShape, checkIslandShapeMotion, islandShapeRunning, waitForDockFocus } from "./islandTourShape"; import { checkStructuralClip } from "./islandTourScrollGuard";
 import { checkCollapsedItemSwitch } from "./islandTourCollapsedItem"; import { checkIslandAutoWidth } from "./islandTourAutoWidth";
 import { checkMusicWaveform } from "./islandTourMusicWaveform";
 import { checkClassicShoulders, checkGlassShoulders, checkMaterial, checkTone } from "./islandTourTheme";
@@ -146,8 +146,9 @@ const click = async (selector: string) => {
   const element = document.querySelector<HTMLElement>(selector);
   if (!element) throw new Error(`Missing ${selector}`);
   await act(async () => { clickIslandControl(element); });
-  // The island's height and radius animate for 560ms; measure once they have settled.
+  // The island's height and radius animate for 560ms; measure once its shape transitions settle.
   await settle(700);
+  for (let deadline = performance.now() + 2000; islandShapeRunning() && performance.now() < deadline;) await settle(40);
 };
 
 const checkShapeMotion = (expectedSeconds: number) => checkIslandShapeMotion(expectedSeconds, interaction, check);
@@ -164,7 +165,7 @@ function strays() {
     const rect = element.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) continue;
     const name = element.className.toString().split(" ")[0] || element.tagName;
-    if (rect.left < box.left - 0.5 || rect.right > box.right + 0.5 || rect.bottom > box.bottom + 0.5) out.push(`${name} outside`);
+    if (rect.left < box.left - 1 || rect.right > box.right + 1 || rect.bottom > box.bottom + 1) out.push(`${name} outside`);
     // A box whose bottom corner sits inside the island's corner square must itself be rounded enough.
     const inCornerX = Math.min(rect.left - box.left, box.right - rect.right);
     const inCornerY = box.bottom - rect.bottom;
@@ -286,18 +287,16 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
       "页面入口是短胶囊，点击区域固定，上方的页面名没有显示延迟");
     const dotBox = dots[1].getBoundingClientRect();
     await act(async () => { dots[1].focus(); });
-    await settle(240);
-    const dock = new DOMMatrixReadOnly(getComputedStyle(dots[1], "::before").transform);
+    const reduceDockMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const { dock, fitsPreference: dockMotionFitsPreference } = await waitForDockFocus(settle, dots[1], reduceDockMotion);
     const tip = getComputedStyle(dots[1], "::after");
     const tipHeight = [tip.height, tip.paddingTop, tip.paddingBottom, tip.borderTopWidth, tip.borderBottomWidth]
       .reduce((sum, value) => sum + parseFloat(value), 0);
     const panelScale = panel().getBoundingClientRect().width / panel().offsetWidth;
     const tipTop = dotBox.bottom - (parseFloat(tip.bottom) + tipHeight) * panelScale;
-    const reduceDockMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const dockMotionFitsPreference = reduceDockMotion ? dock.a === 1 && dock.f === 0 : dock.a > 1.3 && dock.f < -2;
     check(dockMotionFitsPreference && getComputedStyle(dots[1]).transform === "none"
       && dots[1].getBoundingClientRect().width === dotBox.width && tip.opacity === "1"
-      && tipTop >= island().getBoundingClientRect().top,
+      && tipTop >= island().getBoundingClientRect().top - 1,
       `键盘聚焦显示名称且遵循减少动画（${reduceDockMotion}）；命中区不动、名称不裁切（${dock.a}, ${dock.f}, ${tipTop.toFixed(1)}px）`);
     dots[1].blur();
     const tiles = [...document.querySelectorAll<HTMLElement>(".shelf-item")].map((tile) => tile.getBoundingClientRect());

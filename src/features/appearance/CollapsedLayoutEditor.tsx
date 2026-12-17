@@ -4,6 +4,8 @@ import { SettingsGroup } from "../../components/settings/SettingsGroup";
 import { SettingsLinkButton } from "../../components/settings/SettingsLinkButton";
 import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { useTranslation } from "../../i18n";
+import { isCollapsedSlotSupported } from "../../lib/platformCapabilities";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 import { moveItem } from "../../utils/order.ts";
 import { WeatherIcon, useClockWeather } from "../weather";
 import { BatteryReadout } from "../battery/BatteryReadout";
@@ -55,6 +57,7 @@ export function CollapsedLayoutEditor({
   settings: IslandSettings;
   onSettingsChange: (settings: IslandSettings) => void;
 }) {
+  const capabilities = usePlatformCapabilities();
   const { appearance, lyrics } = useTranslation().settings;
   const text = appearance.collapsedIsland.layout;
   const preview = islandPreviewStyle(settings, useResolvedScheme(settings.colorScheme));
@@ -66,16 +69,21 @@ export function CollapsedLayoutEditor({
   // Unavailable slots keep their saved places so the layout is restored when they come back.
   const { agentStatusEnabled } = settings;
   const absent = useMemo<readonly CollapsedSlot[]>(
-    () => [...(agentStatusEnabled ? [] : ["agents" as const]), ...(installed.clockWeather ? [] : CLOCK_WEATHER_SLOTS),
-      ...(installed.battery ? [] : ["battery" as const]),
-      ...(installed.centeredClock ? [] : ["centeredClock" as const]), ...(installed.offWorkCountdown ? [] : ["offWorkCountdown" as const]),
-      ...(installed.goldPrice ? [] : ["goldPrice" as const])],
-    [agentStatusEnabled, installed],
+    () => [
+      ...COLLAPSED_SLOTS.filter((slot) => !isCollapsedSlotSupported(slot, capabilities)),
+      ...(agentStatusEnabled ? [] : ["agents" as const]),
+      ...(installed.clockWeather ? [] : CLOCK_WEATHER_SLOTS),
+      ...(installed.battery && capabilities.notebookBattery ? [] : ["battery" as const]),
+      ...(installed.centeredClock ? [] : ["centeredClock" as const]),
+      ...(installed.offWorkCountdown ? [] : ["offWorkCountdown" as const]),
+      ...(installed.goldPrice ? [] : ["goldPrice" as const]),
+    ],
+    [agentStatusEnabled, capabilities, installed],
   );
   const arrangement = useMemo<SlotArrangement>(() => ({
-    shown: visibleCollapsedSlots(settings.collapsedLayout, settings.collapsedHidden).filter((slot) => !absent.includes(slot)),
+    shown: visibleCollapsedSlots(settings.collapsedLayout, settings.collapsedHidden, capabilities).filter((slot) => !absent.includes(slot)),
     hidden: settings.collapsedHidden.filter((slot) => !absent.includes(slot)),
-  }), [absent, settings.collapsedHidden, settings.collapsedLayout]);
+  }), [absent, capabilities, settings.collapsedHidden, settings.collapsedLayout]);
   const apply = useCallback((next: SlotArrangement) => onSettingsChange({
     ...settings,
     collapsedLayout: placeCollapsedLayout(settings.collapsedLayout, next.shown, absent),
@@ -175,9 +183,9 @@ export function CollapsedLayoutEditor({
           </div>
         )}
       </div>
-      <SettingsToggleRow title={lyrics.collapsedAdditional} description={lyrics.collapsedAdditionalHint}
+      {capabilities.mediaControl && <SettingsToggleRow title={lyrics.collapsedAdditional} description={lyrics.collapsedAdditionalHint}
         checked={settings.collapsedAdditionalLyrics}
-        onChange={(collapsedAdditionalLyrics) => onSettingsChange({ ...settings, collapsedAdditionalLyrics })} />
+        onChange={(collapsedAdditionalLyrics) => onSettingsChange({ ...settings, collapsedAdditionalLyrics })} />}
       {children}
     </SettingsGroup>
   );

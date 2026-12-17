@@ -1,6 +1,11 @@
 import { useTranslation } from "../../i18n";
 import { useEffect, useRef, useState } from "react";
-import type { ClipboardHistoryItem, ClipboardHistorySnapshot } from "./api";
+import {
+  listenClipboardAutoPasteStatus,
+  openClipboardAccessibilitySettings,
+  type ClipboardHistoryItem,
+  type ClipboardHistorySnapshot,
+} from "./api";
 import { ClipboardFilters } from "./ClipboardFilters";
 import { ClipboardHistoryItemRow } from "./ClipboardHistoryItemRow";
 import { ClipboardPanelHeader } from "./ClipboardPanelHeader";
@@ -57,6 +62,22 @@ export function ClipboardHistoryPanel({
   const selectable = selectableIds(filteredItems);
   const selection = useClipboardSelection(snapshot.items.map((item) => item.id), selectable, onDeleteItems);
   const [preview, setPreview] = useState<ClipboardHistoryItem | null>(null);
+  const [autoPasteDegraded, setAutoPasteDegraded] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    let unlisten: (() => void) | null = null;
+    void listenClipboardAutoPasteStatus((status) => {
+      if (active) setAutoPasteDegraded(status === "accessibility-denied");
+    }).then((fn) => {
+      if (active) unlisten = fn;
+      else fn();
+    });
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, []);
   const {
     copiedItemId,
     editingNoteId,
@@ -171,6 +192,18 @@ export function ClipboardHistoryPanel({
           )}
         </div>
       </div>
+      {autoPasteDegraded && (
+        <div className="clipboard-autopaste-notice" role="status">
+          <span>{t.clipboard.autoPasteDegraded}</span>
+          <button
+            type="button"
+            className="clipboard-autopaste-notice__action"
+            onClick={() => void openClipboardAccessibilitySettings()}
+          >
+            {t.clipboard.openAccessibilitySettings}
+          </button>
+        </div>
+      )}
       {selection.failed && <p className="clipboard-selection-error" role="alert">{t.clipboard.deleteFailed}</p>}
       {preview && <ClipboardImagePreview key={preview.id} item={preview} onClose={() => setPreview(null)} />}
       {hover.preview && hoveredItem && (

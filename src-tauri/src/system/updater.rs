@@ -1,10 +1,13 @@
 //! Updater support: proxy discovery and whether this build can check for updates.
 
 use tauri::AppHandle;
+#[cfg(windows)]
 use windows::Win32::System::Registry::HKEY_CURRENT_USER;
 
+#[cfg(windows)]
 use crate::win32::registry;
 
+#[cfg(windows)]
 pub(super) const INTERNET_SETTINGS_KEY: &str =
     r"Software\Microsoft\Windows\CurrentVersion\Internet Settings";
 
@@ -48,15 +51,22 @@ pub fn get_updater_proxy() -> Option<String> {
         }
     }
 
-    if registry::read_dword(HKEY_CURRENT_USER, INTERNET_SETTINGS_KEY, "ProxyEnable") != Some(1) {
-        return None;
-    }
+    #[cfg(windows)]
+    {
+        if registry::read_dword(HKEY_CURRENT_USER, INTERNET_SETTINGS_KEY, "ProxyEnable") != Some(1) {
+            return None;
+        }
 
-    normalize_proxy(&registry::read_string(
-        HKEY_CURRENT_USER,
-        INTERNET_SETTINGS_KEY,
-        "ProxyServer",
-    )?)
+        normalize_proxy(&registry::read_string(
+            HKEY_CURRENT_USER,
+            INTERNET_SETTINGS_KEY,
+            "ProxyServer",
+        )?)
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
 }
 
 /// Whether this build carries an updater public key. tauri.conf.json ships the

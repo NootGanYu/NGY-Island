@@ -1,5 +1,7 @@
 import { useMemo } from "react";
 import type { IslandSettings } from "../appearance/types";
+import { isNativePluginSupported } from "../../lib/platformCapabilities";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 import { useNativePlugins } from "../plugins";
 import type { NativeAgentProvider } from "./api";
 
@@ -18,17 +20,18 @@ export const NATIVE_AGENTS: readonly { id: NativeAgentProvider; setting: keyof N
 
 /** Which of them the island shows: installed in the plugin market and switched on in settings. */
 export function useNativeAgents(settings: NativeAgentSettings): Record<NativeAgentProvider, boolean> {
+  const capabilities = usePlatformCapabilities();
   const installed = useNativePlugins();
   const { agentShowCursor, agentShowKimiCode, agentShowCodeBuddy, agentShowHermes, agentShowZcode, agentShowAntigravity, agentShowRelay } = settings;
   return useMemo(() => ({
-    cursor: installed.cursor && agentShowCursor,
-    kimiCode: installed.kimiCode && agentShowKimiCode,
-    codebuddy: installed.codebuddy && agentShowCodeBuddy,
-    antigravity: installed.antigravity && agentShowAntigravity,
-    hermes: installed.hermes && agentShowHermes,
-    zcode: installed.zcode && agentShowZcode,
-    relay: installed.relay && agentShowRelay,
-  }), [installed.cursor, installed.kimiCode, installed.codebuddy, installed.antigravity, installed.hermes, installed.zcode, installed.relay,
+    cursor: isNativePluginSupported("cursor", capabilities) && installed.cursor && agentShowCursor,
+    kimiCode: isNativePluginSupported("kimiCode", capabilities) && installed.kimiCode && agentShowKimiCode,
+    codebuddy: isNativePluginSupported("codebuddy", capabilities) && installed.codebuddy && agentShowCodeBuddy,
+    antigravity: isNativePluginSupported("antigravity", capabilities) && installed.antigravity && agentShowAntigravity,
+    hermes: isNativePluginSupported("hermes", capabilities) && installed.hermes && agentShowHermes,
+    zcode: isNativePluginSupported("zcode", capabilities) && installed.zcode && agentShowZcode,
+    relay: isNativePluginSupported("relay", capabilities) && installed.relay && agentShowRelay,
+  }), [capabilities, installed.cursor, installed.kimiCode, installed.codebuddy, installed.antigravity, installed.hermes, installed.zcode, installed.relay,
     agentShowCursor, agentShowKimiCode, agentShowCodeBuddy, agentShowAntigravity, agentShowHermes, agentShowZcode, agentShowRelay]);
 }
 

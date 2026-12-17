@@ -8,6 +8,7 @@ export type ClipboardHistorySettings = {
   maxItems: number;
   shortcut: string;
   shortcutEnabled: boolean;
+  autoPaste?: boolean;
 };
 
 export type ClipboardHistoryImage = {
@@ -51,6 +52,7 @@ export const CLIPBOARD_HISTORY_CHANGED_EVENT = "clipboard-history-changed";
 export const CLIPBOARD_HISTORY_SHORTCUT_EVENT = "clipboard-history-shortcut";
 // 与 clipboard_history/hotkey.rs 中的 HOTKEY_STATUS_EVENT 一致；载荷为注册错误，成功或关闭时为 null。
 export const CLIPBOARD_SHORTCUT_STATUS_EVENT = "clipboard-history-shortcut-status";
+export const CLIPBOARD_AUTO_PASTE_STATUS_EVENT = "clipboard-auto-paste-status";
 
 export function getClipboardHistory() {
   return invoke<ClipboardHistorySnapshot>("get_clipboard_history");
@@ -135,3 +137,15 @@ export function listenClipboardShortcutStatus(handler: (error: string | null) =>
 }
 
 export function startClipboardItemDrag(id: string) { return invoke<boolean>("start_clipboard_item_drag", { id }); }
+
+export function getClipboardAccessibilityStatus() {
+  return invoke<boolean>("get_clipboard_accessibility_status");
+}
+
+export function openClipboardAccessibilitySettings() {
+  return invoke<void>("open_clipboard_accessibility_settings");
+}
+
+export function listenClipboardAutoPasteStatus(handler: (status: string | null) => void) {
+  return listen<string | null>(CLIPBOARD_AUTO_PASTE_STATUS_EVENT, (event) => handler(event.payload));
+}

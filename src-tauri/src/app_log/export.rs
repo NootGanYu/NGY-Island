@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 use zip::{write::SimpleFileOptions, CompressionMethod, ZipWriter};
 
 use super::{file, format, frontend, worker, DATA_DIR, LOG_DIR};
-use crate::{config_transfer, win32::{file_dialog::FileType, std_handle::local_timestamp}};
+use crate::{config_transfer, platform::{local_timestamp, FileType}};
 
 const PLUGIN_LOG_LIMIT: u64 = 128 * 1024;
 const PLUGIN_FILE_LIMIT: usize = 48;
@@ -55,9 +55,8 @@ fn entry(zip: &mut ZipWriter<Cursor<Vec<u8>>>, name: &str, data: &[u8]) -> Resul
 }
 
 fn read_tail(path: &Path, limit: u64) -> io::Result<Option<Vec<u8>>> {
-    use std::os::windows::fs::MetadataExt;
     let metadata = match fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.is_file() && metadata.file_attributes() & 0x400 == 0 => metadata,
+        Ok(metadata) if metadata.is_file() && !crate::platform::is_link_or_reparse(&metadata) => metadata,
         Ok(_) => return Ok(None),
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error),

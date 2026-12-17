@@ -1,8 +1,14 @@
+import { useEffect, useState } from "react";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
 import { SettingsNumberRow } from "../../components/settings/SettingsNumberRow";
 import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { useTranslation } from "../../i18n";
-import type { ClipboardHistorySettings } from "./api";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
+import {
+  getClipboardAccessibilityStatus,
+  openClipboardAccessibilitySettings,
+  type ClipboardHistorySettings,
+} from "./api";
 import { CLIPBOARD_VISIBLE_ROWS } from "../appearance/settingsLimits";
 
 /**
@@ -25,6 +31,30 @@ export function ClipboardSettingsSection({
   onCloseOnBlurChange: (closeOnBlur: boolean) => void;
 }) {
   const t = useTranslation();
+  const capabilities = usePlatformCapabilities();
+  const isMacOS = capabilities.os === "macos";
+  const autoPaste = clipboardSettings.autoPaste === true;
+  const [accessibilityGranted, setAccessibilityGranted] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (!isMacOS || !autoPaste) return;
+    let active = true;
+    const refresh = () => {
+      void getClipboardAccessibilityStatus()
+        .then((granted) => {
+          if (active) setAccessibilityGranted(granted);
+        })
+        .catch(() => {
+          if (active) setAccessibilityGranted(false);
+        });
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refresh);
+    };
+  }, [isMacOS, autoPaste]);
 
   return (
     <>
@@ -41,6 +71,30 @@ export function ClipboardSettingsSection({
         max={500}
         onChange={(maxItems) => onClipboardSettingsChange({ ...clipboardSettings, maxItems })}
       />
+      {isMacOS && (
+        <>
+          <SettingsToggleRow
+            title={t.settings.clipboard.autoPaste}
+            description={t.settings.clipboard.autoPasteHint}
+            checked={autoPaste}
+            onChange={(nextAutoPaste) => onClipboardSettingsChange({ ...clipboardSettings, autoPaste: nextAutoPaste })}
+          />
+          {autoPaste && accessibilityGranted === false && (
+            <div className="clipboard-accessibility-notice" role="status">
+              <p className="clipboard-accessibility-notice__text">
+                {t.settings.clipboard.autoPastePermissionHint}
+              </p>
+              <button
+                type="button"
+                className="clipboard-accessibility-notice__button"
+                onClick={() => void openClipboardAccessibilitySettings()}
+              >
+                {t.settings.clipboard.openAccessibilitySettings}
+              </button>
+            </div>
+          )}
+        </>
+      )}
     </SettingsGroup>
     <SettingsGroup title={t.settings.clipboard.displayTitle}>
       <SettingsNumberRow

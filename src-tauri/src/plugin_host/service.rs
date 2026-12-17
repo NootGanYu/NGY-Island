@@ -142,6 +142,7 @@ impl Host {
         Ok(())
     }
 
+    #[cfg_attr(not(windows), allow(dead_code))]
     pub(crate) fn device_battery(&self) -> Result<Arc<crate::device_battery::DevicePackage>, String> {
         self.device_battery.lock().map_err(|error| error.to_string())?.clone().ok_or("Device battery is disabled".into())
     }
@@ -254,7 +255,7 @@ impl Host {
         if !self.enabled { return Ok(Vec::new()); }
         let (entries, _) = self.resolved_catalog().await?;
         Ok(entries.into_iter()
-            .filter(|entry| self.allows(&entry.id) && entry.compatible()).collect())
+            .filter(|entry| self.allows(&entry.id) && entry.compatible() && entry.supported_on_current_platform()).collect())
     }
 
     /// Downloads, checks and installs one package. A second call for the same plugin returns
@@ -295,6 +296,9 @@ impl Host {
             .ok_or_else(|| self.failure(Some(id), "plugin_not_listed", "Package is missing from the index"))?;
         if !entry.compatible() {
             return Err(self.failure(Some(id), "plugin_index_incompatible", &format!("Requires ngy-island {}", entry.min_app_version)));
+        }
+        if !entry.supported_on_current_platform() {
+            return Err(self.failure(Some(id), "plugin_index_incompatible", &format!("Unsupported platform ({})", packages::current_platform_tag())));
         }
         job.size(entry.size);
         download::package(&entry, local, archive, self.limits, &job.token(), &|received| job.downloaded(received), &|| job.phase(Phase::Verifying)).await

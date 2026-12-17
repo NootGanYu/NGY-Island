@@ -3,6 +3,8 @@ export type SettingsPositionText = {
   moveHint: string;
   expandedCtrlDrag: string;
   expandedCtrlDragHint: string;
+  expandedCmdDrag: string;
+  expandedCmdDragHint: string;
   lock: string;
   lockHint: string;
   /** Row that puts the island back where it starts. */
@@ -17,6 +19,8 @@ export const zhCN: SettingsPositionText = {
   moveHint: "收起时直接拖动小岛。拖到屏幕顶部附近会自动贴齐。",
   expandedCtrlDrag: "展开时按住 Ctrl 拖动",
   expandedCtrlDragHint: "小岛展开时，按住 Ctrl 并用鼠标左键拖动小岛。",
+  expandedCmdDrag: "展开时按住 ⌘ 拖动",
+  expandedCmdDragHint: "小岛展开时，按住 ⌘（或 Control）并用鼠标左键拖动小岛。",
   resetRow: "回到默认位置",
   reset: "复位",
 };
@@ -28,6 +32,8 @@ export const en: SettingsPositionText = {
   moveHint: "Drag the collapsed island to move it. Drop it near the top of the screen to snap it into place.",
   expandedCtrlDrag: "Ctrl-drag the expanded island",
   expandedCtrlDragHint: "When the island is open, hold Ctrl and drag it with the left mouse button.",
+  expandedCmdDrag: "⌘-drag the expanded island",
+  expandedCmdDragHint: "When the island is open, hold ⌘ (or Control) and drag it with the left mouse button.",
   resetRow: "Back to the default position",
   reset: "Reset",
 };

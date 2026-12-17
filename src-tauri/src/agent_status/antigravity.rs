@@ -63,7 +63,8 @@ fn phase(status: &str, quiet_for: i64) -> &'static str {
     }
 }
 
-/// `file:///c%3A/Work/app` → `c:\Work\app`. Remote workspaces and other schemes have no folder.
+/// `file:///c%3A/Work/app` → `C:\Work\app`, `file:///Users/me/app` → `/Users/me/app`.
+/// Remote workspaces and other schemes have no folder.
 fn folder_of_uri(uri: &str) -> Option<String> {
     let path = uri.trim().strip_prefix("file:///")?;
     let bytes = path.as_bytes();
@@ -82,11 +83,19 @@ fn folder_of_uri(uri: &str) -> Option<String> {
             }
         }
     }
-    let path = String::from_utf8(decoded).ok()?.replace('/', "\\");
-    if matches!(path.as_bytes(), [b'a'..=b'z' | b'A'..=b'Z', b':', ..]) {
-        return Some(path[..1].to_ascii_uppercase() + &path[1..]);
+    let decoded = String::from_utf8(decoded).ok()?;
+    if matches!(decoded.as_bytes(), [b'a'..=b'z' | b'A'..=b'Z', b':', ..]) {
+        let win_path = decoded.replace('/', "\\");
+        return Some(win_path[..1].to_ascii_uppercase() + &win_path[1..]);
     }
-    Some(format!("\\{path}"))
+    #[cfg(windows)]
+    {
+        Some(format!("\\{}", decoded.replace('/', "\\")))
+    }
+    #[cfg(not(windows))]
+    {
+        Some(format!("/{decoded}"))
+    }
 }
 
 /// The first local folder a conversation works in; `workspace_uris` is a JSON array of them.
@@ -208,6 +217,7 @@ pub(super) fn list_sessions(home: &Path, now: i64, window_ms: i64) -> Vec<AgentS
 }
 
 /// The conversation Antigravity wrote last: with its window in front, that is the one looked at.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) fn newest_session_id(home: &Path) -> Option<String> {
     read_summaries(home, APP_FOLDER)?.into_iter().next().map(|row| row.id)
 }
@@ -223,7 +233,11 @@ pub(super) fn cli_session(home: &Path, id: &str) -> bool {
 
 pub(super) fn cli_executable(home: &Path) -> Option<PathBuf> {
     let bin = app_root(home, ".gemini/bin")?;
-    let (path, metadata) = entry(&bin, "agy.exe")?;
+    #[cfg(windows)]
+    let name = "agy.exe";
+    #[cfg(not(windows))]
+    let name = "agy";
+    let (path, metadata) = entry(&bin, name)?;
     metadata.is_file().then_some(path)
 }
 
@@ -309,7 +323,10 @@ mod tests {
     #[test]
     fn reads_the_folder_of_a_workspace_uri() {
         assert_eq!(folder_of_uri("file:///d%3A/WeChat%20project/Clean").as_deref(), Some("D:\\WeChat project\\Clean"));
+        #[cfg(windows)]
         assert_eq!(folder_of_uri("file:///home/me/app").as_deref(), Some("\\home\\me\\app"));
+        #[cfg(not(windows))]
+        assert_eq!(folder_of_uri("file:///home/me/app").as_deref(), Some("/home/me/app"));
         assert_eq!(folder_of_uri("vscode-remote://ssh/me/app"), None);
         assert_eq!(workspace_folder("[]"), None);
         assert_eq!(workspace_folder("not json"), None);

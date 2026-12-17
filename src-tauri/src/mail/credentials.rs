@@ -7,20 +7,20 @@ use crate::legacy_migration;
 const CREDENTIAL_SERVICE: &str = "com.ngyisland.shell.dev.qq-mail";
 
 pub(super) fn credential(email: &str) -> Result<Entry, String> {
-    Entry::new(CREDENTIAL_SERVICE, email).map_err(|_| "无法访问 Windows 邮箱凭据。".into())
+    Entry::new(CREDENTIAL_SERVICE, email).map_err(|_| "无法访问系统邮箱凭据。".into())
 }
 
 pub(super) fn read_secret(email: &str) -> Result<Option<String>, String> {
     match legacy_migration::read_credential(CREDENTIAL_SERVICE, email) {
         Ok(secret) => Ok(secret),
-        Err(_) => Err("无法读取 Windows 邮箱凭据。".into()),
+        Err(_) => Err("无法读取系统邮箱凭据。".into()),
     }
 }
 
 pub(super) fn delete_secret(email: &str) -> Result<(), String> {
     match legacy_migration::delete_credential(CREDENTIAL_SERVICE, email) {
         Ok(()) | Err(KeyringError::NoEntry) => Ok(()),
-        Err(_) => Err("无法删除 Windows 邮箱凭据。".into()),
+        Err(_) => Err("无法删除系统邮箱凭据。".into()),
     }
 }
 

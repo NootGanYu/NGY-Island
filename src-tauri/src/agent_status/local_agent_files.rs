@@ -2,11 +2,8 @@ use std::{
     ffi::OsStr,
     fs::{self, File, Metadata},
     io::Read,
-    os::windows::fs::MetadataExt,
     path::{Component, Path, PathBuf},
 };
-
-const REPARSE_POINT: u32 = 0x400;
 
 pub(super) fn entry(parent: &Path, name: impl AsRef<OsStr>) -> Option<(PathBuf, Metadata)> {
     let mut components = Path::new(name.as_ref()).components();
@@ -18,7 +15,7 @@ pub(super) fn entry(parent: &Path, name: impl AsRef<OsStr>) -> Option<(PathBuf, 
     }
     let path = parent.join(name);
     let metadata = fs::symlink_metadata(&path).ok()?;
-    (metadata.file_attributes() & REPARSE_POINT == 0).then_some((path, metadata))
+    (!crate::platform::is_link_or_reparse(&metadata)).then_some((path, metadata))
 }
 
 pub(super) fn directory(parent: &Path, name: impl AsRef<OsStr>) -> Option<PathBuf> {
@@ -116,6 +113,7 @@ mod tests {
         fs::create_dir(&target).unwrap();
         fs::write(target.join("a.json"), "{}").unwrap();
         let link = parent.path().join("link");
+        #[cfg(windows)]
         let made = std::process::Command::new("cmd")
             .args(["/C", "mklink", "/J"])
             .arg(&link)
@@ -123,12 +121,17 @@ mod tests {
             .output()
             .map(|output| output.status.success())
             .unwrap_or(false);
+        #[cfg(unix)]
+        let made = std::os::unix::fs::symlink(&target, &link).is_ok();
         if !made {
-            return; // junction creation is unavailable here
+            return; // junction/symlink creation is unavailable here
         }
         assert!(directory(parent.path(), "target").is_some());
         assert!(directory(parent.path(), "link").is_none());
         assert!(entry(parent.path(), "link").is_none());
+        #[cfg(windows)]
         let _ = fs::remove_dir(&link);
+        #[cfg(unix)]
+        let _ = fs::remove_file(&link);
     }
 }

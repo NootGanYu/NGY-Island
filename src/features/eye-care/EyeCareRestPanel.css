@@ -164,5 +164,6 @@
 
 :root[data-material="frostedGlass"] .eye-care-rest__card {
   background: color-mix(in srgb, var(--color-popover) 86%, var(--color-window));
+  -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
 }

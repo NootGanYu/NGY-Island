@@ -10,11 +10,13 @@ fn directory(app: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|error| error.to_string())
 }
 
+const NODE_EXE: &str = if cfg!(windows) { "node.exe" } else { "node" };
+
 // The marker contains no task data. Never start a worker for an idle poll.
 #[tauri::command]
 pub async fn agent_todo_revision(app: AppHandle) -> Result<Option<String>, String> {
     let dir = directory(&app)?;
-    if !dir.join("ngy-todo.cjs").is_file() || !dir.join("node.exe").is_file() {
+    if !dir.join("ngy-todo.cjs").is_file() || !dir.join(NODE_EXE).is_file() {
         return Ok(None);
     }
     match fs::read_to_string(dir.join("revision")) {
@@ -30,18 +32,18 @@ pub async fn sync_agent_todos(window: tauri::WebviewWindow, input: String) -> Re
         return Err("Invalid todo sync request".to_owned());
     }
     let dir = directory(window.app_handle())?;
-    let mut command = Command::new(dir.join("node.exe"));
+    let mut command = Command::new(dir.join(NODE_EXE));
     command
         .arg(dir.join("ngy-todo.cjs"))
         .arg("--island-sync")
         .current_dir(dir)
         .env_remove("NODE_OPTIONS")
         .env_remove("NODE_PATH")
-        .creation_flags(super::CREATE_NO_WINDOW)
         .kill_on_drop(true)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    crate::platform::configure_background_tokio_command(&mut command);
     let result = timeout(Duration::from_secs(20), async {
         let mut child = command.spawn().map_err(|err| err.to_string())?;
         let mut stdin = child.stdin.take().ok_or("Todo sync input unavailable")?;

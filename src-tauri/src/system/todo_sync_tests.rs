@@ -1,4 +1,7 @@
 use super::*;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static NEXT_TEST_DIR_ID: AtomicU64 = AtomicU64::new(0);
 
 struct TestDirectory(PathBuf);
 impl TestDirectory {
@@ -7,8 +10,9 @@ impl TestDirectory {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
+        let seq = NEXT_TEST_DIR_ID.fetch_add(1, Ordering::Relaxed);
         let path = std::env::temp_dir().join(format!(
-            "fly-island-todo-sync-{}-{unique}",
+            "fly-island-todo-sync-{}-{unique}-{seq}",
             std::process::id()
         ));
         fs::create_dir_all(&path).unwrap();
@@ -26,6 +30,7 @@ impl Drop for TestDirectory {
 
 #[test]
 fn paths_reject_empty_relative_and_non_daily_names() {
+    let root = if cfg!(windows) { "C:/notes" } else { "/tmp/notes" };
     for directory in ["", " ", "../notes", "notes"] {
         assert!(daily_path(directory, "2026-11-19").is_err());
     }
@@ -37,11 +42,11 @@ fn paths_reject_empty_relative_and_non_daily_names() {
         "2026-02-30",
         "2026-11-19.md",
     ] {
-        assert!(daily_path("C:/notes", date).is_err(), "{date}");
+        assert!(daily_path(root, date).is_err(), "{date}");
     }
     assert_eq!(
-        daily_path(" C:/notes ", "2026-11-19").unwrap(),
-        PathBuf::from("C:/notes/2026-11-19.md")
+        daily_path(&format!(" {root} "), "2026-11-19").unwrap(),
+        PathBuf::from(format!("{root}/2026-11-19.md"))
     );
 }
 
@@ -112,8 +117,11 @@ fn conditional_write_truncates_and_preserves_both_conflict_versions() {
     assert!(backups.contains(&"island conflict".into()));
 }
 
+#[cfg(windows)]
 #[test]
 fn writer_lock_excludes_other_writes_and_atomic_replacements() {
+    use std::os::windows::fs::OpenOptionsExt;
+
     let dir = TestDirectory::new();
     fs::write(dir.file(), "original").unwrap();
     let _locked = OpenOptions::new()

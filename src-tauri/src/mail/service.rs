@@ -321,7 +321,7 @@ impl MailService {
 
     /// Downloads one attachment and writes it to the Downloads folder.
     pub(super) fn save_attachment(&self, email: &str, message_id: &str, part: &str) -> Result<std::path::PathBuf, String> {
-        let dir = crate::win32::known_folder::downloads().ok_or("找不到下载文件夹。")?;
+        let dir = crate::platform::downloads_dir().ok_or("找不到下载文件夹。")?;
         let secret = read_secret(email)?.ok_or("未找到邮箱授权码，请重新连接。")?;
         let mut session =
             open_session(&self.host(), email, &secret).map_err(|failure| failure.message.to_string())?;

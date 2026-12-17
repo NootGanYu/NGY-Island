@@ -5,7 +5,6 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{
     fs,
-    os::windows::fs::MetadataExt,
     path::PathBuf,
     sync::{Mutex as StdMutex, OnceLock, PoisonError},
     time::{Duration, Instant},
@@ -31,7 +30,6 @@ const USAGE_CHANGED: &str = "workbuddy-usage-changed";
 pub(super) const REFRESH_INTERVAL: Duration = Duration::from_secs(300);
 const STARTUP_DELAY: Duration = Duration::from_secs(30);
 const WORKBUDDY_HOST: &str = "www.workbuddy.cn";
-const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
 /// How long a silent visit to the site may take to load and let its own script renew the sign-in.
 const SITE_LOAD_TIMEOUT: Duration = Duration::from_secs(20);
 const SITE_SETTLE: Duration = Duration::from_secs(2);
@@ -327,7 +325,7 @@ fn isolated_profile_path(app: &AppHandle) -> Result<PathBuf, String> {
         match directory.symlink_metadata() {
             Ok(metadata)
                 if metadata.is_dir()
-                    && metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0 => {}
+                    && !crate::platform::is_link_or_reparse(&metadata) => {}
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             _ => return Err("WorkBuddy requires an isolated WebView2 data directory.".into()),
         }

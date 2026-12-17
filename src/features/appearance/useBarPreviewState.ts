@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 import { getNotebookBattery } from "../battery/api";
 import { useBatterySnapshot } from "../battery/useBatterySnapshot";
 import { useClipboardSettings } from "../clipboard/useClipboardSettings";
@@ -18,6 +19,7 @@ const previewVisible = async () => !document.hidden;
 
 /** The inline settings use the main window's observations; standalone settings read snapshots. */
 export function useBarPreviewState(settings: IslandSettings, live?: BarPageState, messagesOn = false): BarPageState {
+  const capabilities = usePlatformCapabilities();
   const native = useNativePlugins();
   const registry = useBarPageRegistry();
   const office = useOfficeSources();
@@ -26,7 +28,7 @@ export function useBarPreviewState(settings: IslandSettings, live?: BarPageState
   const [clipboard] = useClipboardSettings();
   const weather = useCollapsedWeatherEntry(settings, !live);
   const { snapshot: battery } = useBatterySnapshot({
-    enabled: !live && native.battery, paused: false, includeDetails: false,
+    enabled: !live && native.battery && capabilities.notebookBattery, paused: false, includeDetails: false,
     observing: true, recordHistory: false, watchBar: settings.batteryHideWhenFullInBar,
   }, { read: getNotebookBattery, isVisible: previewVisible });
   const [shelfCount, setShelfCount] = useState(0);
@@ -48,7 +50,7 @@ export function useBarPreviewState(settings: IslandSettings, live?: BarPageState
     return () => { cancelled = true; stop?.(); window.removeEventListener("focus", refresh); };
   }, [readShelf]);
 
-  const standalone = !live;
+  const standalone = !live && capabilities.notificationCapture;
   useEffect(() => {
     if (!standalone) return;
     let cancelled = false;
@@ -66,11 +68,15 @@ export function useBarPreviewState(settings: IslandSettings, live?: BarPageState
   return live ?? {
     registry,
     available: {
-      todo: settings.todoEnabled, music: settings.musicEnabled, clipboard: clipboard.enabled,
+      todo: settings.todoEnabled, music: settings.musicEnabled && capabilities.mediaControl, clipboard: clipboard.enabled,
       shelf: settings.shelfEnabled, translation: settings.translationEnabled,
-      battery: native.battery && battery !== null, offWorkCountdown: native.offWorkCountdown, goldPrice: native.goldPrice,
-      history: captureEnabled, forecast: weather.available,
-      qq: messagesOn || settings.mailEnabled || telegram || Object.values(office).some(Boolean) || registry.hasPluginMessages,
+      battery: native.battery && capabilities.notebookBattery && battery !== null,
+      offWorkCountdown: native.offWorkCountdown, goldPrice: native.goldPrice,
+      history: capabilities.notificationCapture && captureEnabled, forecast: weather.available,
+      qq: messagesOn || settings.mailEnabled
+        || (capabilities.telegramNotifications && telegram)
+        || (capabilities.officeImNotifications && Object.values(office).some(Boolean))
+        || registry.hasPluginMessages,
       ...Object.fromEntries((registry.plugins ?? []).map((plugin) => [plugin.page, plugin.enabled])),
     },
     translationShortcutAvailable: hasTranslationShortcut(translation),

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { getErrorMessage } from "../../utils/error";
-import { clearAgentProviderStatus, getAgentHooksState, getAgentStatus, installAgentStatusHooks, type AgentHooksInstallResult, type AgentHooksState, type AgentStatusSnapshot } from "./api";
+import { clearAgentProviderStatus, getAgentHooksState, getAgentStatus, installAgentStatusHooks, uninstallAgentStatusHooks, type AgentHooksInstallResult, type AgentHooksState, type AgentStatusSnapshot } from "./api";
 import { AGENT_PROVIDERS, DEFAULT_AGENT_STATUS, type AgentHooksInstallState } from "./status";
 
 const AGENT_STATUS_POLL_MS = 1_000;
@@ -16,6 +16,7 @@ export function useAgentStatusSettings() {
   const [agentHooksInstallResult, setAgentHooksInstallResult] =
     useState<AgentHooksInstallResult | null>(null);
   const [agentHooksInstallError, setAgentHooksInstallError] = useState("");
+  const [uninstallingAgentHooks, setUninstallingAgentHooks] = useState(false);
   const [agentHooksState, setAgentHooksState] = useState<AgentHooksState | null>(null);
 
   // The configs only change on Install/Repair (or by hand), so they are read on open and after installing.
@@ -87,14 +88,34 @@ export function useAgentStatusSettings() {
     }
   }, [refreshAgentHooksState, refreshAgentStatus]);
 
+  const uninstallAgentHooks = useCallback(async () => {
+    setUninstallingAgentHooks(true);
+    setAgentHooksInstallError("");
+    try {
+      await uninstallAgentStatusHooks();
+      setAgentHooksInstallResult(null);
+      setAgentHooksInstallState("idle");
+      void refreshAgentStatus();
+      void refreshAgentHooksState();
+    } catch (error) {
+      console.error("Failed to uninstall agent status hooks", error);
+      setAgentHooksInstallError(getErrorMessage(error));
+      setAgentHooksInstallState("error");
+    } finally {
+      setUninstallingAgentHooks(false);
+    }
+  }, [refreshAgentHooksState, refreshAgentStatus]);
+
   return {
     agentStatus,
     clearingAgentProvider,
     agentHooksInstallState,
     agentHooksInstallResult,
     agentHooksInstallError,
+    uninstallingAgentHooks,
     agentHooksState,
     onClearAgentStatus: clearAgentStatus,
     onInstallAgentHooks: installAgentHooks,
+    onUninstallAgentHooks: uninstallAgentHooks,
   };
 }

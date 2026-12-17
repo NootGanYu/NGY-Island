@@ -15,6 +15,42 @@ pub struct IndexEntry {
     pub sha256: String,
     pub size: u64,
     pub min_app_version: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub platforms: Vec<String>,
+}
+
+pub fn current_platform_tag() -> String {
+    format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH)
+}
+
+fn platform_matches(spec: &str, os: &str, arch: &str) -> bool {
+    let normalized = spec.trim().to_ascii_lowercase();
+    let canonical_arch = match arch {
+        "aarch64" | "arm64" => "aarch64",
+        "x86_64" | "x64" | "amd64" => "x86_64",
+        other => other,
+    };
+    let os_aliases: &[&str] = match os {
+        "macos" | "darwin" => &["macos", "darwin"],
+        "windows" | "win32" => &["windows", "win32"],
+        other => &[other],
+    };
+    let arch_aliases: &[&str] = match canonical_arch {
+        "aarch64" => &["aarch64", "arm64"],
+        "x86_64" => &["x86_64", "x64", "amd64"],
+        other => &[other],
+    };
+    if os_aliases.contains(&normalized.as_str()) {
+        return true;
+    }
+    for o in os_aliases {
+        for a in arch_aliases {
+            if normalized == format!("{o}-{a}") {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 impl IndexEntry {
@@ -22,6 +58,25 @@ impl IndexEntry {
         let app = semver::Version::parse(env!("CARGO_PKG_VERSION"));
         let required = semver::Version::parse(&self.min_app_version);
         matches!((app, required), (Ok(app), Ok(required)) if required <= app)
+    }
+
+    pub fn supported_on_platform(&self, os: &str, arch: &str) -> bool {
+        if !self.platforms.is_empty() {
+            return self.platforms.iter().any(|spec| platform_matches(spec, os, arch));
+        }
+        let lower_url = self.url.to_ascii_lowercase();
+        let url_is_macos = lower_url.contains("macos") || lower_url.contains("darwin");
+        let url_is_windows = lower_url.contains("windows") || lower_url.contains("win32") || lower_url.contains("win64");
+        match os {
+            // Preserve backward compatibility with legacy Windows-only indexes that omit `platforms`.
+            "windows" => !url_is_macos || url_is_windows,
+            // Non-Windows hosts require explicit platform declaration so Windows binaries are never offered.
+            _ => false,
+        }
+    }
+
+    pub fn supported_on_current_platform(&self) -> bool {
+        self.supported_on_platform(std::env::consts::OS, std::env::consts::ARCH)
     }
 }
 
@@ -69,6 +124,15 @@ pub fn extract(bytes: &[u8], destination: &Path, entry: &IndexEntry) -> Result<M
     }
     let executable = destination.join(&manifest.runtime.command).canonicalize().map_err(|e| e.to_string())?;
     if !executable.is_file() || !executable.starts_with(destination.canonicalize().map_err(|e| e.to_string())?) { return Err("Unsafe plugin executable".into()); }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Ok(meta) = std::fs::metadata(&executable) {
+            let mut perms = meta.permissions();
+            perms.set_mode(perms.mode() | 0o755);
+            let _ = std::fs::set_permissions(&executable, perms);
+        }
+    }
     Ok(manifest)
 }
 

@@ -10,6 +10,7 @@
 //! screen, a mode change, a lost device) drops the duplication and tries again a second later.
 
 use serde::Deserialize;
+#[cfg(windows)]
 use std::{
     sync::{Condvar, Mutex, MutexGuard, OnceLock, PoisonError},
     thread,
@@ -19,20 +20,27 @@ use tauri::{
     ipc::{Channel, InvokeResponseBody},
     AppHandle,
 };
+#[cfg(windows)]
 use windows::Win32::Foundation::HWND;
 
+#[cfg(windows)]
 use crate::win32::desktop_duplication::{Duplication, Frame, Readback, ScreenRect};
 
 /// At most this often a frame goes to the page.
+#[cfg(windows)]
 const FRAME_INTERVAL: Duration = Duration::from_millis(33);
 /// How long one wait for a desktop frame lasts: also how soon a moved window is noticed.
+#[cfg(windows)]
 const FRAME_WAIT_MS: u32 = 50;
 /// Before trying a failed duplication again, and between checks while paused for a full-screen app.
+#[cfg(windows)]
 const RETRY: Duration = Duration::from_millis(1000);
 /// Blur radius at full strength, in backdrop pixels (a quarter of screen pixels): about 80 screen
 /// pixels per pass, so the strongest setting leaves only soft colour behind the text.
+#[cfg(windows)]
 const MAX_RADIUS: f32 = 20.0;
 /// Bytes before the pixels: the rectangle from the window's corner (4 × i32) and the pixel size (2 × u32).
+#[cfg(windows)]
 const HEADER: usize = 24;
 
 /// The region behind the island, in physical pixels from the window's top-left corner.
@@ -40,12 +48,34 @@ const HEADER: usize = 24;
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct GlassCaptureRegion {
+    #[cfg_attr(not(windows), allow(dead_code))]
     left: i32,
+    #[cfg_attr(not(windows), allow(dead_code))]
     top: i32,
+    #[cfg_attr(not(windows), allow(dead_code))]
     width: i32,
+    #[cfg_attr(not(windows), allow(dead_code))]
     height: i32,
 }
 
+#[cfg(not(windows))]
+#[tauri::command]
+pub fn start_glass_capture(
+    _app: AppHandle,
+    _on_frame: Channel<InvokeResponseBody>,
+) -> Result<bool, String> {
+    Ok(false)
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+pub fn set_glass_capture_region(_region: Option<GlassCaptureRegion>, _blur: u8) {}
+
+#[cfg(not(windows))]
+#[tauri::command]
+pub fn stop_glass_capture(_app: AppHandle) {}
+
+#[cfg(windows)]
 #[derive(Default)]
 struct Control {
     channel: Option<Channel<InvokeResponseBody>>,
@@ -58,22 +88,28 @@ struct Control {
     resend: bool,
 }
 
+#[cfg(windows)]
 impl Control {
     fn active(&self) -> bool {
         self.channel.is_some() && self.region.is_some() && self.window != 0
     }
 }
 
+#[cfg(windows)]
 static CONTROL: Mutex<Control> = Mutex::new(Control { channel: None, window: 0, region: None, blur: 0, resend: false });
+#[cfg(windows)]
 static WAKE: Condvar = Condvar::new();
+#[cfg(windows)]
 static THREAD: OnceLock<()> = OnceLock::new();
 
+#[cfg(windows)]
 fn control() -> MutexGuard<'static, Control> {
     CONTROL.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Starts sending frames to `on_frame`. False where the island is not left out of the capture
 /// (Windows before 10 2004, see desktop_duplication.rs): the glass then stays a tint, with no blur.
+#[cfg(windows)]
 #[tauri::command]
 pub fn start_glass_capture(app: AppHandle, on_frame: Channel<InvokeResponseBody>) -> Result<bool, String> {
     let window = super::main_window(&app)?.hwnd().map_err(|error| error.to_string())?;
@@ -96,6 +132,7 @@ pub fn start_glass_capture(app: AppHandle, on_frame: Channel<InvokeResponseBody>
 }
 
 /// Where the island is in its window, and how strong the blur; `None` pauses (tucked).
+#[cfg(windows)]
 #[tauri::command]
 pub fn set_glass_capture_region(region: Option<GlassCaptureRegion>, blur: u8) {
     let mut control = control();
@@ -106,6 +143,7 @@ pub fn set_glass_capture_region(region: Option<GlassCaptureRegion>, blur: u8) {
     WAKE.notify_all();
 }
 
+#[cfg(windows)]
 #[tauri::command]
 pub fn stop_glass_capture(app: AppHandle) {
     let window = {
@@ -122,6 +160,7 @@ pub fn stop_glass_capture(app: AppHandle) {
     }
 }
 
+#[cfg(windows)]
 struct Job {
     channel: Channel<InvokeResponseBody>,
     window: HWND,
@@ -131,6 +170,7 @@ struct Job {
 }
 
 /// Blocks until there is something to capture for.
+#[cfg(windows)]
 fn wait_for_job() -> Job {
     let mut control = control();
     loop {
@@ -144,11 +184,13 @@ fn wait_for_job() -> Job {
     }
 }
 
+#[cfg(windows)]
 fn pause(duration: Duration) {
     let control = control();
     let _ = WAKE.wait_timeout(control, duration).unwrap_or_else(PoisonError::into_inner);
 }
 
+#[cfg(windows)]
 fn run() {
     let mut duplication: Option<Duplication> = None;
     // What the page last got: the region and blur, and whether it is showing a frame at all.
@@ -240,6 +282,7 @@ fn run() {
 
 /// With the HRESULT, so a lost device, a mode change and the secure desktop can be told apart in
 /// a user's log (stderr lines reach it only as `details_omitted`).
+#[cfg(windows)]
 fn log_failure(reason: &str, error: &windows::core::Error) {
     let code = format!("{:#010x}", error.code().0);
     crate::app_log::event(crate::app_log::Category::Island, "glass_capture", &[("reason", reason), ("hresult", &code)]);
@@ -248,6 +291,7 @@ fn log_failure(reason: &str, error: &windows::core::Error) {
 /// Header, then RGBA rows: blurred, a little more saturated (vibrancy), opaque. The rectangle
 /// is from the window's top-left corner (`origin`), so the page places it without knowing where
 /// the window is; while the window is dragged the picture moves with it until the next frame.
+#[cfg(windows)]
 pub(crate) fn encode(readback: Readback, blur: u8, origin: (i32, i32)) -> Vec<u8> {
     let Readback { rect, width, height, mut bgra } = readback;
     // Squared, so the low end stays nearly sharp and the top end is clearly stronger (a linear
@@ -272,6 +316,7 @@ pub(crate) fn encode(readback: Readback, blur: u8, origin: (i32, i32)) -> Vec<u8
 
 /// Three passes of a box blur, across then down: close to a Gaussian, linear in the pixels
 /// whatever the radius. The picture is small (a quarter of the island's pixels each way).
+#[cfg_attr(not(windows), allow(dead_code))]
 fn box_blur(pixels: &mut [u8], width: usize, height: usize, radius: usize) {
     if radius == 0 || width == 0 || height == 0 {
         return;
@@ -283,6 +328,7 @@ fn box_blur(pixels: &mut [u8], width: usize, height: usize, radius: usize) {
     }
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 fn blur_lines(source: &[u8], target: &mut [u8], width: usize, height: usize, radius: usize, across: bool) {
     let (lines, length) = if across { (height, width) } else { (width, height) };
     let index = |line: usize, position: usize| if across { (line * width + position) * 4 } else { (position * width + line) * 4 };
@@ -329,6 +375,7 @@ mod tests {
         assert!(row[7] > 40 && row[8] < 200, "the edge is spread: {row:?}");
     }
 
+    #[cfg(windows)]
     #[test]
     fn a_frame_carries_its_rectangle_size_and_opaque_rgba() {
         let readback = Readback { rect: (-10, 0, 30, 8), width: 2, height: 1, bgra: vec![10, 20, 30, 0, 10, 20, 30, 0] };

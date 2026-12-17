@@ -1,6 +1,7 @@
 import { ClipboardList, Keyboard, Star, Trash2, X } from "lucide-react";
 import { useTranslation } from "../../i18n";
-import { normalizeClipboardShortcut } from "./shortcut";
+import { formatShortcutForPlatform, normalizeClipboardShortcut } from "./shortcut";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 import "./ClipboardPanelHeader.css";
 
 export function ClipboardPanelHeader({
@@ -25,6 +26,7 @@ export function ClipboardPanelHeader({
   onCancel: () => void;
 }) {
   const t = useTranslation();
+  const os = usePlatformCapabilities().os;
 
   return (
     <header className="clipboard-panel__header">
@@ -49,7 +51,7 @@ export function ClipboardPanelHeader({
             aria-label={t.clipboard.expandShortcut}
           >
             <Keyboard size={14} strokeWidth={2.3} />
-            <span>{normalizeClipboardShortcut(shortcut)}</span>
+            <span>{formatShortcutForPlatform(normalizeClipboardShortcut(shortcut), os)}</span>
           </span>
         ) : null}
         <button

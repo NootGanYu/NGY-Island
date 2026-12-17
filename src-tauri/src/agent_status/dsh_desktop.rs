@@ -1,8 +1,12 @@
 //! Desktop identities and independent stores; captions are never used for identification.
-use std::{collections::HashMap, sync::{Mutex, PoisonError}, time::{Duration, Instant, SystemTime}, fs::File, io::{Read, Seek, SeekFrom}, path::{Path, PathBuf}};
+#[cfg(windows)]
+use std::time::{Duration, Instant};
+use std::{collections::HashMap, sync::{Mutex, PoisonError}, time::SystemTime, fs::File, io::{Read, Seek, SeekFrom}, path::{Path, PathBuf}};
 use serde_json::Value;
+#[cfg(windows)]
 use crate::win32;
 
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) const APPS: &[&str] = &["deepseek harness", "dsh desktop", "dsh-desktop", "dsh desktop beta", "dsh next", "dsh-desktop-next"];
 
 // Read only the package manifest from Electron's archive, without extracting or executing it.
@@ -86,15 +90,22 @@ pub(super) fn roots(home: &Path, appdata: Option<PathBuf>) -> Vec<(PathBuf, &'st
 
 /// EnumWindows supplies z-order for the fallback when a shared store has no unique owner.
 pub(super) fn windows() -> Vec<(String, u32)> {
-    let mut found = Vec::new();
-    let _ = win32::window::for_each_top_level_window(|window| {
-        if !win32::window::is_visible(window) || win32::window::has_owner(window) { return; }
-        let pid = win32::process::window_process_id(window);
-        if let Some(exe) = win32::process::image_path(pid).filter(|exe| APPS.contains(&super::window_focus::app_name(exe).as_str())) {
-            found.push((exe, pid));
-        }
-    });
-    found
+    #[cfg(windows)]
+    {
+        let mut found = Vec::new();
+        let _ = win32::window::for_each_top_level_window(|window| {
+            if !win32::window::is_visible(window) || win32::window::has_owner(window) { return; }
+            let pid = win32::process::window_process_id(window);
+            if let Some(exe) = win32::process::image_path(pid).filter(|exe| APPS.contains(&super::window_focus::app_name(exe).as_str())) {
+                found.push((exe, pid));
+            }
+        });
+        found
+    }
+    #[cfg(not(windows))]
+    {
+        Vec::new()
+    }
 }
 
 pub(super) fn owns(owner: &str, exe: &str) -> bool {
@@ -116,21 +127,30 @@ pub(super) fn exe_for(owner: &str, windows: &[(String, u32)]) -> Option<String> 
 /// How long the windowless fallback below is reused. Sessions are listed every second, and with
 /// a store left behind but DSH closed, a fresh snapshot per poll was the island's main idle CPU
 /// cost (#147); a DSH started without a window is still found within this.
+#[cfg(windows)]
 const PROCESS_SCAN_TTL: Duration = Duration::from_secs(5);
+#[cfg(windows)]
 static RUNNING: Mutex<Option<(Instant, Vec<String>)>> = Mutex::new(None);
 
 /// Executables of the running DSH processes, from one process snapshot for every name and root.
 fn running_exes() -> Vec<String> {
-    let mut cache = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some((_, exes)) = cache.as_ref().filter(|(scanned, _)| scanned.elapsed() < PROCESS_SCAN_TTL) {
-        return exes.clone();
+    #[cfg(windows)]
+    {
+        let mut cache = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, exes)) = cache.as_ref().filter(|(scanned, _)| scanned.elapsed() < PROCESS_SCAN_TTL) {
+            return exes.clone();
+        }
+        let names: Vec<String> = APPS.iter().map(|app| format!("{app}.exe")).collect();
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let exes: Vec<String> = win32::process_tree::process_ids_named_any(&names).into_iter()
+            .filter_map(win32::process::image_path).collect();
+        *cache = Some((Instant::now(), exes.clone()));
+        exes
     }
-    let names: Vec<String> = APPS.iter().map(|app| format!("{app}.exe")).collect();
-    let names: Vec<&str> = names.iter().map(String::as_str).collect();
-    let exes: Vec<String> = win32::process_tree::process_ids_named_any(&names).into_iter()
-        .filter_map(win32::process::image_path).collect();
-    *cache = Some((Instant::now(), exes.clone()));
-    exes
+    #[cfg(not(windows))]
+    {
+        Vec::new()
+    }
 }
 
 #[cfg(test)]
@@ -169,11 +189,13 @@ mod tests {
     }
     #[test]
     fn validates_next_directory_record() {
-        assert_eq!(next_home(&json!({"home":"D:/fictional-next"})), Some(PathBuf::from("D:/fictional-next")));
+        let next = if cfg!(windows) { "D:/fictional-next" } else { "/tmp/fictional-next" };
+        let custom = if cfg!(windows) { "D:/fictional-custom" } else { "/tmp/fictional-custom" };
+        assert_eq!(next_home(&json!({"home": next})), Some(PathBuf::from(next)));
         assert!(next_home(&json!({"home":"../relative"})).is_none());
         assert!(next_home(&json!({"home":42})).is_none());
-        assert_eq!(selected_home(&json!({"version":1,"activeHome":"D:/fictional-custom"})), Some(PathBuf::from("D:/fictional-custom")));
-        assert!(selected_home(&json!({"version":2,"activeHome":"D:/fictional-custom"})).is_none());
+        assert_eq!(selected_home(&json!({"version":1,"activeHome": custom})), Some(PathBuf::from(custom)));
+        assert!(selected_home(&json!({"version":2,"activeHome": custom})).is_none());
         assert!(selected_home(&json!({"version":1,"activeHome":"relative"})).is_none());
     }
     #[test]

@@ -33,9 +33,9 @@ src/
 │   ├── centered-clock/      # 居中时钟内置插件：本地格式化、独立偏好、设置控件和叶子显示
 │   └── updater/             # 自动更新
 ├── components/              # 与领域无关的通用 UI（countdown/ 绝对截止时间的叶子倒计时，controls/ 开关、数字输入、下拉等控件，插件页和岛上还在用；settings/ 设置窗口的分组列表：组、行、开关行、滑块行、数字行、颜色、输入框、分段选择、下拉、文字链接，设置页都用它；markdown/ 把外部 Markdown 渲染成元素，不插入 HTML）
-├── lib/                     # 有副作用的通用基础设施，例如 localStorage 安全读写
+├── lib/                     # 有副作用的通用基础设施，例如 localStorage 安全读写、平台能力清单缓存（platformCapabilities / usePlatformCapabilities）
 ├── shared/storage/          # 入口最早执行的 localStorage 更名迁移
-├── utils/                   # 无副作用的纯函数（文本测量、颜色、日期、数值）
+├── utils/                   # 无副作用的纯函数（文本测量、颜色、日期、数值、跨平台快捷键显示 shortcutFormat）
 ├── i18n/                    # 类型化多语言字典与 Provider；sections/ 按分区放文案（settings/ 再按设置页分），types.ts 与 locales/ 只做汇总
 ├── styles/                  # 全局 CSS：变量、基础样式、字体
 └── assets/                  # 品牌图标、字体及其许可证；brands/marks/ 是额度环使用的无底板品牌标志，与应用磁贴分开

@@ -4,7 +4,9 @@
 //! hold the messages. Layout observed in Cursor as of 2026-11 (composer data version 18); a
 //! reshaped store reads as no sessions rather than wrong ones.
 
-use std::{collections::HashMap, env, fs, path::PathBuf, sync::{Mutex, PoisonError}};
+#[cfg(windows)]
+use std::env;
+use std::{collections::HashMap, fs, path::PathBuf, sync::{Mutex, PoisonError}};
 
 use rusqlite::{params, types::Value as Sql, Connection};
 use serde_json::Value;
@@ -28,7 +30,22 @@ struct Exchange {
 static EXCHANGES: Mutex<Option<HashMap<String, (i64, Exchange)>>> = Mutex::new(None);
 
 fn user_dir() -> Option<PathBuf> {
-    env::var_os("APPDATA").map(|dir| PathBuf::from(dir).join("Cursor").join("User"))
+    #[cfg(windows)]
+    {
+        env::var_os("APPDATA").map(|dir| PathBuf::from(dir).join("Cursor").join("User"))
+    }
+    #[cfg(target_os = "macos")]
+    {
+        crate::platform::home_dir()
+            .ok()
+            .map(|home| home.join("Library").join("Application Support").join("Cursor").join("User"))
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        crate::platform::home_dir()
+            .ok()
+            .map(|home| home.join(".config").join("Cursor").join("User"))
+    }
 }
 
 #[derive(Debug, PartialEq)]
@@ -140,7 +157,8 @@ fn exchange(db: &Connection, id: &str, stamp: i64) -> Exchange {
     found
 }
 
-/// `file:///d%3A/Work/app` → `D:\Work\app`; remote and other schemes have no local folder.
+/// `file:///d%3A/Work/app` → `D:\Work\app`, `file:///Users/me/app` → `/Users/me/app`.
+/// Remote and other schemes have no local folder.
 fn folder_of_uri(uri: &str) -> Option<String> {
     let path = uri.strip_prefix("file:///")?;
     let bytes = path.as_bytes();
@@ -153,11 +171,13 @@ fn folder_of_uri(uri: &str) -> Option<String> {
             (c, _, _) => { decoded.push(c); i += 1; }
         }
     }
-    let mut path = String::from_utf8(decoded).ok()?.replace('/', "\\");
-    if path.as_bytes().get(1) == Some(&b':') {
-        path[..1].make_ascii_uppercase();
+    let decoded = String::from_utf8(decoded).ok()?;
+    if matches!(decoded.as_bytes(), [b'a'..=b'z' | b'A'..=b'Z', b':', ..]) {
+        let mut win_path = decoded.replace('/', "\\");
+        win_path[..1].make_ascii_uppercase();
+        return Some(win_path);
     }
-    Some(path)
+    Some(format!("/{decoded}"))
 }
 
 fn workspace_folder(user: &std::path::Path, workspace: &str) -> Option<String> {
@@ -214,6 +234,7 @@ pub(super) fn focus(cwd: Option<&str>) -> bool {
 
 /// Cursor does not say which conversation its window shows: with it in front, the one changed
 /// last counts as the one looked at.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) fn newest_session_id() -> Option<String> {
     let db = sqlite_read::open(&user_dir()?.join("globalStorage").join("state.vscdb"))?;
     headers(&db, 0).into_iter().next().map(|header| header.id)
@@ -226,6 +247,7 @@ mod tests {
     #[test]
     fn decodes_workspace_folders() {
         assert_eq!(folder_of_uri("file:///d%3A/WeChat%20project/Clean").as_deref(), Some("D:\\WeChat project\\Clean"));
+        assert_eq!(folder_of_uri("file:///Users/me/My%20App").as_deref(), Some("/Users/me/My App"));
         assert_eq!(folder_of_uri("vscode-remote://ssh-remote%2Bbox/home/me"), None);
     }
 

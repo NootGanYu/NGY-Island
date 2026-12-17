@@ -1,4 +1,5 @@
 import { useTranslation } from "../../../i18n";
+import { usePlatformCapabilities } from "../../../lib/usePlatformCapabilities";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import type { MessageArrivalListener, MessagePreview } from "../messagePreview";
@@ -21,8 +22,9 @@ const EMPTY_SNAPSHOT: ReminderSnapshot = {
 
 export function useWeChatReminders(canPreview: boolean, { restore = true, previewSeconds = 5 } = {}, onArrival?: MessageArrivalListener) {
   const t = useTranslation();
+  const supported = usePlatformCapabilities().wechatReminders;
   const [snapshot, setSnapshot] = useState(EMPTY_SNAPSHOT);
-  const [busy, setBusy] = useState(isTauri);
+  const [busy, setBusy] = useState(() => isTauri() && supported);
   const [actionError, setActionError] = useState<string | null>(null);
   const [previewWindow, setPreviewWindow] = useState<{ receivedAt: number; expiresAt: number } | null>(null);
   const previewSecondsRef = useRef(previewSeconds);
@@ -48,7 +50,10 @@ export function useWeChatReminders(canPreview: boolean, { restore = true, previe
   }, []);
 
   useEffect(() => {
-    if (!isTauri()) return;
+    if (!isTauri() || !supported) {
+      setBusy(false);
+      return;
+    }
     let cancelled = false;
     let unlisten: (() => void) | undefined;
     void (async () => {
@@ -88,7 +93,7 @@ export function useWeChatReminders(canPreview: boolean, { restore = true, previe
       if (!cancelled) setBusy(false);
     });
     return () => { cancelled = true; unlisten?.(); };
-  }, [acceptSnapshot, restore, onArrival]);
+  }, [acceptSnapshot, restore, onArrival, supported]);
 
   useEffect(() => {
     if (previewWindow === null) return;

@@ -101,6 +101,7 @@ export function SavePathSettingsSection({ saveDirectoryDraft, savePathState, hig
             </button>
           </div>
           {pickFailed && <p className="save-path-error" role="alert">{t.settings.save.browseFailed}</p>}
+          {savePathState === "invalid" && <p className="save-path-error" role="alert">{t.settings.save.invalidPath}</p>}
         </SettingsRow>
         <SettingsToggleRow
           title={t.settings.save.fileSync}

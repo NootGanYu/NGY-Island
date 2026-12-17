@@ -50,7 +50,7 @@
   position: relative;
   display: grid;
   box-sizing: border-box;
-  inline-size: calc(38px * var(--island-font-scale, 1));
+  inline-size: calc(42px * var(--island-font-scale, 1));
   block-size: calc(17px * var(--island-font-scale, 1));
   overflow: hidden;
   border: 1px solid var(--battery-outline);

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { isTauri } from "@tauri-apps/api/core";
+import { getPlatformCapabilities } from "../../../lib/platformCapabilities";
+import { usePlatformCapabilities } from "../../../lib/usePlatformCapabilities";
 import { useNativePlugins } from "../../plugins";
 import { OFFICE_SOURCES, type MessageArrivalListener, type MessagePreview, type OfficeSource } from "../messagePreview";
 import { clearOfficeIm, getOfficeImState, listenOfficeImChanged, openOfficeIm, setOfficeImEnabled, type OfficeClientState, type OfficeImSnapshot } from "./api";
@@ -32,7 +34,7 @@ function accept(next: OfficeImSnapshot | null | undefined) {
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  if (listeners.size === 1 && isTauri()) {
+  if (listeners.size === 1 && isTauri() && getPlatformCapabilities().officeImNotifications) {
     let disposed = false;
     stop = () => { disposed = true; };
     void listenOfficeImChanged(({ payload }) => accept(payload)).then((unlisten) => {
@@ -69,8 +71,10 @@ export function useOfficeImEnabled(): [OfficeImEnabled, (source: OfficeSource, e
 
 /** Which office clients show on the island: installed in the plugin market and switched on. */
 export function useOfficeSources(): Record<OfficeSource, boolean> {
+  const supported = usePlatformCapabilities().officeImNotifications;
   const installed = useNativePlugins();
   const [enabled] = useOfficeImEnabled();
+  if (!supported) return { dingtalk: false, feishu: false, wecom: false };
   return { dingtalk: installed.dingtalk && enabled.dingtalk, feishu: installed.feishu && enabled.feishu, wecom: installed.wecom && enabled.wecom };
 }
 

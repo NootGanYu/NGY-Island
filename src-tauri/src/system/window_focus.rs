@@ -11,14 +11,18 @@
 
 use tauri::WebviewWindow;
 
+#[cfg(windows)]
 use crate::win32;
 
 /// Brings `window` to the front and focuses its webview. When Windows refuses the
 /// switch the window simply stays behind, rather than faking an Alt key press.
 pub(crate) fn focus_window(window: &WebviewWindow) -> Result<(), String> {
-    let hwnd = window.hwnd().map_err(|error| error.to_string())?;
-    if win32::window::foreground_window() != hwnd && !win32::window::force_foreground(hwnd) {
-        return Ok(());
+    #[cfg(windows)]
+    {
+        let hwnd = window.hwnd().map_err(|error| error.to_string())?;
+        if win32::window::foreground_window() != hwnd && !win32::window::force_foreground(hwnd) {
+            return Ok(());
+        }
     }
     window.set_focus().map_err(|error| error.to_string())
 }

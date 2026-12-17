@@ -11,6 +11,10 @@ pub(crate) const WINDOW_LABEL: &str = "clipboard";
 const SHOW_FALLBACK_DELAY: Duration = Duration::from_secs(2);
 
 pub(crate) fn open(app: &AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    if let Some(main_win) = app.get_webview_window(crate::island::WINDOW_LABEL) {
+        crate::platform::macos_panel::remember_frontmost_app(&main_win);
+    }
     if let Some(window) = app.get_webview_window(WINDOW_LABEL) {
         let _ = window.unminimize();
         return reveal(&window);
@@ -98,6 +102,8 @@ fn island_screen(app: &AppHandle) -> Option<Monitor> {
 }
 
 fn reveal(window: &WebviewWindow) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    crate::platform::macos_panel::remember_frontmost_app(window);
     window.show().map_err(|error| error.to_string())?;
     crate::system::window_focus::focus_window(window)
 }

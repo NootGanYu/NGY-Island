@@ -9,7 +9,7 @@ use std::{collections::BTreeMap, path::PathBuf, sync::{Mutex, PoisonError}};
 use serde::Serialize;
 use tauri::Manager;
 use format::{Backup, MAX_BACKUP_BYTES};
-use crate::win32::file_dialog::{self, FileType};
+use crate::platform::{self, FileType};
 pub(crate) use transaction::write as write_export;
 
 const PENDING: &str = "config-transfer-pending.json";
@@ -59,12 +59,7 @@ fn try_prepare(app: &tauri::AppHandle) -> Result<(), String> {
 }
 
 pub(crate) async fn dialog(window: &tauri::WebviewWindow, name: Option<String>, title: String, file_type: FileType) -> Result<Option<String>, String> {
-    let owner = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
-    let thread = std::thread::Builder::new().name("config-file-picker".into())
-        .spawn(move || file_dialog::choose(owner, name.as_deref(), &title, file_type).map_err(|e| e.to_string()))
-        .map_err(|e| e.to_string())?;
-    tauri::async_runtime::spawn_blocking(move || thread.join()).await.map_err(|e| e.to_string())?
-        .map_err(|_| "File picker stopped unexpectedly".to_string())?
+    platform::choose_file(window, name, title, file_type).await
 }
 
 #[tauri::command]
@@ -135,6 +130,7 @@ pub async fn finish_config_import(app: tauri::AppHandle, window: tauri::WebviewW
         // The storage is in place: the other windows may start even if the bookkeeping below fails.
         RESTORE.lock().unwrap_or_else(PoisonError::into_inner).ready = true;
         report.warnings.extend(backup.files.agents.restore(&app));
+        report.warnings.extend(backup.incompatible_shortcut_warnings(std::env::consts::OS));
         save_report(&root, &report)?;
         transaction::commit(&root)?;
         transaction::write(&root.join(PENDING), None)?;

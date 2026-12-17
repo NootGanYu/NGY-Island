@@ -267,7 +267,13 @@ export async function runBatteryTour(
       if (full) {
         check(fact("runtime") === null && fact("power") === null, "A full battery shows no estimate and no power reading");
       } else {
-        const power = fact("power") ?? "";
+        let power = fact("power") ?? "";
+        const powerDeadline = performance.now() + 2000;
+        while (sampled && (!/^\d+\.\d W$/.test(power) || power === (charging || draining ? "12.4 W" : "16.5 W"))
+          && performance.now() < powerDeadline) {
+          await settle(50);
+          power = fact("power") ?? "";
+        }
         check(sampled ? /^\d+\.\d W$/.test(power) && power !== (charging || draining ? "12.4 W" : "16.5 W") : power === "16.5 W",
           `One power reading, the sampled rate once there is one (${power})`);
         check(charging ? fact("runtime")?.endsWith(t.untilFull("§").split("§")[1]) : draining ? fact("runtime")?.startsWith(t.remaining("§").split("§")[0])

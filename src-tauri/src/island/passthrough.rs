@@ -2,6 +2,7 @@
 
 use std::{thread, time::{Duration, Instant}};
 use tauri::{Emitter, WebviewWindow};
+#[cfg(windows)]
 use windows::Win32::Foundation::{POINT, RECT};
 
 use super::{
@@ -9,6 +10,7 @@ use super::{
     geometry::{is_position_animating, tucked_top_offset, STAGE_WINDOW_WIDTH},
     state::{game_quiet, read_window_state, CornerShape, IslandMode, IslandWindowState},
 };
+#[cfg(windows)]
 use crate::win32;
 
 /// Logical px beside the collapsed bar that still count as on it, before the island scale.
@@ -23,6 +25,7 @@ const PANEL_MORPH: Duration = Duration::from_millis(560);
 // here, because the window stops receiving the cursor as soon as it leaves the shape.
 pub(crate) const ISLAND_HOVER_CHANGED_EVENT: &str = "island-hover-changed";
 
+#[cfg(windows)]
 pub(crate) fn start_cursor_passthrough_loop(window: WebviewWindow) {
     thread::spawn(move || {
         let mut ignoring_cursor = false;
@@ -107,6 +110,164 @@ pub(crate) fn start_cursor_passthrough_loop(window: WebviewWindow) {
     });
 }
 
+#[cfg(not(windows))]
+pub(crate) fn start_cursor_passthrough_loop(window: WebviewWindow) {
+    thread::spawn(move || {
+        let mut ignoring_cursor = false;
+        let mut was_inside = false;
+        let mut corridor = PeekCorridor::default();
+        let mut previous_size = None;
+        let mut morph_from = None;
+
+        loop {
+            #[cfg(target_os = "macos")]
+            let visible = crate::platform::macos_panel::is_island_cached_visible();
+            #[cfg(not(target_os = "macos"))]
+            let visible = window.is_visible().unwrap_or(false);
+
+            if !visible {
+                if !ignoring_cursor {
+                    #[cfg(target_os = "macos")]
+                    {
+                        crate::platform::macos_panel::set_ignores_mouse_events(&window, true);
+                        ignoring_cursor = true;
+                    }
+                    #[cfg(not(target_os = "macos"))]
+                    if window.set_ignore_cursor_events(true).is_ok() {
+                        ignoring_cursor = true;
+                    }
+                }
+                if was_inside {
+                    was_inside = false;
+                    crate::app_log::event(crate::app_log::Category::Island, "hover", &[("reason", "window_hidden")]);
+                    let _ = window.emit(ISLAND_HOVER_CHANGED_EVENT, false);
+                }
+                thread::sleep(Duration::from_millis(80));
+                continue;
+            }
+            if is_position_animating() {
+                thread::sleep(Duration::from_millis(16));
+                continue;
+            }
+            let state = read_window_state();
+            let size = state.active_size();
+            let expanded = matches!(state.mode, IslandMode::Expanded);
+            if let Some(old_size) = previous_size.replace(size).filter(|old| *old != size && expanded) {
+                morph_from = Some((old_size, Instant::now() + PANEL_MORPH));
+            }
+            // On macOS, read cached logical window bounds + Quartz cursor location with
+            // zero main-thread round-trips (eliminates ~250 main-thread dispatches/sec).
+            type RectAndCursor = ((f64, f64, f64, f64), (f64, f64));
+            #[cfg(target_os = "macos")]
+            let cursor: Option<RectAndCursor> = (|| {
+                let frame = crate::platform::macos_panel::cached_island_frame()?;
+                let (cx, cy) = crate::platform::macos_panel::cursor_position_logical()?;
+                Some((
+                    (
+                        frame.logical_x,
+                        frame.logical_y,
+                        frame.logical_x + frame.logical_w,
+                        frame.logical_y + frame.logical_h,
+                    ),
+                    (cx, cy),
+                ))
+            })();
+            #[cfg(not(target_os = "macos"))]
+            let cursor: Option<RectAndCursor> = (|| {
+                let pos = window.outer_position().ok()?;
+                let win_size = window.outer_size().ok()?;
+                let cur = window.cursor_position().ok()?;
+                Some((
+                    (
+                        f64::from(pos.x),
+                        f64::from(pos.y),
+                        f64::from(pos.x + win_size.width as i32),
+                        f64::from(pos.y + win_size.height as i32),
+                    ),
+                    (cur.x, cur.y),
+                ))
+            })();
+            let near_window = cursor.is_some_and(|(rect, (cx, cy))| {
+                cx >= rect.0 - 48.0
+                    && cx <= rect.2 + 48.0
+                    && cy >= rect.1 - 48.0
+                    && cy <= rect.3 + 48.0
+            });
+            let in_shape = cursor.is_none_or(|(rect, (cx, cy))| {
+                let scale = (rect.2 - rect.0).max(1.0) / STAGE_WINDOW_WIDTH;
+                let (x, y) = (cx - rect.0, cy - rect.1);
+                !(state.is_tucked && game_quiet()) && point_in_island(state, scale, x, y)
+            }) || (!ignoring_cursor && {
+                #[cfg(target_os = "macos")]
+                {
+                    crate::platform::macos_panel::is_left_button_down()
+                }
+                #[cfg(not(target_os = "macos"))]
+                {
+                    false
+                }
+            });
+            let in_corridor = cursor.is_some_and(|(rect, (cx, cy))| {
+                let window_width = (rect.2 - rect.0).max(1.0);
+                let (hit, change) = corridor.observe(
+                    state,
+                    (rect.0, rect.1),
+                    window_width / STAGE_WINDOW_WIDTH,
+                    (cx, cy),
+                    in_shape,
+                );
+                if let Some(reason) = change.reason() {
+                    crate::app_log::event(crate::app_log::Category::Island, "hover_corridor", &[("reason", reason)]);
+                }
+                hit
+            });
+            let in_hover_band = was_inside
+                && expanded
+                && !state.is_tucked
+                && !state.click_through
+                && !in_shape
+                && !in_corridor
+                && cursor.is_some_and(|(rect, (cx, cy))| {
+                    let scale = (rect.2 - rect.0).max(1.0) / STAGE_WINDOW_WIDTH;
+                    let (x, y) = (cx - rect.0, cy - rect.1);
+                    point_in_hover_bounds(size, scale, x, y)
+                        || morph_from.is_some_and(|(old, until)| {
+                            Instant::now() < until && point_in_hover_bounds(old, scale, x, y)
+                        })
+                });
+            let is_inside = in_shape || in_corridor || in_hover_band;
+            let should_ignore = !in_shape;
+
+            if should_ignore != ignoring_cursor {
+                #[cfg(target_os = "macos")]
+                {
+                    crate::platform::macos_panel::set_ignores_mouse_events(&window, should_ignore);
+                    ignoring_cursor = should_ignore;
+                }
+                #[cfg(not(target_os = "macos"))]
+                if window.set_ignore_cursor_events(should_ignore).is_ok() {
+                    ignoring_cursor = should_ignore;
+                }
+            }
+            if is_inside != was_inside {
+                was_inside = is_inside;
+                crate::app_log::event(
+                    crate::app_log::Category::Island,
+                    "hover",
+                    &[("reason", if is_inside { "cursor_enter" } else { "cursor_leave" })],
+                );
+                let _ = window.emit(ISLAND_HOVER_CHANGED_EVENT, is_inside);
+                #[cfg(target_os = "macos")]
+                if is_inside && !game_quiet() {
+                    crate::platform::macos_panel::order_front_without_activating(&window);
+                }
+            }
+            let sleep_ms = if near_window || was_inside || !ignoring_cursor { 16 } else { 50 };
+            thread::sleep(Duration::from_millis(sleep_ms));
+        }
+    });
+}
+
 pub(super) fn point_in_hover_bounds((width, height): (f64, f64), scale: f64, x: f64, y: f64) -> bool {
     let left = (STAGE_WINDOW_WIDTH - width) * scale / 2.0;
     let pad = EXPANDED_HOVER_SLOP * scale;
@@ -115,6 +276,7 @@ pub(super) fn point_in_hover_bounds((width, height): (f64, f64), scale: f64, x: 
 }
 
 /// Feeds the corridor tracker the window and cursor now; whether the corridor holds the cursor.
+#[cfg(windows)]
 fn corridor_hit(corridor: &mut PeekCorridor, state: IslandWindowState, window_rect: RECT, cursor: POINT, in_shape: bool) -> bool {
     let window_width = f64::from(window_rect.right - window_rect.left).max(1.0);
     let (hit, change) = corridor.observe(
@@ -130,6 +292,7 @@ fn corridor_hit(corridor: &mut PeekCorridor, state: IslandWindowState, window_re
     hit
 }
 
+#[cfg(windows)]
 fn stage_coordinates(rect: RECT, cursor: POINT) -> (f64, f64, f64) {
     (
         f64::from((rect.right - rect.left).max(1)) / STAGE_WINDOW_WIDTH,

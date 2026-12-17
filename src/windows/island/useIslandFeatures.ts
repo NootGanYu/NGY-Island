@@ -8,6 +8,7 @@ import { useNativePlugins, usePlugins } from "../../features/plugins";
 import { hasPending, useExternalStorage, useExternalStorageWatcher } from "../../features/external-storage";
 import { PLUGIN_RUNTIME_ENABLED } from "../../features/releaseFlags.ts";
 import { TRANSLATIONS } from "../../i18n";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 import { islandPageFor, pluginPageId, pluginPagesFrom, resolveIslandPage, resolveMessageSource, type IslandFeatures, type PluginPageInfo } from "./features";
 import type { IslandPage } from "./types";
 import type { IslandModeReason } from "./diagnosticMode";
@@ -50,14 +51,19 @@ export function useIslandFeatures({
   setMessageSource,
   openIslandPage,
 }: IslandFeatureOptions) {
+  const capabilities = usePlatformCapabilities();
   const plugins = usePlugins();
   const nativePlugins = useNativePlugins();
-  const externalEnabled = nativePlugins["externalStorage"] === true;
+  const externalEnabled = capabilities.externalStorage && nativePlugins["externalStorage"] === true;
   useExternalStorageWatcher(externalEnabled);
   const external = useExternalStorage();
   const office = useOfficeSources();
   const [captureEnabled, setCaptureEnabled] = useState(false);
   useEffect(() => {
+    if (!capabilities.notificationCapture) {
+      setCaptureEnabled(false);
+      return;
+    }
     let off: (() => void) | undefined;
     const load = () => { void getCaptureConfig().then((c) => setCaptureEnabled(c.enabled)).catch(() => {}); };
     load();
@@ -67,7 +73,7 @@ export function useIslandFeatures({
       else off = unlisten;
     }).catch(() => {});
     return () => { cancelled = true; off?.(); };
-  }, []);
+  }, [capabilities.notificationCapture]);
   const hasPluginMessages = Object.values(plugins.registry.installed).some((p) => p.enabled && p.manifest.contributes.includes("notifications"));
   const nativePluginPages = useMemo<PluginPageInfo[]>(() => {
     if (!externalEnabled) return [];
@@ -106,27 +112,27 @@ export function useIslandFeatures({
     [plugins, nativePluginPages],
   );
   const features = useMemo<IslandFeatures>(() => ({
-    history: captureEnabled,
+    history: capabilities.notificationCapture && captureEnabled,
     plugin: hasPluginMessages,
-    dingtalk: office.dingtalk,
-    feishu: office.feishu,
-    wecom: office.wecom,
+    dingtalk: capabilities.officeImNotifications && office.dingtalk,
+    feishu: capabilities.officeImNotifications && office.feishu,
+    wecom: capabilities.officeImNotifications && office.wecom,
     todo: settings.todoEnabled,
-    music: settings.musicEnabled,
+    music: capabilities.mediaControl && settings.musicEnabled,
     clipboard: clipboardEnabled,
     shelf: settings.shelfEnabled,
-    qq: qqEnabled,
-    wechat: wechatEnabled,
-    telegram: telegramEnabled,
+    qq: capabilities.qqNotifications && qqEnabled,
+    wechat: capabilities.wechatReminders && wechatEnabled,
+    telegram: capabilities.telegramNotifications && telegramEnabled,
     qqMail: settings.mailEnabled,
     agents: settings.agentStatusEnabled,
     translation: settings.translationEnabled && settings.translationTarget === "island",
     pluginPages,
-    battery: hasBattery,
+    battery: capabilities.notebookBattery && hasBattery,
     offWorkCountdown: nativePlugins.offWorkCountdown,
     goldPrice: nativePlugins.goldPrice,
     forecast: forecastEnabled,
-  }), [clipboardEnabled, qqEnabled, settings.agentStatusEnabled, settings.mailEnabled, settings.musicEnabled, settings.shelfEnabled, settings.todoEnabled, settings.translationEnabled, settings.translationTarget, wechatEnabled, hasBattery, telegramEnabled, hasPluginMessages, pluginPages, office.dingtalk, office.feishu, office.wecom, nativePlugins.offWorkCountdown, nativePlugins.goldPrice, forecastEnabled, captureEnabled]);
+  }), [capabilities, clipboardEnabled, qqEnabled, settings.agentStatusEnabled, settings.mailEnabled, settings.musicEnabled, settings.shelfEnabled, settings.todoEnabled, settings.translationEnabled, settings.translationTarget, wechatEnabled, hasBattery, telegramEnabled, hasPluginMessages, pluginPages, office.dingtalk, office.feishu, office.wecom, nativePlugins.offWorkCountdown, nativePlugins.goldPrice, forecastEnabled, captureEnabled]);
 
   useEffect(() => {
     const next = islandPageFor(page, features, settings.clipboardDetached);

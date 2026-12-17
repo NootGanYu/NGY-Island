@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { openSettingsWindow } from "../settings/api";
 import { useTodos } from "../../features/todos/useTodos";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 import type { IslandSettings } from "../../features/appearance/types";
 import timerSound from "../../assets/sounds/thumb-piano/complete.wav";
 import reminderSound from "../../assets/sounds/thumb-piano/idle.wav";
@@ -26,6 +27,7 @@ function playSound(source: string, label: string) {
 /** The todos. */
 export function useIslandTodos({ settings, navigation, quiet }: IslandTodosOptions) {
   const { collapseIsland, openIslandPage } = navigation;
+  const capabilities = usePlatformCapabilities();
   const [todoListHeight, setTodoListHeight] = useState<number | null>(null);
   const openSavePathSettings = useCallback(() => {
     openSettingsWindow("savePath");
@@ -62,7 +64,7 @@ export function useIslandTodos({ settings, navigation, quiet }: IslandTodosOptio
   }, [settings.todoTimerReminderSound]);
 
   const { todos, activeTodoId, activeTodoIds, timer, timers, todoPageMode, notebookProps } = useTodos({
-    agentSyncEnabled: settings.todoEnabled,
+    agentSyncEnabled: settings.todoEnabled && capabilities.agentTodosBridge,
     carryOverIncompleteTodos: settings.carryOverIncompleteTodos,
     todoTimerEnabled: settings.todoTimerEnabled,
     rotateTodos: settings.rotateTodos,

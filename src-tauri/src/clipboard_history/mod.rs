@@ -28,11 +28,16 @@ use store::load_history;
 pub(crate) use hotkey::parse_shortcut_binding;
 
 const HISTORY_CHANGED_EVENT: &str = "clipboard-history-changed";
+#[cfg(target_os = "macos")]
+const AUTO_PASTE_STATUS_EVENT: &str = "clipboard-auto-paste-status";
 
 const MAIN_WINDOW_LABEL: &str = "main";
 
 const DEFAULT_MAX_ITEMS: usize = 30;
 
+#[cfg(target_os = "macos")]
+const DEFAULT_SHORTCUT: &str = "Ctrl+Alt+V";
+#[cfg(not(target_os = "macos"))]
 const DEFAULT_SHORTCUT: &str = "Ctrl+Shift+W";
 
 // The default before Ctrl+Shift+W. Saved settings still holding it move to the new
@@ -66,6 +71,9 @@ pub struct ClipboardHistorySettings {
     shortcut: String,
     #[serde(default = "default_true")]
     shortcut_enabled: bool,
+    /// Opt-in auto-paste back to the previous app after clicking an item (default off).
+    #[serde(default)]
+    auto_paste: bool,
 }
 
 impl Default for ClipboardHistorySettings {
@@ -76,6 +84,7 @@ impl Default for ClipboardHistorySettings {
             max_items: DEFAULT_MAX_ITEMS,
             shortcut: default_clipboard_shortcut(),
             shortcut_enabled: true,
+            auto_paste: false,
         }
     }
 }
@@ -95,7 +104,9 @@ impl ClipboardHistorySettings {
 #[derive(Clone)]
 pub(crate) struct ShortcutBinding {
     pub(crate) label: String,
+    #[cfg_attr(not(windows), allow(dead_code))]
     pub(crate) modifiers: u32,
+    #[cfg_attr(not(windows), allow(dead_code))]
     pub(crate) key_code: u32,
 }
 
@@ -108,6 +119,7 @@ fn default_clipboard_shortcut() -> String {
 }
 
 /// Always `Some`: the constant is a valid shortcut (checked by a hotkey test).
+#[cfg(any(windows, target_os = "macos", test))]
 fn default_shortcut_binding() -> Option<ShortcutBinding> {
     parse_shortcut_binding(DEFAULT_SHORTCUT)
 }
@@ -243,19 +255,67 @@ pub async fn set_clipboard_storage_directory(directory: String) -> Result<Clipbo
 /// Native OLE drag of a history item's real files (image or files), so any target
 /// (Explorer, browser, chat) accepts them instead of a blocked web navigation.
 #[tauri::command]
-pub async fn start_clipboard_item_drag(window: tauri::WebviewWindow, id: String) -> Result<bool, String> {
-    let paths = off_main_thread(move |service| service.drag_paths(&id)).await?;
-    let (sender, receiver) = std::sync::mpsc::channel();
-    let target = window.clone();
-    window.run_on_main_thread(move || {
-        let result = target.hwnd().map_err(|error| error.to_string())
-            .and_then(|hwnd| crate::win32::ole::drag_files(hwnd, &paths));
-        let _ = sender.send(result);
-    }).map_err(|error| format!("Failed to start the drag: {error}"))?;
-    let outcome = tauri::async_runtime::spawn_blocking(move || receiver.recv())
-        .await.map_err(|error| error.to_string())?
-        .map_err(|_| "The drag ended unexpectedly.".to_string())??;
-    Ok(outcome != crate::win32::ole::DragOutcome::None)
+pub async fn start_clipboard_item_drag(
+    window: tauri::WebviewWindow,
+    id: String,
+) -> Result<bool, String> {
+    #[cfg(windows)]
+    {
+        let paths = off_main_thread(move |service| service.drag_paths(&id)).await?;
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let target = window.clone();
+        window.run_on_main_thread(move || {
+            let result = target.hwnd().map_err(|error| error.to_string())
+                .and_then(|hwnd| crate::win32::ole::drag_files(hwnd, &paths));
+            let _ = sender.send(result);
+        }).map_err(|error| format!("Failed to start the drag: {error}"))?;
+        let outcome = tauri::async_runtime::spawn_blocking(move || receiver.recv())
+            .await.map_err(|error| error.to_string())?
+            .map_err(|_| "The drag ended unexpectedly.".to_string())??;
+        Ok(outcome != crate::win32::ole::DragOutcome::None)
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let paths = off_main_thread(move |service| service.drag_paths(&id)).await?;
+        tauri::async_runtime::spawn_blocking(move || {
+            crate::platform::macos_files::drag_files(&window, &paths)
+        })
+        .await
+        .map_err(|error| error.to_string())?
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = window;
+        let _ = off_main_thread(move |service| service.drag_paths(&id)).await?;
+        Err("Clipboard item drag-out is not supported on this platform yet.".to_string())
+    }
+}
+
+/// Returns whether macOS Accessibility permission is granted (always true on Windows).
+/// Pure read-only check; never triggers a system permission popup.
+#[tauri::command]
+pub fn get_clipboard_accessibility_status() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        crate::platform::macos_clipboard::is_accessibility_trusted()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        true
+    }
+}
+
+/// Opens macOS System Settings -> Privacy & Security -> Accessibility.
+#[tauri::command]
+pub fn open_clipboard_accessibility_settings() -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        crate::platform::macos_clipboard::open_accessibility_settings()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Ok(())
+    }
 }
 
 #[tauri::command]
@@ -296,6 +356,7 @@ pub fn init(app: &AppHandle) {
 
 /// File paths currently referenced by clipboard history items, normalized for Windows comparisons.
 /// Returns `None` until clipboard history has finished loading so cleanup never deletes live files.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn referenced_path_keys() -> Option<HashSet<String>> {
     let service = CLIPBOARD_HISTORY.get()?.as_ref().ok()?;
     let state = service.state.lock().ok()?;
@@ -377,6 +438,8 @@ macro_rules! tauri_commands {
             crate::clipboard_history::read_clipboard_history_thumbnail,
             crate::clipboard_history::file_icon::read_clipboard_history_file_icon,
             crate::clipboard_history::show_clipboard_history_island,
+            crate::clipboard_history::get_clipboard_accessibility_status,
+            crate::clipboard_history::open_clipboard_accessibility_settings,
         ] $($rest)*)
     };
 }

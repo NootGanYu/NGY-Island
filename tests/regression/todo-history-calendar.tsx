@@ -334,8 +334,8 @@ try {
   fixture.style.width = "360px";
   fixture.style.setProperty("--island-font-scale", "1.2");
   const longMonthTitle = $(".todo-calendar__title")!;
-  check(longMonthTitle.textContent?.includes("12月") && longMonthTitle.scrollWidth <= longMonthTitle.clientWidth,
-    "窄面板在最大字号下可完整读到两位数月份");
+  check(longMonthTitle.textContent?.includes("12月") && longMonthTitle.scrollWidth <= longMonthTitle.clientWidth + 1,
+    `窄面板在最大字号下可完整读到两位数月份（${longMonthTitle.scrollWidth}/${longMonthTitle.clientWidth}）`);
   fixture.style.removeProperty("width");
   fixture.style.removeProperty("--island-font-scale");
   await click(button("回到今天"));

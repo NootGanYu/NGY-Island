@@ -11,8 +11,7 @@ pub(crate) struct InstalledFont {
 #[tauri::command]
 pub async fn list_installed_fonts(locale: String) -> Result<Vec<InstalledFont>, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let fonts = crate::win32::fonts::installed_families(locale == "zh-CN")
-            .map_err(|error| format!("Failed to read installed Windows fonts: {error}"))?;
+        let fonts = crate::platform::installed_fonts(locale == "zh-CN")?;
         Ok(fonts
             .into_iter()
             .map(|(family, label)| InstalledFont { family, label })

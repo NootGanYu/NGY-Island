@@ -6,11 +6,11 @@ pub use forecast::WeatherForecast;
 
 use reqwest::{redirect::Policy, Client};
 use serde::{Deserialize, Serialize};
-use std::{
-    sync::mpsc,
-    time::{Duration, SystemTime, UNIX_EPOCH},
-};
+#[cfg(windows)]
+use std::sync::mpsc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::AppHandle;
+#[cfg(windows)]
 use windows::Devices::Geolocation::{GeolocationAccessStatus, Geolocator};
 
 #[derive(Serialize)]
@@ -107,6 +107,7 @@ pub(super) async fn response(request: reqwest::RequestBuilder) -> Result<Vec<u8>
     Ok(data)
 }
 
+#[cfg(windows)]
 async fn main_thread_value<T, F>(app: &AppHandle, callback: F) -> Result<T, String>
 where
     T: Send + 'static,
@@ -124,6 +125,7 @@ where
         .map_err(|error| format!("Windows location request failed: {error}"))
 }
 
+#[cfg(windows)]
 async fn windows_coordinates(app: &AppHandle) -> Result<(f64, f64), String> {
     let access_operation = main_thread_value(app, Geolocator::RequestAccessAsync).await?;
     let access = tokio::time::timeout(Duration::from_secs(10), access_operation)
@@ -371,7 +373,14 @@ fn clean_name(value: Option<&str>, language: &str) -> Option<String> {
         .filter(|part| !part.is_empty());
     let first = variants.next()?;
     let selected = if language == "zh" {
-        crate::win32::chinese::to_simplified(first).unwrap_or_else(|| first.to_string())
+        #[cfg(windows)]
+        {
+            crate::win32::chinese::to_simplified(first).unwrap_or_else(|| first.to_string())
+        }
+        #[cfg(not(windows))]
+        {
+            first.replace('臺', "台").replace('灣', "湾")
+        }
     } else {
         first.to_string()
     };
@@ -614,8 +623,10 @@ pub async fn locate_weather(app: AppHandle, language: String) -> Result<LocatedW
     result
 }
 
+#[cfg(windows)]
 const WINDOWS_LOCATION_BUDGET: Duration = Duration::from_secs(4);
 
+#[cfg(windows)]
 async fn locate(app: &AppHandle, language: &'static str, start: std::time::Instant) -> Result<LocatedWeather, String> {
     // Ask the network in parallel: when Windows location is off or slow, its answer is already here.
     let network = tauri::async_runtime::spawn(ip_weather_location(language));
@@ -641,6 +652,21 @@ async fn locate(app: &AppHandle, language: &'static str, start: std::time::Insta
         format!(
             "Unable to determine your location. Turn on Windows location in Settings and try again. {error}"
         )
+    })?;
+    Ok(LocatedWeather {
+        location,
+        source: "ip".into(),
+    })
+}
+
+#[cfg(not(windows))]
+async fn locate(
+    _app: &AppHandle,
+    language: &'static str,
+    _start: std::time::Instant,
+) -> Result<LocatedWeather, String> {
+    let location = ip_weather_location(language).await.map_err(|error| {
+        format!("Unable to determine your location via network lookup. {error}")
     })?;
     Ok(LocatedWeather {
         location,

@@ -15,6 +15,7 @@ import { installAppLogCapture } from "./features/diagnostics/appLogCapture";
 import { logStartupSettings } from "./features/diagnostics/islandSettings";
 import { restoreConfigBeforeMount } from "./features/config-transfer/bootstrap";
 import { initHolidayOverrides } from "./features/todos/calendar-marks/holidayOverrides";
+import { initPlatformCapabilities } from "./lib/api";
 
 const windowKind = new URLSearchParams(window.location.search).get("window");
 const TranslationWindow = React.lazy(() => import("./windows/translation/TranslationWindow").then((module) => ({ default: module.TranslationWindow })));
@@ -49,6 +50,7 @@ class ScreenshotErrorBoundary extends React.Component<{ children: React.ReactNod
 }
 
 async function mountApp() {
+  await initPlatformCapabilities();
   await restoreConfigBeforeMount();
   await initializeFirstLaunchDefaults(windowKind === null);
   // After config restore so refreshed holiday data survives an import; before the first paint.

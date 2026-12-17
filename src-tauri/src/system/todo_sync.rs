@@ -5,7 +5,6 @@ use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File, OpenOptions},
     io::{Read, Seek, SeekFrom, Write},
-    os::windows::fs::OpenOptionsExt,
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -144,14 +143,8 @@ fn conditional_save(
     }
     let parent = path.parent().ok_or("Invalid todo save folder.")?;
     fs::create_dir_all(parent).map_err(|error| error.to_string())?;
-    // FILE_SHARE_READ only: another editor cannot write or replace between comparison and write.
-    let open = || {
-        OpenOptions::new()
-            .read(true)
-            .write(true)
-            .share_mode(1)
-            .open(path)
-    };
+    // Exclusive write lock: another editor cannot write or replace between comparison and write.
+    let open = || crate::platform::open_read_write_exclusive(path);
     let (mut file, created) = match open() {
         Ok(file) => (file, false),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -161,13 +154,7 @@ fn conditional_save(
                     snapshot: snapshot(path, None)?,
                 });
             }
-            match OpenOptions::new()
-                .read(true)
-                .write(true)
-                .share_mode(1)
-                .create_new(true)
-                .open(path)
-            {
+            match crate::platform::create_new_read_write_exclusive(path) {
                 Ok(file) => (file, true),
                 Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
                     (open().map_err(|error| error.to_string())?, false)

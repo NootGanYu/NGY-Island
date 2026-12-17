@@ -1,7 +1,14 @@
 import { useCallback, useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { getPlatformCapabilities } from "../../lib/platformCapabilities";
 
 const EDITABLE = "input, textarea, select, [contenteditable]:not([contenteditable='false'])";
 const EXCLUDED_FOR_PLAIN_DRAG = `${EDITABLE}, button:not(.island__open-button, .island__agent-light), a, [data-window-drag='false']`;
+
+function isDragModifierHeld(event: Pick<ReactPointerEvent<HTMLElement>, "ctrlKey" | "metaKey">) {
+  return getPlatformCapabilities().os === "macos"
+    ? event.metaKey || event.ctrlKey
+    : event.ctrlKey;
+}
 
 /**
  * Starts a native window drag once the primary pointer moves 3px from where
@@ -20,7 +27,7 @@ export function useWindowDragGesture(disabled: boolean, onWindowDragStart: () =>
     (event: ReactPointerEvent<HTMLElement>) => {
       didDragRef.current = false;
       windowDragRef.current = null;
-      if (event.button !== 0 || disabled || (requireCtrl && !event.ctrlKey)) return;
+      if (event.button !== 0 || disabled || (requireCtrl && !isDragModifierHeld(event))) return;
 
       const target = event.target;
       const excluded = requireCtrl ? EDITABLE : EXCLUDED_FOR_PLAIN_DRAG;
@@ -45,7 +52,7 @@ export function useWindowDragGesture(disabled: boolean, onWindowDragStart: () =>
     (event: ReactPointerEvent<HTMLElement>) => {
       const drag = windowDragRef.current;
       if (!drag || drag.pointerId !== event.pointerId) return;
-      if (disabled || event.buttons !== 1 || (requireCtrl && !event.ctrlKey)) {
+      if (disabled || event.buttons !== 1 || (requireCtrl && !isDragModifierHeld(event))) {
         windowDragRef.current = null;
         if (drag.captureTarget.hasPointerCapture(event.pointerId)) {
           drag.captureTarget.releasePointerCapture(event.pointerId);

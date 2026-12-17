@@ -95,7 +95,8 @@ export async function checkClockWeatherIsland(
     const target = parseFloat(getComputedStyle(island()).getPropertyValue("--collapsed-island-width"));
     check(motion && width() < target - 1 && width() >= baseWidth - 1,
       `打开显示时间后首帧未跳到目标宽度（${baseWidth} → ${width()} → ${target}）`);
-    await settle(80);
+    const growDeadline = performance.now() + 1000;
+    while (width() <= baseWidth + 1 && performance.now() < growDeadline) await settle(20);
     check(width() > baseWidth + 1, "状态位宽度继续随动画增长");
   }
   await settle(450);
@@ -110,11 +111,13 @@ export async function checkClockWeatherIsland(
       `手动窄宽度下天气先隐藏、岛屿不变长，仍只发一次请求（${baseWidth} → ${island().getBoundingClientRect().width}）`);
     const narrowBar = document.querySelector<HTMLElement>(".island__collapsed")!;
     const narrowBox = island().getBoundingClientRect();
-    check(collapsedBarSlots(narrowBar.parentElement!).every(child => {
+    const narrowSlots = collapsedBarSlots(narrowBar.parentElement!);
+    const narrowDebug = `box=${narrowBox.left.toFixed(1)}..${narrowBox.right.toFixed(1)} textSlot=${document.querySelector<HTMLElement>(".island__text-slot")?.getBoundingClientRect().width.toFixed(1)} slots=${narrowSlots.map((c) => `${c.className.split(" ")[0]}:${c.getBoundingClientRect().width.toFixed(1)}`).join(",")}`;
+    check(narrowSlots.every(child => {
       const rect = child.getBoundingClientRect();
       return rect.left >= narrowBox.left + 8 && rect.right <= narrowBox.right - 8;
     }) && textKeepsRoom(),
-    "窄岛与放大字体下所有状态位在岛内，文字保留可读空间");
+    `窄岛与放大字体下所有状态位在岛内，文字保留可读空间 (${narrowDebug})`);
     return;
   }
   check(weather()?.textContent === "23°" && weather()?.querySelector("svg") && clockWeatherMock.requests === 1,

@@ -9,22 +9,27 @@ use std::{
     thread,
     time::Duration,
 };
+#[cfg(windows)]
 use windows::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, WPARAM},
     UI::WindowsAndMessaging::{WM_CLIPBOARDUPDATE, WM_HOTKEY},
 };
 
+#[cfg(windows)]
 use super::hotkey::{
     refresh_registered_hotkey, unregister_current_hotkey, CLIPBOARD_HOTKEY_WINDOW, HOTKEY_ID,
     HOTKEY_REFRESH_MESSAGE,
 };
 use super::service;
+#[cfg(windows)]
 use crate::win32::{
     self,
     message_window::{self, WindowMessages},
 };
 
 const POLL_INTERVAL: Duration = Duration::from_secs(2);
+#[cfg(target_os = "macos")]
+const MACOS_CHANGE_COUNT_POLL_INTERVAL: Duration = Duration::from_millis(750);
 
 static CLIPBOARD_NOTIFY_TX: OnceLock<Mutex<Option<SyncSender<()>>>> = OnceLock::new();
 
@@ -42,24 +47,54 @@ pub(super) fn start_workers() {
         }
     });
 
+    #[cfg(target_os = "macos")]
+    super::hotkey::request_hotkey_refresh();
+
     thread::spawn(|| {
+        #[cfg(windows)]
         if let Err(error) = run_windows_clipboard_listener() {
             eprintln!("clipboard listener fell back to polling only: {error}");
-            let _ = POLL_THREAD.set(thread::current());
-            loop {
-                match service().map(|service| service.is_enabled()) {
-                    Ok(true) => {
-                        thread::sleep(POLL_INTERVAL);
+            run_polling_loop();
+        }
+        #[cfg(not(windows))]
+        run_polling_loop();
+    });
+}
+
+fn run_polling_loop() {
+    let _ = POLL_THREAD.set(thread::current());
+    #[cfg(target_os = "macos")]
+    let mut last_change_count: Option<isize> = None;
+    loop {
+        match service().map(|service| service.is_enabled()) {
+            Ok(true) => {
+                #[cfg(target_os = "macos")]
+                {
+                    thread::sleep(MACOS_CHANGE_COUNT_POLL_INTERVAL);
+                    let count = crate::platform::macos_clipboard::pasteboard_change_count();
+                    if last_change_count != Some(count) {
+                        last_change_count = Some(count);
                         notify_clipboard_changed();
                     }
-                    // History off: no polling until set_settings wakes the thread.
-                    Ok(false) => thread::park(),
-                    // Not loaded yet (or failed to load): look again later.
-                    Err(_) => thread::park_timeout(POLL_INTERVAL),
+                }
+                #[cfg(not(target_os = "macos"))]
+                {
+                    thread::sleep(POLL_INTERVAL);
+                    notify_clipboard_changed();
                 }
             }
+            // History off: no polling until set_settings wakes the thread.
+            Ok(false) => {
+                #[cfg(target_os = "macos")]
+                {
+                    last_change_count = None;
+                }
+                thread::park();
+            }
+            // Not loaded yet (or failed to load): look again later.
+            Err(_) => thread::park_timeout(POLL_INTERVAL),
         }
-    });
+    }
 }
 
 /// The polling fallback's thread, when the listener window could not be created.
@@ -81,6 +116,7 @@ pub(super) fn notify_clipboard_changed() {
     }
 }
 
+#[cfg(windows)]
 fn run_windows_clipboard_listener() -> Result<(), String> {
     let class_name = "ngy-islandClipboardHistoryListener";
     let instance = message_window::module_instance().map_err(|error| error.to_string())?;
@@ -114,8 +150,10 @@ fn run_windows_clipboard_listener() -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(windows)]
 struct ClipboardWindow;
 
+#[cfg(windows)]
 impl WindowMessages for ClipboardWindow {
     fn handle(hwnd: HWND, message: u32, wparam: WPARAM, _: LPARAM) -> Option<LRESULT> {
         if message == WM_CLIPBOARDUPDATE {

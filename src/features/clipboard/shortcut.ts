@@ -1,4 +1,26 @@
-export const DEFAULT_CLIPBOARD_SHORTCUT = "Ctrl+Shift+W";
+import {
+  DEFAULT_CLIPBOARD_SHORTCUT,
+  DEFAULT_TRANSLATION_SHORTCUT,
+  MACOS_DEFAULT_CLIPBOARD_SHORTCUT,
+  MACOS_DEFAULT_TRANSLATION_SHORTCUT,
+  defaultClipboardShortcut,
+  defaultTranslationShortcut,
+  formatShortcutForPlatform,
+  normalizeClipboardShortcut,
+  normalizeShortcutKeyLabel,
+} from "../../utils/shortcutFormat.ts";
+
+export {
+  DEFAULT_CLIPBOARD_SHORTCUT,
+  DEFAULT_TRANSLATION_SHORTCUT,
+  MACOS_DEFAULT_CLIPBOARD_SHORTCUT,
+  MACOS_DEFAULT_TRANSLATION_SHORTCUT,
+  defaultClipboardShortcut,
+  defaultTranslationShortcut,
+  formatShortcutForPlatform,
+  normalizeClipboardShortcut,
+  normalizeShortcutKeyLabel,
+};
 
 export type ShortcutKeyboardEvent = Pick<
   KeyboardEvent,
@@ -42,32 +64,6 @@ export const MODIFIER_KEY_NAMES = new Set([
   "Shift",
 ]);
 
-export function normalizeShortcutKeyLabel(key: string) {
-  // The space key is a single character too; check it before the letter case.
-  if (key === " " || key === "Spacebar") {
-    return "Space";
-  }
-
-  if (key.length === 1) {
-    return key.toUpperCase();
-  }
-
-  switch (key) {
-    case "Escape":
-      return "Esc";
-    case "ArrowUp":
-      return "Up";
-    case "ArrowDown":
-      return "Down";
-    case "ArrowLeft":
-      return "Left";
-    case "ArrowRight":
-      return "Right";
-    default:
-      return key;
-  }
-}
-
 export function buildShortcutFromEvent(event: ShortcutKeyboardEvent) {
   if (MODIFIER_KEY_NAMES.has(event.key)) {
     return null;
@@ -104,52 +100,6 @@ export function buildShortcutFromEvent(event: ShortcutKeyboardEvent) {
   return parts.join("+");
 }
 
-export function normalizeClipboardShortcut(shortcut: string | undefined, fallback = DEFAULT_CLIPBOARD_SHORTCUT) {
-  const text = shortcut?.trim();
-
-  if (!text) {
-    return fallback;
-  }
-
-  const parts = text
-    .split("+")
-    .map((part) => part.trim())
-    .filter(Boolean);
-  const modifiers = new Set<string>();
-  let keyLabel = "";
-
-  for (const part of parts) {
-    const normalized = part.toLowerCase();
-
-    if (normalized === "ctrl" || normalized === "control") {
-      modifiers.add("Ctrl");
-    } else if (normalized === "alt" || normalized === "option") {
-      modifiers.add("Alt");
-    } else if (normalized === "shift") {
-      modifiers.add("Shift");
-    } else if (
-      normalized === "win" ||
-      normalized === "windows" ||
-      normalized === "meta" ||
-      normalized === "cmd" ||
-      normalized === "super"
-    ) {
-      modifiers.add("Win");
-    } else if (!keyLabel) {
-      keyLabel = normalizeShortcutKeyLabel(part);
-    }
-  }
-
-  if (!keyLabel || modifiers.size === 0) {
-    return fallback;
-  }
-
-  return ["Ctrl", "Alt", "Shift", "Win"]
-    .filter((modifier) => modifiers.has(modifier))
-    .concat(keyLabel)
-    .join("+");
-}
-
 export function matchesClipboardShortcut(
   event: KeyboardEvent,
   shortcut: string | undefined,
@@ -174,4 +124,37 @@ export function isEditableTarget(target: EventTarget | null) {
     target instanceof HTMLTextAreaElement ||
     target instanceof HTMLSelectElement
   );
+}
+
+const MACOS_RESERVED_SHORTCUTS = new Set([
+  "Win+Space",
+  "Win+Tab",
+  "Win+Q",
+  "Win+H",
+  "Win+M",
+  "Win+W",
+]);
+
+const WINDOWS_RESERVED_SHORTCUTS = new Set([
+  "Win+L",
+  "Win+D",
+  "Win+Tab",
+  "Alt+Tab",
+  "Alt+F4",
+]);
+
+/** Whether a shortcut is safe and supported on the target OS without colliding with system reservations. */
+export function isShortcutCompatibleWithPlatform(shortcut: string, os = "windows"): boolean {
+  const normalized = normalizeClipboardShortcut(shortcut, "");
+  if (!normalized) return false;
+  if (os === "macos") {
+    if (MACOS_RESERVED_SHORTCUTS.has(normalized)) return false;
+    const parts = normalized.split("+");
+    const key = parts.pop() ?? "";
+    const mods = new Set(parts);
+    // Pure Option+letter/digit types special characters on macOS and breaks text entry.
+    if (mods.size === 1 && mods.has("Alt") && /^[A-Z0-9]$/.test(key)) return false;
+    return true;
+  }
+  return !WINDOWS_RESERVED_SHORTCUTS.has(normalized);
 }

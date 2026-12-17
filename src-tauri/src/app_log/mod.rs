@@ -16,7 +16,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::win32::std_handle::redirect_stderr;
+use crate::platform::redirect_stderr;
 pub(crate) use format::Category;
 
 const APP_LOG_CHANGED_EVENT: &str = "app-log-changed";

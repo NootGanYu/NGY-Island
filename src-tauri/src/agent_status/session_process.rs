@@ -7,9 +7,11 @@ use std::{collections::HashMap, fs, path::Path};
 
 use serde_json::Value;
 
+#[cfg(windows)]
 use crate::win32;
 
 /// Parent links followed at most; real chains are 3-5 long.
+#[cfg_attr(not(windows), allow(dead_code))]
 const MAX_CHAIN: usize = 12;
 
 /// The process of a running session: its id and, when recorded, its start time in 100 ns
@@ -45,20 +47,29 @@ pub(super) fn running_sessions(home_dir: &Path) -> HashMap<String, u32> {
         .filter_map(|entry| fs::read_to_string(entry.path()).ok())
         .filter_map(|text| session_entry(&text))
         .filter(|(_, process)| {
-            let actual = win32::process_times::start_time(process.pid);
-            actual.is_some() && process.started.is_none_or(|started| Some(started) == actual)
+            #[cfg(windows)]
+            {
+                let actual = win32::process_times::start_time(process.pid);
+                actual.is_some() && process.started.is_none_or(|started| Some(started) == actual)
+            }
+            #[cfg(not(windows))]
+            {
+                crate::platform::process_alive(process.pid)
+            }
         })
         .map(|(id, process)| (id, process.pid))
         .collect()
 }
 
 /// The live process of a Claude Code session, or `None` when the session is not running.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) fn find_session_process(home_dir: &Path, session_id: &str) -> Option<u32> {
     running_sessions(home_dir).remove(session_id)
 }
 
 /// `pid` and its ancestors, nearest first. Stops at a missing parent, a cycle, or a parent that
 /// started after its child: that id was reused by a newer process after the real parent exited.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) fn ancestor_chain(
     pid: u32,
     parents: &HashMap<u32, u32>,
@@ -86,9 +97,17 @@ pub(super) fn ancestor_chain(
 
 /// The running session's process and its ancestors, nearest first; empty when the session is
 /// not running or not a Claude Code session.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(super) fn session_process_chain(home_dir: &Path, session_id: &str) -> Vec<u32> {
     let Some(pid) = find_session_process(home_dir, session_id) else {
         return Vec::new();
     };
-    ancestor_chain(pid, &win32::process_tree::parent_process_ids(), win32::process_times::start_time)
+    #[cfg(windows)]
+    {
+        ancestor_chain(pid, &win32::process_tree::parent_process_ids(), win32::process_times::start_time)
+    }
+    #[cfg(not(windows))]
+    {
+        vec![pid]
+    }
 }

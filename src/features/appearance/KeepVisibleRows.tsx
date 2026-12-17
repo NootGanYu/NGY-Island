@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 import { useTranslation } from "../../i18n";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 import { SettingsSliderRow } from "../../components/settings/SettingsSliderRow";
 import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { UNSEEN_BREATHE_SECONDS } from "./settingsLimits";
@@ -11,11 +12,14 @@ export function KeepVisibleRows({ settings, onSettingsChange }: {
   onSettingsChange: (settings: IslandSettings) => void;
 }) {
   const t = useTranslation();
+  const capabilities = usePlatformCapabilities();
   const text = t.settings.keepVisible;
   const fields = ["keepVisibleWhileAgentRunning", "keepVisibleWhileLyrics", "keepVisibleWhileUnseenMessages",
     "breatheTuckedLineForUnseen", "keepVisibleWhileTodoRunning"] as const;
   // Message settings also apply outside idle tucking: browser auto-tuck and a manually tucked line.
-  return fields.filter((field) => settings.autoTuck || field === "keepVisibleWhileUnseenMessages" || field === "breatheTuckedLineForUnseen")
+  return fields.filter((field) =>
+    (capabilities.mediaControl || field !== "keepVisibleWhileLyrics")
+    && (settings.autoTuck || field === "keepVisibleWhileUnseenMessages" || field === "breatheTuckedLineForUnseen"))
     .map((field) => (
       <Fragment key={field}>
         <SettingsToggleRow indent title={text[field]} checked={settings[field]}

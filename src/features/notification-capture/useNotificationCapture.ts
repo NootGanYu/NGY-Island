@@ -1,9 +1,12 @@
 import { useEffect } from "react";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 import { getCaptured, listenCaptureChanged } from "./api";
 import { playCaptureSound } from "./captureSound";
 
 export function useNotificationCapture() {
+  const supported = usePlatformCapabilities().notificationCapture;
   useEffect(() => {
+    if (!supported) return;
     let cancelled = false;
     let off: (() => void) | undefined;
     let newestAt = Date.now();
@@ -18,5 +21,5 @@ export function useNotificationCapture() {
       else off = unlisten;
     }).catch(() => {});
     return () => { cancelled = true; off?.(); };
-  }, []);
+  }, [supported]);
 }

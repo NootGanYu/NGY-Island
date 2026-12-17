@@ -4,19 +4,19 @@
 //! pane with the title Claude Code set; `wezterm cli activate-pane` brings one forward, after
 //! which its window carries the session's title.
 
-use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use serde::Deserialize;
 
 use super::title::only_tab_titled;
-use crate::system::CREATE_NO_WINDOW;
+#[cfg(windows)]
 use crate::win32;
 
 pub(super) const WEZTERM_APP: &str = "wezterm-gui";
+#[cfg(windows)]
 const GUI_EXE: &str = "wezterm-gui.exe";
-const CLI_EXE: &str = "wezterm.exe";
+const CLI_EXE: &str = if cfg!(windows) { "wezterm.exe" } else { "wezterm" };
 
 #[derive(Debug, Deserialize)]
 struct Pane {
@@ -28,14 +28,26 @@ struct Pane {
 fn cli_beside(gui_exe: Option<&Path>) -> Option<PathBuf> {
     let gui = match gui_exe {
         Some(path) => path.to_path_buf(),
-        None => PathBuf::from(win32::process::running_executable(&[GUI_EXE])?),
+        None => {
+            #[cfg(windows)]
+            {
+                PathBuf::from(win32::process::running_executable(&[GUI_EXE])?)
+            }
+            #[cfg(not(windows))]
+            {
+                return None;
+            }
+        }
     };
     let cli = gui.with_file_name(CLI_EXE);
     cli.is_file().then_some(cli)
 }
 
 fn run(cli: &Path, args: &[&str]) -> Option<Vec<u8>> {
-    let output = Command::new(cli).args(args).creation_flags(CREATE_NO_WINDOW).output().ok()?;
+    let mut command = Command::new(cli);
+    command.args(args);
+    crate::platform::configure_background_command(&mut command);
+    let output = command.output().ok()?;
     output.status.success().then_some(output.stdout)
 }
 

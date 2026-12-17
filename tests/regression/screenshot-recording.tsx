@@ -120,7 +120,8 @@ await wait();
 check(resizes === resizesBeforeFullscreen, "entering video fullscreen preview does not shrink the window with panel resize");
 Object.defineProperty(document, "fullscreenElement", { value: null, configurable: true });
 await act(async () => { document.dispatchEvent(new Event("fullscreenchange")); });
-await wait();
+const resizeDeadline = performance.now() + 2000;
+while (resizes <= resizesBeforeFullscreen && performance.now() < resizeDeadline) await wait();
 check(resizes > resizesBeforeFullscreen, "exiting video fullscreen preview restores the compact panel size");
 const shelfCheckbox = () => panel()?.querySelector<HTMLInputElement>(".recording-panel__shelf-option input[type='checkbox']");
 check(shelfCheckbox()?.checked === true && shelfCheckbox()?.disabled === false && !panel()?.querySelector(".recording-panel__shelf-hint"),

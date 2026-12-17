@@ -8,6 +8,7 @@ import { FIRST_LAUNCH_SETTINGS } from "../../src/features/appearance/index.ts";
 import { loadSettings, migrateMusicPageStyle } from "../../src/features/appearance/storage.ts";
 import * as defaults from "../../src/features/onboarding/defaults.ts";
 import * as storage from "../../src/features/onboarding/storage.ts";
+import { MACOS_V1_PLATFORM_CAPABILITIES, WINDOWS_PLATFORM_CAPABILITIES } from "../../src/lib/platformCapabilities.ts";
 import { migrateLegacyStorage, legacyStorageKey } from "../../src/shared/storage/legacyMigration.ts";
 import { applyConfigStorage } from "../../src/features/config-transfer/storage.ts";
 
@@ -99,9 +100,10 @@ const startupSource = ts.transpileModule(
   { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
 ).outputText;
 
-function startup({ tauri = true, failNative = false } = {}) {
+function startup({ tauri = true, failNative = false, os = "windows" } = {}) {
   const calls = [], firstLaunch = [], errors = [], exports = {};
   let tail = Promise.resolve();
+  const caps = os === "macos" ? MACOS_V1_PLATFORM_CAPABILITIES : WINDOWS_PLATFORM_CAPABILITIES;
   const mocks = {
     "@tauri-apps/api/core": { isTauri: () => tauri },
     "../../features/appearance/storage.ts": { migrateMusicPageStyle },
@@ -113,6 +115,7 @@ function startup({ tauri = true, failNative = false } = {}) {
     "../../features/onboarding/firstLaunch.ts": { captureFirstLaunch: value => firstLaunch.push(value) },
     "../../features/onboarding/defaults.ts": defaults,
     "../../features/onboarding/storage.ts": storage,
+    "../../lib/platformCapabilities.ts": { getPlatformCapabilities: () => caps },
   };
   runInNewContext(startupSource, {
     exports, require: name => {
@@ -173,4 +176,13 @@ test("the empty shell can receive the original Windows UI without losing its pre
   assert.equal(data.get("fly-island-shell.preferences.v1"), "preserved");
   assert.equal(data.get("fly-island-settings-legacy-ui"), "true");
   assert.equal(data.has("fly-island-native-plugins"), false);
+});
+
+test("macOS fresh profile uses non-conflicting macOS default shortcuts", async () => {
+  const data = memoryStorage();
+  const app = startup({ os: "macos" });
+  await app.initialize(true);
+  assert.equal(JSON.parse(data.get("fly-island-translation-settings")).shortcut, "Ctrl+Alt+F");
+  assert.deepEqual(app.calls[0], ["clipboard", defaults.firstLaunchClipboardForPlatform("macos")]);
+  assert.equal(app.calls[0][1].shortcut, "Ctrl+Alt+V");
 });

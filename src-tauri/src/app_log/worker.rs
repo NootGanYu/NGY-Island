@@ -8,7 +8,7 @@ use std::{
 };
 
 use super::{file::{self, LogFile}, format::{self, Category}};
-use crate::win32::std_handle::local_timestamp;
+use crate::platform::local_timestamp;
 
 const RING_LIMIT: usize = 2_000;
 const REPEAT_WINDOW: Duration = Duration::from_secs(3);

@@ -1,3 +1,13 @@
+#[cfg(not(windows))]
+fn main() {}
+
+#[cfg(windows)]
+fn main() -> std::process::ExitCode {
+    windows_only::main()
+}
+
+#[cfg(windows)]
+mod windows_only {
 use serde::Serialize;
 use serde_json::json;
 use std::{
@@ -25,7 +35,7 @@ struct NotificationSummary {
     has_body: bool,
 }
 
-fn main() -> ExitCode {
+pub fn main() -> ExitCode {
     match run() {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::from(2),
@@ -152,4 +162,5 @@ fn read(listener: &UserNotificationListener) -> Result<Vec<NotificationSummary>,
         });
     }
     Ok(summaries)
+}
 }

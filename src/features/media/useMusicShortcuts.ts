@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 import { setMediaShortcuts } from "./api";
 import { loadMusicShortcuts, MUSIC_SHORTCUTS_SAVED_EVENT, MUSIC_SHORTCUTS_STORAGE_KEY, saveMusicShortcuts } from "./storage";
 import type { MusicShortcuts } from "./shortcuts";
@@ -27,10 +28,12 @@ export function useMusicShortcuts() {
 
 /** Runs even when the island is collapsed, tucked or hidden and Settings was never opened. */
 export function useMusicShortcutRegistration(enabled: boolean, target?: string) {
+  const capabilities = usePlatformCapabilities();
   const [shortcuts] = useMusicShortcuts();
   const { playPause, previous, next } = shortcuts;
   useEffect(() => {
+    if (!capabilities.mediaControl) return;
     void setMediaShortcuts(enabled, { playPause, previous, next }, target)
       .catch((error) => console.error("Failed to update music shortcuts", error));
-  }, [enabled, playPause, previous, next, target]);
+  }, [capabilities.mediaControl, enabled, playPause, previous, next, target]);
 }

@@ -1,7 +1,7 @@
 .collapsed-clock {
   flex: 0 0 auto;
   display: inline-block;
-  width: 5ch;
+  width: 2.75em;
   color: var(--task-text-color);
   font-size: var(--island-text-size-display);
   font-weight: var(--island-text-weight);

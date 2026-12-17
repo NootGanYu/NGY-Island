@@ -626,7 +626,10 @@ fn hooks_state_matches_what_the_installers_write() {
         codex_hooks_state(Some(&current), running, status, None),
         HookInstallState::Current
     );
+    #[cfg(windows)]
     let old = current.replace(" codex\\\"", " codex capture\\\"");
+    #[cfg(not(windows))]
+    let old = current.replace(" codex\"", " codex capture\"");
     assert_ne!(old, current);
     assert_eq!(
         codex_hooks_state(Some(&old), running, status, None),
@@ -847,8 +850,14 @@ fn a_claude_session_gone_from_its_registry_is_no_longer_running() {
     let registry = home.join(".claude").join("sessions");
     fs::create_dir_all(&registry).unwrap();
     let pid = std::process::id();
-    let started = crate::win32::process_times::start_time(pid).unwrap();
-    fs::write(registry.join(format!("{pid}.json")), json!({"pid": pid, "sessionId": "live", "procStart": started.to_string()}).to_string()).unwrap();
+    #[cfg(windows)]
+    let started_record = {
+        let started = crate::win32::process_times::start_time(pid).unwrap();
+        json!({"pid": pid, "sessionId": "live", "procStart": started.to_string()}).to_string()
+    };
+    #[cfg(not(windows))]
+    let started_record = json!({"pid": pid, "sessionId": "live"}).to_string();
+    fs::write(registry.join(format!("{pid}.json")), started_record).unwrap();
     // Registered and alive: running. Not registered: ended, unless its file changed just now.
     assert_eq!(
         phases(),
@@ -996,9 +1005,15 @@ fn orca_terminal_records_name_their_session() {
     assert!(!is_terminal_handle("9654c145"));
     assert_eq!(record_session_id("\u{feff}{\"session_id\":\"s1\",\"source\":\"resume\"}"), Some("s1".to_string()));
     assert_eq!(record_session_id("{\"session_id\":\"\"}"), None);
+    #[cfg(windows)]
     assert_eq!(
         cli_path(Path::new(r"C:\Apps\orca\Orca.exe")),
         PathBuf::from(r"C:\Apps\orca\resources\bin\orca.exe")
+    );
+    #[cfg(not(windows))]
+    assert_eq!(
+        cli_path(Path::new("/Applications/Orca/Orca")),
+        PathBuf::from("/Applications/Orca/resources/bin/orca.exe")
     );
 
     let app_dir = std::env::temp_dir().join(format!("fly-island-orca-records-{}", std::process::id()));
@@ -1069,6 +1084,7 @@ fn a_session_with_a_broken_parent_chain_finds_its_host_in_its_environment() {
     assert_eq!(host_from_env(env(&[]), |_| None), None);
 }
 
+#[cfg(windows)]
 #[test]
 fn host_icons_are_only_read_from_existing_executables() {
     use super::host_icon::{icon_data_url, is_icon_source};
@@ -1299,6 +1315,7 @@ fn windows_terminal_tabs_are_picked_by_the_session_title() {
     assert_eq!(only_tab_titled(&[], "设置界面完善思路"), None);
 }
 
+#[cfg(windows)]
 #[test]
 fn tab_selection_gives_up_on_a_window_that_does_not_exist() {
     use windows::Win32::Foundation::HWND;
@@ -1367,16 +1384,28 @@ fn session_records_name_a_live_process_and_its_tab() {
     assert!(same_start(None, Some(1)) && !same_start(Some(1), None));
 
     let me = std::process::id();
-    let started = crate::win32::process_times::start_time(me).expect("own start time");
-    let record = parse(&format!(
-        "\u{feff}{{\"provider\":\"codex\",\"source\":\"clear\",\"pid\":{me},\"pidStarted\":{started},\"orcaHandle\":\"term_ab-12\",\"wtSession\":null,\"endedAt\":5,\"endReason\":\"clear\"}}"
-    ))
-    .expect("record");
-    // Ended by /clear, but the process carries on under the new session id.
-    assert_eq!(record.live_pid(), Some(me));
-    assert_eq!(record.orca_handle().as_deref(), Some("term_ab-12"));
-    let reused = parse(&format!("{{\"pid\":{me},\"pidStarted\":{}}}", started + 1_000_000)).expect("record");
-    assert_eq!(reused.live_pid(), None);
+    #[cfg(windows)]
+    {
+        let started = crate::win32::process_times::start_time(me).expect("own start time");
+        let record = parse(&format!(
+            "\u{feff}{{\"provider\":\"codex\",\"source\":\"clear\",\"pid\":{me},\"pidStarted\":{started},\"orcaHandle\":\"term_ab-12\",\"wtSession\":null,\"endedAt\":5,\"endReason\":\"clear\"}}"
+        ))
+        .expect("record");
+        // Ended by /clear, but the process carries on under the new session id.
+        assert_eq!(record.live_pid(), Some(me));
+        assert_eq!(record.orca_handle().as_deref(), Some("term_ab-12"));
+        let reused = parse(&format!("{{\"pid\":{me},\"pidStarted\":{}}}", started + 1_000_000)).expect("record");
+        assert_eq!(reused.live_pid(), None);
+    }
+    #[cfg(not(windows))]
+    {
+        let record = parse(&format!(
+            "\u{feff}{{\"provider\":\"codex\",\"source\":\"clear\",\"pid\":{me},\"orcaHandle\":\"term_ab-12\",\"wtSession\":null,\"endedAt\":5,\"endReason\":\"clear\"}}"
+        ))
+        .expect("record");
+        assert_eq!(record.live_pid(), Some(me));
+        assert_eq!(record.orca_handle().as_deref(), Some("term_ab-12"));
+    }
     assert_eq!(parse("{\"orcaHandle\":\"x & calc\"}").and_then(|record| record.orca_handle()), None);
 
     let app_dir = std::env::temp_dir().join(format!("fly-island-records-{}", std::process::id()));
@@ -1612,7 +1641,11 @@ fn a_symlinked_file_is_not_written() {
     let link = dir.join("link.md");
     std::fs::write(&target, "old").unwrap();
     // Creating symlinks needs Developer Mode or an elevated process on Windows.
-    if std::os::windows::fs::symlink_file(&target, &link).is_err() {
+    #[cfg(windows)]
+    let linked = std::os::windows::fs::symlink_file(&target, &link);
+    #[cfg(unix)]
+    let linked = std::os::unix::fs::symlink(&target, &link);
+    if linked.is_err() {
         let _ = std::fs::remove_file(&target);
         let _ = std::fs::remove_dir(&dir);
         return;
