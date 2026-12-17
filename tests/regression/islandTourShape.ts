@@ -59,3 +59,9 @@ export async function waitForDockFocus(settle: (ms: number) => Promise<void>, do
   }
   return { dock, fitsPreference: fits(dock) };
 }
+
+/** Whether the island's own height/width/radius transition is still running. */
+export function islandShapeRunning() {
+  return document.querySelector<HTMLElement>(".island")!.getAnimations().some((animation) =>
+    animation instanceof CSSTransition && ["width", "height", "border-radius"].includes(animation.transitionProperty) && animation.playState === "running");
+}

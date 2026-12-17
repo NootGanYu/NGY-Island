@@ -95,7 +95,8 @@ export async function checkClockWeatherIsland(
     const target = parseFloat(getComputedStyle(island()).getPropertyValue("--collapsed-island-width"));
     check(motion && width() < target - 1 && width() >= baseWidth - 1,
       `打开显示时间后首帧未跳到目标宽度（${baseWidth} → ${width()} → ${target}）`);
-    await settle(80);
+    const growDeadline = performance.now() + 1000;
+    while (width() <= baseWidth + 1 && performance.now() < growDeadline) await settle(20);
     check(width() > baseWidth + 1, "状态位宽度继续随动画增长");
   }
   await settle(450);

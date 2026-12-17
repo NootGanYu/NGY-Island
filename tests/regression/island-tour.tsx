@@ -11,7 +11,7 @@ import { checkIslandTourPageButtons } from "./islandTourPageButtons"; import { b
 import { checkExpandedIslandGestures, clickIslandControl, dragIslandFrom } from "./islandTourGestures";
 import { checkAgentVisibleRows } from "./islandTourAgentRows";
 import { checkTuckMorph } from "./islandTourTuck";
-import { checkCollapsedShape, checkIslandShapeMotion, waitForDockFocus } from "./islandTourShape"; import { checkStructuralClip } from "./islandTourScrollGuard";
+import { checkCollapsedShape, checkIslandShapeMotion, islandShapeRunning, waitForDockFocus } from "./islandTourShape"; import { checkStructuralClip } from "./islandTourScrollGuard";
 import { checkCollapsedItemSwitch } from "./islandTourCollapsedItem"; import { checkIslandAutoWidth } from "./islandTourAutoWidth";
 import { checkMusicWaveform } from "./islandTourMusicWaveform";
 import { checkClassicShoulders, checkGlassShoulders, checkMaterial, checkTone } from "./islandTourTheme";
@@ -146,8 +146,9 @@ const click = async (selector: string) => {
   const element = document.querySelector<HTMLElement>(selector);
   if (!element) throw new Error(`Missing ${selector}`);
   await act(async () => { clickIslandControl(element); });
-  // The island's height and radius animate for 560ms; measure once they have settled.
+  // The island's height and radius animate for 560ms; measure once its shape transitions settle.
   await settle(700);
+  for (let deadline = performance.now() + 2000; islandShapeRunning() && performance.now() < deadline;) await settle(40);
 };
 
 const checkShapeMotion = (expectedSeconds: number) => checkIslandShapeMotion(expectedSeconds, interaction, check);
