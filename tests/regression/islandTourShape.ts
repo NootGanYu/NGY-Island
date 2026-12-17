@@ -45,3 +45,17 @@ export function checkCollapsedShape(capsule: boolean, { island, expectedHeight, 
   check(interaction.marginY === 8 && interaction.collapsedCornerRadius === expectedHeight / 2,
     "胶囊悬在顶边下方 8px，原生点击范围同样是药丸");
 }
+
+/** Waits for the focused page capsule to finish its dock motion on slow runners. */
+export async function waitForDockFocus(settle: (ms: number) => Promise<void>, dot: HTMLElement, reduceMotion: boolean) {
+  const fits = (dock: DOMMatrixReadOnly) => reduceMotion ? dock.a === 1 && dock.f === 0 : dock.a > 1.3 && dock.f < -2;
+  let dock = new DOMMatrixReadOnly(getComputedStyle(dot, "::before").transform);
+  let tipOpacity = getComputedStyle(dot, "::after").opacity;
+  const deadline = performance.now() + 2000;
+  while ((!fits(dock) || tipOpacity !== "1") && performance.now() < deadline) {
+    await settle(30);
+    dock = new DOMMatrixReadOnly(getComputedStyle(dot, "::before").transform);
+    tipOpacity = getComputedStyle(dot, "::after").opacity;
+  }
+  return { dock, fitsPreference: fits(dock) };
+}

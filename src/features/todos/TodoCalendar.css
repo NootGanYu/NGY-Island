@@ -52,7 +52,7 @@
   flex: 1;
   overflow: hidden;
   color: var(--text-1);
-  font-size: min(18px, calc(16px * var(--island-font-scale, 1)));
+  font-size: min(17px, calc(16px * var(--island-font-scale, 1)));
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;

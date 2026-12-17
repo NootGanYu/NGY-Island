@@ -108,7 +108,8 @@ try {
   check(button("始终允许")?.title.includes("Bash(pnpm test:regression:*)"), "有建议规则时显示「始终允许」，提示里写出规则");
   const collapsedHeight = approvals!.cardHeight;
   await click(preview);
-  await wait(50);
+  const cardHeightDeadline = performance.now() + 2000;
+  while (approvals!.cardHeight <= collapsedHeight && performance.now() < cardHeightDeadline) await wait(25);
   check(approvals!.cardHeight > collapsedHeight, `点开命令后卡片变高，岛屿跟着变（${collapsedHeight} → ${approvals!.cardHeight}px）`);
 
   check(button("允许")?.disabled, "卡片出现后 0.5 秒内按钮不可点");
