@@ -14,6 +14,8 @@ export async function checkNotificationAppDropdown(panel: HTMLElement, check: (o
   await act(async () => trigger.scrollIntoView({ block: "end" }));
   await act(async () => { trigger.focus({ preventScroll: true }); trigger.click(); await wait(); });
   const menu = panel.querySelector<HTMLElement>(`[role=listbox][aria-label="${t.captureAdd}"]`)!;
+  const menuDeadline = performance.now() + 1500;
+  while (menu.getAnimations().some((animation) => animation.playState === "running") && performance.now() < menuDeadline) await act(wait);
   const bounds = panel.getBoundingClientRect(), list = menu.getBoundingClientRect();
   check(list.left >= bounds.left - 2 && list.right <= bounds.right + 2 && list.top >= bounds.top - 2 && list.bottom <= bounds.bottom + 2,
     `Notification app menu fits the scroll pane in both axes beside the sidebar (${(list.left - bounds.left).toFixed(1)}, ${(bounds.right - list.right).toFixed(1)}, ${(list.top - bounds.top).toFixed(1)}, ${(bounds.bottom - list.bottom).toFixed(1)})`);

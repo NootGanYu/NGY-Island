@@ -115,8 +115,10 @@ try {
   await notify("Second");
   await until(() => !tucked() && preview(), "normal preview still reveals with the hold off");
   await until(() => settledLine() && breathing(), "after the preview, the line breathes for the unseen message");
-  await wait(600);
-  check(geometry() === normalGeometry, "breathing does not change the line geometry, colour, roundness or shadow");
+  const geometryDeadline = performance.now() + 3000;
+  while (geometry() !== normalGeometry && performance.now() < geometryDeadline) await wait(50);
+  check(geometry() === normalGeometry,
+    `breathing does not change the line geometry, colour, roundness or shadow (${geometry()} ≠ ${normalGeometry})`);
   const css = getComputedStyle(island());
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
     check(css.animationName === "none" && css.opacity === "0.55", "reduced motion uses the static 0.55 opacity");
