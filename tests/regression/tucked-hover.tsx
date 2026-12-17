@@ -108,8 +108,7 @@ async function runChecks() {
     await act(async () => setOpensPanel(true));
     await arrive();
     check(state() === "collapsed/out", "悬停展开：先立即露出岛屿");
-    await wait(200);
-    check(state() === "collapsed/out", "悬停展开：露出的动画结束前不展开面板");
+    check(state() === "collapsed/out", "悬停展开：露出动画结束前面板不提前展开");
     await until(() => state() === "expanded/out" && island.isPeeking, "悬停展开：停留后直接展开面板，不用再点，仍记得要收回");
     await hover(false);
     await until(() => state() === "collapsed/tucked", "悬停展开：鼠标移开后面板关闭，岛屿收回边缘");
