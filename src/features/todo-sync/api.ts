@@ -1,0 +1,57 @@
+import { invoke } from "@tauri-apps/api/core";
+
+export const DEFAULT_TODO_SYNC_SERVER_URL = "https://fbkjsj.cn/ngy-sync";
+
+export type TodoSyncSessionInfo = {
+  serverUrl: string;
+  email: string;
+  userId: number;
+};
+
+export type TodoSyncFetchResult = {
+  changed: boolean;
+  revision: number;
+  updatedAt: number | null;
+  data: unknown | null;
+};
+
+export type TodoSyncPushResult = {
+  status: "saved" | "conflict";
+  revision: number;
+  updatedAt: number | null;
+  data?: unknown;
+};
+
+export function todoSyncStatus() {
+  return invoke<TodoSyncSessionInfo | null>("todo_sync_status");
+}
+
+export function todoSyncRegister(
+  serverUrl: string,
+  email: string,
+  password: string,
+  inviteCode: string,
+) {
+  return invoke<TodoSyncSessionInfo>("todo_sync_register", {
+    serverUrl,
+    email,
+    password,
+    inviteCode,
+  });
+}
+
+export function todoSyncLogin(serverUrl: string, email: string, password: string) {
+  return invoke<TodoSyncSessionInfo>("todo_sync_login", { serverUrl, email, password });
+}
+
+export function todoSyncLogout() {
+  return invoke<void>("todo_sync_logout");
+}
+
+export function todoSyncFetch(sinceRevision: number) {
+  return invoke<TodoSyncFetchResult>("todo_sync_fetch", { sinceRevision });
+}
+
+export function todoSyncPush(baseRevision: number, data: unknown) {
+  return invoke<TodoSyncPushResult>("todo_sync_push", { baseRevision, data });
+}

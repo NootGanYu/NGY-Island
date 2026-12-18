@@ -1,0 +1,177 @@
+//! Cross-device todo sync: keyring session plus HTTPS calls to the self-hosted service.
+//! Text data is stored on the server; HTTPS protects transport.
+
+mod client;
+mod session;
+
+use serde::Serialize;
+
+use session::{SessionInfo, StoredSession};
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TodoSyncFetchResult {
+    pub changed: bool,
+    pub revision: u64,
+    pub updated_at: Option<i64>,
+    pub data: Option<serde_json::Value>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TodoSyncPushResult {
+    pub status: &'static str,
+    pub revision: u64,
+    pub updated_at: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub data: Option<serde_json::Value>,
+}
+
+async fn load_session() -> Result<Option<StoredSession>, String> {
+    tauri::async_runtime::spawn_blocking(session::read_session)
+        .await
+        .map_err(|_| "todo-sync:storage".to_string())?
+}
+
+async fn store_session(session: StoredSession) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || session::write_session(&session))
+        .await
+        .map_err(|_| "todo-sync:storage".to_string())?
+}
+
+async fn clear_session() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(session::delete_session)
+        .await
+        .map_err(|_| "todo-sync:storage".to_string())?
+}
+
+async fn require_session() -> Result<StoredSession, String> {
+    load_session()
+        .await?
+        .ok_or_else(|| "todo-sync:not_signed_in".to_string())
+}
+
+async fn clear_invalid_session() {
+    let _ = clear_session().await;
+}
+
+#[tauri::command]
+pub async fn todo_sync_status() -> Result<Option<SessionInfo>, String> {
+    Ok(load_session().await?.map(|session| session.info()))
+}
+
+#[tauri::command]
+pub async fn todo_sync_register(
+    server_url: String,
+    email: String,
+    password: String,
+    invite_code: String,
+) -> Result<SessionInfo, String> {
+    let base_url = client::normalize_server_url(&server_url)?;
+    let http = client::http_client()?;
+    let auth = client::register(http, &base_url, email.trim(), &password, &invite_code).await?;
+    let session = StoredSession {
+        server_url: base_url,
+        email: auth.email,
+        user_id: auth.user_id,
+        token: auth.token,
+    };
+    let info = session.info();
+    store_session(session).await?;
+    Ok(info)
+}
+
+#[tauri::command]
+pub async fn todo_sync_login(
+    server_url: String,
+    email: String,
+    password: String,
+) -> Result<SessionInfo, String> {
+    let base_url = client::normalize_server_url(&server_url)?;
+    let http = client::http_client()?;
+    let auth = client::login(http, &base_url, email.trim(), &password).await?;
+    let session = StoredSession {
+        server_url: base_url,
+        email: auth.email,
+        user_id: auth.user_id,
+        token: auth.token,
+    };
+    let info = session.info();
+    store_session(session).await?;
+    Ok(info)
+}
+
+#[tauri::command]
+pub async fn todo_sync_logout() -> Result<(), String> {
+    let session = load_session().await.ok().flatten();
+    // Drop local credentials first so logout still works offline and in-flight sync stops.
+    clear_session().await?;
+    if let Some(session) = session {
+        if let Ok(http) = client::http_client() {
+            tauri::async_runtime::spawn(async move {
+                let _ = client::logout(http, &session).await;
+            });
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn todo_sync_fetch(since_revision: u64) -> Result<TodoSyncFetchResult, String> {
+    let session = require_session().await?;
+    let http = client::http_client()?;
+    match client::fetch(http, &session, since_revision).await {
+        Ok(result) => Ok(TodoSyncFetchResult {
+            changed: result.changed,
+            revision: result.revision,
+            updated_at: result.updated_at,
+            data: result.data,
+        }),
+        Err(error) => {
+            if error == "todo-sync:unauthorized" {
+                clear_invalid_session().await;
+            }
+            Err(error)
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn todo_sync_push(
+    base_revision: u64,
+    data: serde_json::Value,
+) -> Result<TodoSyncPushResult, String> {
+    let session = require_session().await?;
+    let http = client::http_client()?;
+    match client::push(http, &session, base_revision, data).await {
+        Ok(client::PushResponse::Saved {
+            revision,
+            updated_at,
+        }) => Ok(TodoSyncPushResult {
+            status: "saved",
+            revision,
+            updated_at: Some(updated_at),
+            data: None,
+        }),
+        Ok(client::PushResponse::Conflict {
+            revision,
+            updated_at,
+            data,
+        }) => Ok(TodoSyncPushResult {
+            status: "conflict",
+            revision,
+            updated_at,
+            data: Some(data),
+        }),
+        Err(error) => {
+            if error == "todo-sync:unauthorized" {
+                clear_invalid_session().await;
+            }
+            Err(error)
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "tests.rs"]
+mod tests;

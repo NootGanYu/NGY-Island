@@ -18,6 +18,7 @@ import { checkGroups } from "./settingsGroups";
 import { checkTodoRotation } from "./settingsTodoRotation";
 import { checkTodoIcons } from "./settingsTodoIcons";
 import { checkTodoFileSync } from "./settingsTodoFileSync";
+import { checkTodoSync } from "./settingsTodoSync";
 import { checkMessagePreview } from "./settingsMessagePreview";
 import { checkNotificationAppDropdown } from "./settingsNotificationAppDropdown";
 import { checkMusicShortcuts } from "./settingsMusicShortcuts";
@@ -44,7 +45,7 @@ if (automated) prepareColorRegression();
 prepareClockWeatherSettings(query.has("clockWeather"), automated);
 localStorage.setItem("fly-island-save-directory", "");
 localStorage.setItem("fly-island-translation-settings", JSON.stringify({ provider: "siliconflow" })); // has a model field, unlike keyless MyMemory
-localStorage.removeItem("fly-island-todo-file-sync"); localStorage.setItem("fly-island-qq-notification-access-requested", "true");
+localStorage.removeItem("fly-island-todo-file-sync"); localStorage.removeItem("fly-island-todo-sync"); localStorage.removeItem("fly-island-todo-sync-state"); localStorage.removeItem("fly-island-todo-sync-baseline"); localStorage.removeItem("fly-island-todo-sync-pending"); localStorage.removeItem("fly-island-todo-sync-future"); localStorage.removeItem("fly-island-todo-sync-request"); localStorage.removeItem("fly-island-todo-sync-session"); localStorage.setItem("fly-island-qq-notification-access-requested", "true");
 // Other pages in the same run leave their own agent settings behind; start from the defaults.
 localStorage.removeItem("fly-island-agent-approval");
 localStorage.removeItem("fly-island-agent-sounds");
@@ -111,10 +112,11 @@ if (!automated) {
         await checkTodoIcons(panel, check);
         await checkTodoRotation(panel, check);
         await checkTodoFileSync(panel, check);
+        await checkTodoSync(panel, check);
       }
       // General: game notices, classic settings icons, and +3 unseen-message controls (hold, breathe, cycle); appearance +3 open and collapsed corners; clipboard +1 storage folder.
       // Todos has two icon rows (built-in, custom SVG); appearance adds one maximum-count/list row.
-      const maxRows = category === "agents" ? 16 : category === "general" ? 24 : category === "appearance" ? 30 : category === "clipboard" ? 12 : category === "todos" ? 11 : category === "music" ? 12 : 8;
+      const maxRows = category === "agents" ? 16 : category === "general" ? 24 : category === "appearance" ? 30 : category === "clipboard" ? 12 : category === "todos" ? 20 : category === "music" ? 12 : 8;
       if (category === "clipboard") check([...panel.querySelectorAll("label")].some((label) =>
         label.textContent === "悬停时预览完整内容" && label.control?.matches('[role="switch"]:not(:checked)')),
       "Clipboard hover preview defaults off in settings");

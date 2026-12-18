@@ -25,6 +25,7 @@ pub(crate) mod platform_capabilities;
 mod fullscreen_hold;
 pub(crate) mod theme_file;
 pub(crate) mod startup;
+pub(crate) mod todo_cloud_sync;
 pub(crate) mod todo_export;
 pub(crate) mod todo_icon;
 pub(crate) mod todo_sync;
@@ -52,6 +53,12 @@ macro_rules! tauri_commands {
             crate::system::todo_export::save_todo_markdown,
             crate::system::todo_export::get_default_todo_save_directory,
             crate::system::todo_icon::save_todo_icon_template,
+            crate::system::todo_cloud_sync::todo_sync_status,
+            crate::system::todo_cloud_sync::todo_sync_register,
+            crate::system::todo_cloud_sync::todo_sync_login,
+            crate::system::todo_cloud_sync::todo_sync_logout,
+            crate::system::todo_cloud_sync::todo_sync_fetch,
+            crate::system::todo_cloud_sync::todo_sync_push,
             crate::system::todo_sync::read_todo_markdown,
             crate::system::todo_sync::save_todo_markdown_if_unchanged,
             crate::system::folder_dialog::pick_folder,

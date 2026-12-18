@@ -5,6 +5,7 @@ import { createTodoId, loadLastSavedSignature, saveLastSavedSignature } from "./
 import { baselineFromSignature, createTodoMarkdownSync, type TodoSyncLocal } from "./todoMarkdownSync";
 import type { DailyTodoDocument } from "./mergeDailyMarkdown";
 import { useTodoFileSyncSetting } from "./useTodoFileSyncSetting";
+import { notebookIsEditing } from "./notebookEditing.ts";
 
 type FileSyncOptions = DailyTodoDocument & {
   date: string;
@@ -12,12 +13,6 @@ type FileSyncOptions = DailyTodoDocument & {
   onImport: (document: DailyTodoDocument) => void;
   onSaved: (document: DailyTodoDocument, path: string) => void;
 };
-
-/** Editing is kept local to the notebook; sampling the focused editor also protects note typing. */
-function notebookIsEditing() {
-  return Boolean(document.querySelector(".todo-title-input, .todo-item--dragging"))
-    || Boolean(document.activeElement?.matches(".daily-note, .todo-form input"));
-}
 
 export function useTodoFileSync(options: FileSyncOptions) {
   const { enabled } = useTodoFileSyncSetting();

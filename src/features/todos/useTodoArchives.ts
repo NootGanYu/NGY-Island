@@ -46,5 +46,5 @@ export function useTodoArchives() {
     saveTodoArchives(archives);
   }, [archives]);
 
-  return { archives, upsertArchive, updateArchiveNote };
+  return { archives, setArchives, upsertArchive, updateArchiveNote };
 }

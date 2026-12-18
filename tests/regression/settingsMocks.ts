@@ -20,6 +20,9 @@ export function setMockPlatformCapabilities(next: PlatformCapabilities) {
 let revision = 0;
 export const commands: string[] = [];
 export const todoIconTemplate = { location: null as string | null };
+let todoSyncSession: { serverUrl: string; email: string; userId: number } | null = null;
+export const todoSyncCalls: { command: string; args: Record<string, unknown> }[] = [];
+export function setMockTodoSyncSession(next: { serverUrl: string; email: string; userId: number } | null) { todoSyncSession = next; }
 let workbuddy: WorkbuddyState = { status: "signedOut" };
 export async function setMockWorkbuddy(state: WorkbuddyState) {
   workbuddy = state;
@@ -94,6 +97,19 @@ mockIPC((command, payload) => {
     case "set_media_shortcuts": mediaShortcutCalls.push({ enabled: Boolean(args.enabled), shortcuts: args.shortcuts as MusicShortcuts }); return null;
     case "set_launch_at_startup": return null;
     case "get_default_todo_save_directory": return "";
+    case "todo_sync_status": return todoSyncSession;
+    case "todo_sync_login":
+    case "todo_sync_register":
+      todoSyncCalls.push({ command, args });
+      todoSyncSession = {
+        serverUrl: String(args.serverUrl ?? "").replace(/\/+$/, ""),
+        email: String(args.email ?? ""),
+        userId: 7,
+      };
+      return todoSyncSession;
+    case "todo_sync_logout": todoSyncSession = null; return null;
+    case "todo_sync_fetch": return { changed: false, revision: 0, updatedAt: null, data: null };
+    case "todo_sync_push": return { status: "saved", revision: 1, updatedAt: Date.now() };
     case "save_todo_icon_template": return todoIconTemplate.location;
     case "get_clipboard_history": return { settings: clipboardSettings, items: [] };
     case "set_clipboard_history_settings":

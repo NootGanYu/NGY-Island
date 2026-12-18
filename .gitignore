@@ -43,3 +43,11 @@ src-tauri/tauri.release.conf.json
 *.vsix
 /artifacts/plugins/
 /plugins/**/target/
+
+# Self-hosted sync service build output, runtime data and local secrets.
+sync-server/target
+sync-server/deploy/data
+sync-server/deploy/.env
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

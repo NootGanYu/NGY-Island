@@ -4,6 +4,7 @@ import { sortScheduledTodos, splitDueTodos, toTodoItems } from "./schedule";
 import { createTodoId, loadScheduledTodos, saveScheduledTodos } from "./storage";
 import type { ScheduledTodo, TodoItem } from "./types";
 import { normalizeReminderAt } from "./scheduledReminder";
+import { addScheduledTombstones } from "../todo-sync/storage.ts";
 
 /**
  * Todos planned for later days. Once the list on screen is today's list, every
@@ -31,6 +32,7 @@ export function useScheduledTodos(
       return;
     }
 
+    addScheduledTombstones(due.map((todo) => todo.id));
     setScheduledTodos(later);
     // Ids are kept, so a repeated run cannot add the same todo twice.
     setTodos((currentTodos) => [
@@ -46,6 +48,7 @@ export function useScheduledTodos(
   }, []);
 
   const deleteScheduledTodo = useCallback((id: string) => {
+    addScheduledTombstones([id]);
     setScheduledTodos((current) => current.filter((todo) => todo.id !== id));
   }, []);
 
