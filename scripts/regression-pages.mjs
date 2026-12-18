@@ -171,6 +171,7 @@ export const PAGES = [
   "settings-sync.html",
   "todo-edit.html",
   "todo-file-sync.html",
+  "todo-cloud-sync.html",
   "todo-date-picker.html",
   "todo-date-picker.html?lang=en&scale=1.2&theme=light",
   "todo-rotation.html",

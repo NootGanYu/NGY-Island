@@ -82,16 +82,40 @@ jobs:
       - name: Clippy
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 
+  sync-server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: sync-server
+
+      - name: Sync server tests
+        run: cargo test --manifest-path sync-server/Cargo.toml
+
+      - name: Sync server clippy
+        run: cargo clippy --manifest-path sync-server/Cargo.toml --all-targets -- -D warnings
+
   # Preserve the exact `check` check-run name expected by branch protection and release-gate.mjs.
   check:
     name: check
-    needs: [check-platform]
+    needs: [check-platform, sync-server]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Verify all platform checks passed
+      - name: Verify all checks passed
         run: |
           if [ "${{ needs.check-platform.result }}" != "success" ]; then
             echo "Platform check matrix finished with result: ${{ needs.check-platform.result }}" >&2
+            exit 1
+          fi
+          if [ "${{ needs.sync-server.result }}" != "success" ]; then
+            echo "Sync server checks finished with result: ${{ needs.sync-server.result }}" >&2
             exit 1
           fi

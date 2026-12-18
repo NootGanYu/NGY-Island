@@ -6,6 +6,23 @@ Windows 下本分支的漫游数据位于 `%APPDATA%\com.ngyisland.shell.dev`，
 
 `fly-island-native-plugins` 中的 `base-*` 标识记录基础插件的安装状态。启用状态以原模块设置和原生服务为准。模块已开启时卡片始终显示已安装，停用卡片保留安装记录，卸载会关闭功能并移除记录。安装和卸载沿用原版开关的行为。
 
+## 跨设备待办同步（2026-12-17）
+
+可选的内置远程同步（设置 → 待办 → 跨设备同步，默认关闭），只同步待办、每日笔记、计划待办和归档历史。详见 [todo-sync.md](../todo-sync.md) 与 [contracts.md](contracts.md)。
+
+| 数据 | 位置 / 格式 | 负责模块 |
+|---|---|---|
+| 同步开关 | `fly-island-todo-sync`，仅字符串 `"true"` 开启；DOM 事件 `fly-island-todo-sync-changed` 与跨窗口 `storage` 事件 | `features/todo-sync/storage.ts`、`useTodoCloudSync.ts` |
+| 同步状态与时间 | `fly-island-todo-sync-state`：`{ status, lastSyncedAt, errorCode, conflicted? }`；事件 `fly-island-todo-sync-state-changed` | 同上；设置页 `TodoSyncSettingsSection.tsx` 只读展示 |
+| 合并基线 | `fly-island-todo-sync-baseline`：`{ accountKey: "serverUrl#userId", revision, snapshot }`；按账号隔离，退出登录清理 | `features/todo-sync/storage.ts`、`syncEngine.ts` |
+| 应用远端前恢复日志 | `fly-island-todo-sync-pending`：`{ accountKey, snapshot }`；启动/下次同步先幂等重放再合并，成功后删除 | `syncEngine.ts`、`useTodoCloudSync.ts` |
+| 未来日期文档 | `fly-island-todo-sync-future`：`{ "YYYY-MM-DD": { todos, dailyNote } }`；晚于本机今天的远端日期暂存于此，不进历史列表，跨天时与结转待办按 id 合并 | `useTodos.ts`、`applySnapshot.ts` |
+| 计划待办墓碑 | `fly-island-todo-sync-tombstones`：本机显式记录的计划待办 id 数组（到期迁移与删除），首次同步也写入 `removed.scheduled` | `useScheduledTodos.ts`、`features/todo-sync/storage.ts`、`snapshot.ts` |
+| 手动同步 / 登录态信号 | `fly-island-todo-sync-request`、`fly-island-todo-sync-session` 的 nonce 字符串；对应 DOM 事件 `fly-island-todo-sync-requested` / `fly-island-todo-sync-session-changed` | `features/todo-sync/storage.ts`、`TodoSyncSettingsSection.tsx` |
+| 登录会话 | 系统凭据库（Windows 凭据管理器 / macOS Keychain），service `com.ngyisland.shell.dev.todo-sync`，account `session`，JSON `{ serverUrl, email, userId, token }`；密码与邀请码不落盘；前端只拿到 `{ serverUrl, email, userId }` | `src-tauri/src/system/todo_cloud_sync/session.rs` |
+| 服务端数据 | 服务端 SQLite（`sync_docs` 每用户一行：revision、updated_at、data JSON；`users` 存 Argon2id 密码哈希；`sessions` 存令牌 SHA-256 与过期时间）；默认容器路径 `/data/ngy-sync.sqlite` | `sync-server/` |
+| 服务端备份 | `/data/backups/ngy-sync-YYYY-MM-DD.sqlite`（SQLite 在线备份，cron 保留 14 天） | `sync-server` 二进制 `backup` 子命令 + `sync-server/deploy/backup.sh` |
+
 ## 新用户默认偏好（2026-11-27）
 
 `features/onboarding/` 保存本机确认的偏好快照；`appearance/settingsDefaults.ts` 的 `FIRST_LAUNCH_SETTINGS` 保存岛屿配置。仅在配置恢复、更名迁移完成后且 WebView 中没有任何 `fly-island-` 或尚未迁移成功的旧应用键时写入。已有任意应用键（包括损坏的设置、只有语言或待办的旧配置）即跳过，不补写旧配置的缺失字段；`DEFAULT_SETTINGS` 与 normalize 回退保持原样。

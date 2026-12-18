@@ -11,6 +11,10 @@ import { useTodoSaving } from "./useTodoSaving";
 import { normalizeReminderAt, reminderAt } from "./scheduledReminder";
 import { useAgentTodoSync } from "./useAgentTodoSync";
 import { useScheduledReminders } from "./useScheduledReminders";
+import { mergeCarriedWithFuture } from "../todo-sync/applySnapshot.ts";
+import { loadSyncFutureDays, saveSyncFutureDays } from "../todo-sync/storage.ts";
+import type { FutureDays } from "../todo-sync/types.ts";
+import { useTodoCloudSync } from "../todo-sync/useTodoCloudSync.ts";
 
 const DEFAULT_TODO_PAGE: TodoPageMode = "calendar";
 
@@ -73,9 +77,13 @@ export function useTodos({
   const [dailyNote, setDailyNote] = useState(loadDailyNote);
   const [currentTodoDate, setCurrentTodoDate] =
     useState<string>(loadCurrentTodoDate);
-  const { archives, upsertArchive, updateArchiveNote } = useTodoArchives();
+  const { archives, setArchives, upsertArchive, updateArchiveNote } = useTodoArchives();
   const { scheduledTodos, setScheduledTodos, scheduleTodo, deleteScheduledTodo } =
     useScheduledTodos(currentTodoDate, setTodos);
+  const [futureDays, setFutureDays] = useState<FutureDays>(loadSyncFutureDays);
+  useEffect(() => {
+    saveSyncFutureDays(futureDays);
+  }, [futureDays]);
   useAgentTodoSync({
     enabled: agentSyncEnabled, date: currentTodoDate, reminders: scheduledReminders,
     todos, scheduled: scheduledTodos, setTodos, setScheduledTodos,
@@ -84,6 +92,13 @@ export function useTodos({
   const [draftDate, setDraftDate] = useState<string | null>(null);
   const draftTodo = list.draftTodo;
   const addListTodo = list.addTodo;
+  // External writers (Markdown import and cloud sync) share one serial queue.
+  const externalWriteQueueRef = useRef<Promise<unknown>>(Promise.resolve());
+  const enqueueExternalWrite = useCallback(<T>(task: () => T | Promise<T>): Promise<T> => {
+    const run = externalWriteQueueRef.current.then(task);
+    externalWriteQueueRef.current = run.then(() => undefined, () => undefined);
+    return run;
+  }, []);
 
   const addTodo = useCallback((time?: string) => {
     const title = draftTodo.trim();
@@ -98,9 +113,11 @@ export function useTodos({
     setDraftDate(null);
   }, [addListTodo, currentTodoDate, draftDate, draftTodo, scheduleTodo, scheduledReminders, setDraftTodo]);
   const importMarkdown = useCallback((document: { todos: TodoItem[]; dailyNote: string }) => {
-    setTodos(document.todos);
-    setDailyNote(document.dailyNote);
-  }, [setTodos]);
+    void enqueueExternalWrite(() => {
+      setTodos(document.todos);
+      setDailyNote(document.dailyNote);
+    });
+  }, [enqueueExternalWrite, setTodos]);
   const { saveDirectory, saveState, saveTodosToDisk, saveTodayTodos, fileSyncEnabled } =
     useTodoSaving({
       currentTodoDate,
@@ -146,14 +163,24 @@ export function useTodos({
 
   const startDay = useCallback(
     (nextDate: string, carriedTodos: TodoItem[]) => {
-      setTodos(carriedTodos);
-      setDailyNote("");
-      setActiveTodoIds((ids) => ids.filter((id) => list.timers.some((timer) => timer.todoId === id) && carriedTodos.some((todo) => todo.id === id)));
+      const future = futureDays[nextDate];
+      const mergedDay = mergeCarriedWithFuture(carriedTodos, future);
+      setTodos(mergedDay.todos);
+      setDailyNote(mergedDay.dailyNote);
+      if (future) {
+        setFutureDays((current) => {
+          if (!(nextDate in current)) return current;
+          const next = { ...current };
+          delete next[nextDate];
+          return next;
+        });
+      }
+      setActiveTodoIds((ids) => ids.filter((id) => list.timers.some((timer) => timer.todoId === id) && mergedDay.todos.some((todo) => todo.id === id)));
       setCurrentTodoDate(nextDate);
       // On startup an overdue timer can open its actions before yesterday's archive finishes.
       if (alertDate.current !== nextDate) setTodoPageMode(DEFAULT_TODO_PAGE);
     },
-    [list.timers, setActiveTodoIds, setTodos],
+    [futureDays, list.timers, setActiveTodoIds, setTodos],
   );
 
   useTodoRollover({
@@ -176,6 +203,21 @@ export function useTodos({
   useEffect(() => {
     saveCurrentTodoDate(currentTodoDate);
   }, [currentTodoDate]);
+
+  useTodoCloudSync({
+    currentDate: currentTodoDate,
+    todos,
+    dailyNote,
+    archives,
+    futureDays,
+    scheduledTodos,
+    setTodos,
+    setDailyNote,
+    setArchives,
+    setScheduledTodos,
+    setFutureDays,
+    enqueueExternalWrite,
+  });
 
   return {
     todos,

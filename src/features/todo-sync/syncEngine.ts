@@ -1,0 +1,214 @@
+import { mergeSnapshots } from "./merge.ts";
+import {
+  emptySnapshot,
+  parseRemoteSnapshot,
+  snapshotsEqual,
+  type TodoSyncSnapshot,
+} from "./types.ts";
+
+export type SyncFetchResult = {
+  changed: boolean;
+  revision: number;
+  updatedAt: number | null;
+  data: unknown | null;
+};
+
+export type SyncPushResult = {
+  status: "saved" | "conflict";
+  revision: number;
+  updatedAt: number | null;
+  data?: unknown;
+};
+
+export type SyncTransport = {
+  fetch: (sinceRevision: number) => Promise<SyncFetchResult>;
+  push: (baseRevision: number, data: TodoSyncSnapshot) => Promise<SyncPushResult>;
+};
+
+export type SyncBaseline = {
+  accountKey: string;
+  revision: number;
+  snapshot: TodoSyncSnapshot;
+};
+
+export type SyncPending = {
+  accountKey: string;
+  snapshot: TodoSyncSnapshot;
+};
+
+export type SyncEngineDeps = {
+  accountKey: string;
+  transport: SyncTransport;
+  buildLocal: (base: TodoSyncSnapshot | null) => TodoSyncSnapshot;
+  apply: (snapshot: TodoSyncSnapshot) => Promise<boolean>;
+  loadBaseline: () => SyncBaseline | null;
+  saveBaseline: (baseline: SyncBaseline) => boolean;
+  loadPending: () => SyncPending | null;
+  savePending: (pending: SyncPending) => boolean;
+  clearPending: () => void;
+  isEditing?: () => boolean;
+  isCancelled?: () => boolean;
+  maxPushAttempts?: number;
+};
+
+export type SyncRunResult =
+  | { status: "synced"; revision: number; conflicted: boolean }
+  | { status: "unchanged"; revision: number; conflicted: boolean }
+  | { status: "deferred" }
+  | { status: "error"; errorCode: string };
+
+function errorCodeOf(error: unknown): string {
+  const message = error instanceof Error
+    ? error.message
+    : typeof error === "string"
+      ? error
+      : "";
+  return message.startsWith("todo-sync:") ? message : "todo-sync:response";
+}
+
+type FinalizeResult =
+  | { kind: "done"; applied: boolean; conflicted: boolean }
+  | { kind: "deferred" }
+  | { kind: "error"; errorCode: string };
+
+function cancelledResult(): FinalizeResult {
+  return { kind: "error", errorCode: "todo-sync:cancelled" };
+}
+
+function cancelledRun(): SyncRunResult {
+  return { status: "error", errorCode: "todo-sync:cancelled" };
+}
+
+async function finalizeLocal(
+  deps: SyncEngineDeps,
+  baseSnapshot: TodoSyncSnapshot | null,
+  capturedLocal: TodoSyncSnapshot,
+  serverSnapshot: TodoSyncSnapshot,
+  revision: number,
+  conflicted: boolean,
+): Promise<FinalizeResult> {
+  const latestLocal = deps.buildLocal(baseSnapshot);
+  let target = serverSnapshot;
+  let nextConflicted = conflicted;
+  if (!snapshotsEqual(latestLocal, capturedLocal)) {
+    const followUp = mergeSnapshots(baseSnapshot, latestLocal, serverSnapshot, true);
+    target = followUp.snapshot;
+    nextConflicted = nextConflicted || followUp.conflicted;
+  }
+  let applied = false;
+  if (!snapshotsEqual(target, latestLocal)) {
+    if (deps.isEditing?.()) return { kind: "deferred" };
+    if (deps.isCancelled?.()) return cancelledResult();
+    if (!deps.savePending({ accountKey: deps.accountKey, snapshot: target })) {
+      return { kind: "error", errorCode: "todo-sync:storage" };
+    }
+    const stored = await deps.apply(target);
+    if (deps.isCancelled?.()) return cancelledResult();
+    if (!stored) {
+      return { kind: "error", errorCode: "todo-sync:storage" };
+    }
+    applied = true;
+  }
+  if (deps.isCancelled?.()) return cancelledResult();
+  if (!deps.saveBaseline({
+    accountKey: deps.accountKey,
+    revision,
+    snapshot: serverSnapshot,
+  })) {
+    return { kind: "error", errorCode: "todo-sync:storage" };
+  }
+  deps.clearPending();
+  return { kind: "done", applied, conflicted: nextConflicted };
+}
+
+/** Runs one serialized sync pass: fetch, three-way merge, optional push with conflict retries. */
+export async function runTodoSync(deps: SyncEngineDeps): Promise<SyncRunResult> {
+  const maxAttempts = Math.max(1, deps.maxPushAttempts ?? 3);
+  const cancelled = () => Boolean(deps.isCancelled?.());
+  try {
+    if (cancelled()) return cancelledRun();
+    const pending = deps.loadPending();
+    if (pending) {
+      if (pending.accountKey === deps.accountKey) {
+        if (deps.isEditing?.()) return { status: "deferred" };
+        const stored = await deps.apply(pending.snapshot);
+        if (cancelled()) return cancelledRun();
+        if (!stored) return { status: "error", errorCode: "todo-sync:storage" };
+      }
+      deps.clearPending();
+    }
+    const loaded = deps.loadBaseline();
+    const baseline = loaded && loaded.accountKey === deps.accountKey ? loaded : null;
+    const baseSnapshot = baseline?.snapshot ?? null;
+    const knownRevision = baseline?.revision ?? 0;
+    const fetched = await deps.transport.fetch(knownRevision);
+    if (cancelled()) return cancelledRun();
+    let remoteSnapshot: TodoSyncSnapshot;
+    let revision: number;
+    let remoteChanged = false;
+    if (fetched.changed) {
+      if (fetched.data == null) throw new Error("todo-sync:response");
+      remoteSnapshot = parseRemoteSnapshot(fetched.data);
+      revision = fetched.revision;
+      remoteChanged = true;
+    } else {
+      remoteSnapshot = baseSnapshot ?? emptySnapshot();
+      revision = fetched.revision;
+    }
+    let conflicted = false;
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      if (cancelled()) return cancelledRun();
+      const localSnapshot = deps.buildLocal(baseSnapshot);
+      const merged = mergeSnapshots(baseSnapshot, localSnapshot, remoteSnapshot, true);
+      conflicted = conflicted || merged.conflicted;
+      const mergedSnapshot = merged.snapshot;
+      if (snapshotsEqual(mergedSnapshot, remoteSnapshot)) {
+        const finalized = await finalizeLocal(
+          deps,
+          baseSnapshot,
+          localSnapshot,
+          mergedSnapshot,
+          revision,
+          conflicted,
+        );
+        if (finalized.kind === "deferred") return { status: "deferred" };
+        if (finalized.kind === "error") return { status: "error", errorCode: finalized.errorCode };
+        const changed = remoteChanged
+          || finalized.applied
+          || !snapshotsEqual(localSnapshot, mergedSnapshot);
+        return {
+          status: changed ? "synced" : "unchanged",
+          revision,
+          conflicted: finalized.conflicted,
+        };
+      }
+      const pushed = await deps.transport.push(revision, mergedSnapshot);
+      if (cancelled()) return cancelledRun();
+      if (pushed.status === "saved") {
+        const finalized = await finalizeLocal(
+          deps,
+          baseSnapshot,
+          localSnapshot,
+          mergedSnapshot,
+          pushed.revision,
+          conflicted,
+        );
+        if (finalized.kind === "deferred") return { status: "deferred" };
+        if (finalized.kind === "error") return { status: "error", errorCode: finalized.errorCode };
+        return {
+          status: "synced",
+          revision: pushed.revision,
+          conflicted: finalized.conflicted,
+        };
+      }
+      revision = pushed.revision;
+      remoteSnapshot = pushed.data == null
+        ? emptySnapshot()
+        : parseRemoteSnapshot(pushed.data);
+      remoteChanged = true;
+    }
+    return { status: "error", errorCode: "todo-sync:conflict" };
+  } catch (error) {
+    return { status: "error", errorCode: errorCodeOf(error) };
+  }
+}

@@ -43,7 +43,7 @@ export function loadScheduledTodos(): ScheduledTodo[] {
 }
 
 export function saveScheduledTodos(todos: ScheduledTodo[]) {
-  writeString(SCHEDULED_TODOS_STORAGE_KEY, JSON.stringify(todos));
+  return writeString(SCHEDULED_TODOS_STORAGE_KEY, JSON.stringify(todos));
 }
 
 export function loadTodos(): TodoItem[] {
@@ -150,7 +150,7 @@ export function hasStoredSaveDirectory() {
 }
 
 export function saveTodos(todos: TodoItem[]) {
-  writeString(TODOS_STORAGE_KEY, JSON.stringify(withoutUpdateTodo(todos)));
+  return writeString(TODOS_STORAGE_KEY, JSON.stringify(withoutUpdateTodo(todos)));
 }
 
 export function saveActiveTodoId(activeTodoId: string | null) {
@@ -163,7 +163,7 @@ export function saveActiveTodoId(activeTodoId: string | null) {
 }
 
 export function saveDailyNote(dailyNote: string) {
-  writeString(DAILY_NOTE_STORAGE_KEY, dailyNote);
+  return writeString(DAILY_NOTE_STORAGE_KEY, dailyNote);
 }
 
 export function saveCurrentTodoDate(date: string) {
@@ -171,7 +171,7 @@ export function saveCurrentTodoDate(date: string) {
 }
 
 export function saveTodoArchives(archives: TodoArchive[]) {
-  writeString(TODO_ARCHIVE_STORAGE_KEY, JSON.stringify(archives.map((archive) => ({ ...archive, todos: withoutUpdateTodo(archive.todos) }))));
+  return writeString(TODO_ARCHIVE_STORAGE_KEY, JSON.stringify(archives.map((archive) => ({ ...archive, todos: withoutUpdateTodo(archive.todos) }))));
 }
 
 export function loadLastSavedSignature() {
@@ -183,7 +183,7 @@ export function saveLastSavedSignature(signature: string) {
 }
 
 export function clearLastSavedSignature() {
-  removeItem(TODO_LAST_SAVED_SIGNATURE_STORAGE_KEY);
+  return removeItem(TODO_LAST_SAVED_SIGNATURE_STORAGE_KEY);
 }
 
 const AGENT_BASELINE_KEY = "fly-island-agent-todo-baseline";

@@ -8,6 +8,7 @@ import { TODO_ROTATION_SECONDS, TODO_SCROLL_SPEED, TODO_VISIBLE_ROWS } from "../
 import type { IslandSettings } from "../../features/appearance/types";
 import { SavePathSettingsSection } from "../../features/todos/SavePathSettingsSection";
 import { TodoIconSettingsRows } from "../../features/todos/icons/TodoIconSettingsRows";
+import { TodoSyncSettingsSection } from "../../features/todo-sync/TodoSyncSettingsSection";
 import type { useSaveDirectorySetting } from "../../features/todos/useSaveDirectorySetting";
 import { useTranslation } from "../../i18n";
 import { ModuleSwitchSection } from "./ModuleSwitchSection";
@@ -117,6 +118,7 @@ export function TodosSettingsPage({
         onSaveDirectory={saveDirectory.onSaveDirectory}
         onPickDirectory={saveDirectory.onPickDirectory}
       />
+      <TodoSyncSettingsSection />
     </>
   );
 }
