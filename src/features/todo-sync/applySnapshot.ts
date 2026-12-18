@@ -46,6 +46,7 @@ export function snapshotTargets(
   const archives: TodoArchive[] = [];
   for (const [date, day] of Object.entries(snapshot.days)) {
     if (date >= currentDate) continue;
+    if (day.todos.length === 0 && !day.dailyNote.trim()) continue;
     const prior = existing.get(date);
     archives.push({
       date,

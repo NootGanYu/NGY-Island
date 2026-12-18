@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { collectCalendarNotes, collectCalendarTodos, collectNoteHistory, dayDots, dayHeading, getMonthGrid, monthOf, relativeDay, shiftMonth } from "../../src/features/todos/calendar.ts";
+import { collectCalendarNotes, collectCalendarTodos, collectNoteHistory, dayDots, dayHeading, getMonthGrid, monthOf, relativeDay, removeArchivedTodo, shiftMonth } from "../../src/features/todos/calendar.ts";
 import { en, zhCN } from "../../src/i18n/sections/notebook.ts";
 
 const todo = (id, title, completed = false, extra = {}) => ({ id, title, completed, createdAt: 0, ...extra });
@@ -81,4 +81,24 @@ test("note history and calendar notes collect non-empty archived and current dai
   assert.equal(notes.get("2026-11-08"), "Earlier note");
   assert.equal(notes.get("2026-11-11"), "Today note");
   assert.equal(notes.has("2026-11-09"), false);
+});
+
+test("removeArchivedTodo deletes a past todo and drops empty archives without notes", () => {
+  const archives = [
+    archive("2026-11-10", [todo("a", "A"), todo("b", "B", true)]),
+    archive("2026-11-09", [todo("c", "C")], "Kept note"),
+    archive("2026-11-08", [todo("d", "D", true)]),
+  ];
+  const afterOne = removeArchivedTodo(archives, "2026-11-10", "a", 123);
+  assert.deepEqual(afterOne[0].todos.map((item) => item.id), ["b"]);
+  assert.equal(afterOne[0].savedAt, 123);
+
+  const afterNoted = removeArchivedTodo(afterOne, "2026-11-09", "c", 456);
+  const notedDay = afterNoted.find((entry) => entry.date === "2026-11-09");
+  assert.deepEqual(notedDay?.todos, []);
+  assert.equal(notedDay?.dailyNote, "Kept note");
+  assert.equal(notedDay?.savedAt, 456);
+
+  const afterEmpty = removeArchivedTodo(afterNoted, "2026-11-08", "d", 789);
+  assert.equal(afterEmpty.some((entry) => entry.date === "2026-11-08"), false);
 });

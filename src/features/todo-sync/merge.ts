@@ -169,6 +169,10 @@ function mergeScheduled(
   };
 }
 
+function isEmptyDay(day: SyncDay | undefined) {
+  return Boolean(day && day.todos.length === 0 && !day.dailyNote.trim());
+}
+
 function tombstoneMap(sources: Array<SyncRemoved | undefined>) {
   const days = new Map<string, Set<string>>();
   const scheduled = new Set<string>();
@@ -351,10 +355,14 @@ export function mergeSnapshots(
   const filteredDays: Record<string, SyncDay> = {};
   for (const [date, day] of Object.entries(days)) {
     const dead = new Set(canonical.days[date] ?? []);
-    filteredDays[date] = {
-      todos: day.todos.filter((todo) => !dead.has(todo.id)),
-      dailyNote: day.dailyNote,
-    };
+    const todos = day.todos.filter((todo) => !dead.has(todo.id));
+    // Drop days emptied by deletion instead of leaving an empty archive behind;
+    // an empty day kept by a side's current date stays so snapshots converge.
+    if (todos.length === 0 && !day.dailyNote.trim()
+      && !isEmptyDay(local.days[date]) && !isEmptyDay(remote.days[date])) {
+      continue;
+    }
+    filteredDays[date] = { todos, dailyNote: day.dailyNote };
   }
   const deadScheduled = new Set(canonical.scheduled);
   return {

@@ -620,6 +620,7 @@ const es: Translations = {
     scheduledCount: (count) => `${count} programado`,
     noScheduled: "Nada programado para más tarde",
     deleteScheduled: (title) => `Eliminar tarea programada: ${title}`,
+    deleteArchived: (title) => `Eliminar tarea anterior: ${title}`,
     dayToday: "hoy",
     dayYesterday: "ayer",
     dayTomorrow: "mañana",

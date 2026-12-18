@@ -34,6 +34,7 @@ ngy-island 的内置待办同步：登录同一个自建账号后，Windows 与 
   - `title`、`completed`、`remindAt`、`createdAt`、整日 `dailyNote` 按 base/local/remote 字段合并；`remindAt` 清空也算变化；冲突时保留本机值（`preferLocal`，即最后成功提交者胜出）并显示冲突提示。
   - 顺序按三方变化合并；双方都重排且不同则冲突并保留本机顺序。
   - 没有 baseline 的首次同步按日期和 id 取并集，不把缺失当作删除。
+  - 合并和应用回本地时丢弃既无待办也无笔记且不是本机当前日的空日期，删除历史某日最后一条待办后不会在同步中重建空归档。
   - 提交成功后 baseline 保存服务器刚接受的结果（含 revision），另一台设备下次拉取时以 baseline 为基准接受胜者，避免来回抖动。
 - 远端内容应用回本地时：今日待办/笔记写回现有 state 并清除旧保存签名（现有自动保存或 Markdown 文件同步会重新写盘、恢复 `savedToDisk`）；归档保留本机 `savedToDisk/filePath`；计划待办按 id 合并，到期迁移继续走 `useScheduledTodos`。
 - 编辑中（标题输入、拖拽、每日笔记/输入框聚焦）暂缓应用远端变更，2 秒后重试；纯本地修改仍可上传。

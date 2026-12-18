@@ -134,3 +134,27 @@ export function collectCalendarNotes({
   if (todayNote) notes.set(currentDate, todayNote);
   return notes;
 }
+
+/** Removes one todo from an archived day, dropping the archive when neither todos nor daily note remain. */
+export function removeArchivedTodo(
+  archives: readonly TodoArchive[],
+  date: string,
+  todoId: string,
+  now: number = Date.now(),
+): TodoArchive[] {
+  const next: TodoArchive[] = [];
+  for (const archive of archives) {
+    if (archive.date !== date) {
+      next.push(archive);
+      continue;
+    }
+    const todos = archive.todos.filter((item) => item.id !== todoId);
+    if (todos.length === archive.todos.length) {
+      next.push(archive);
+      continue;
+    }
+    if (todos.length === 0 && !archive.dailyNote.trim()) continue;
+    next.push({ ...archive, todos, savedAt: now });
+  }
+  return next;
+}

@@ -26,6 +26,7 @@ export type NotebookText = {
   scheduledCount: (count: number) => string;
   noScheduled: string;
   deleteScheduled: (title: string) => string;
+  deleteArchived: (title: string) => string;
   dayToday: string;
   dayYesterday: string;
   dayTomorrow: string;
@@ -82,6 +83,7 @@ export const zhCN: NotebookText = {
   scheduledCount: (count) => `${count} 项已安排`,
   noScheduled: "以后还没有安排",
   deleteScheduled: (title) => `删除已安排的待办：${title}`,
+  deleteArchived: (title) => `删除历史待办：${title}`,
   dayToday: "今天",
   dayYesterday: "昨天",
   dayTomorrow: "明天",
@@ -134,6 +136,7 @@ export const en: NotebookText = {
   scheduledCount: (count) => `${count} scheduled`,
   noScheduled: "Nothing scheduled for later",
   deleteScheduled: (title) => `Delete scheduled task: ${title}`,
+  deleteArchived: (title) => `Delete past task: ${title}`,
   dayToday: "Today",
   dayYesterday: "Yesterday",
   dayTomorrow: "Tomorrow",

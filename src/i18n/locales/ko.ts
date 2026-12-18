@@ -620,6 +620,7 @@ const ko: Translations = {
     scheduledCount: (count) => `${count} 예정`,
     noScheduled: "나중에 예정된 것이 없습니다.",
     deleteScheduled: (title) => `예약된 작업 삭제: ${title}`,
+    deleteArchived: (title) => `이전 작업 삭제: ${title}`,
     dayToday: "오늘",
     dayYesterday: "어제",
     dayTomorrow: "내일",

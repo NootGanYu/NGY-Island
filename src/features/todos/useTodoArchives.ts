@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { removeArchivedTodo } from "./calendar";
 import { loadTodoArchives, saveTodoArchives } from "./storage";
 import type { TodoArchive, TodoItem } from "./types";
 
@@ -42,9 +43,13 @@ export function useTodoArchives() {
     );
   }, []);
 
+  const deleteArchivedTodo = useCallback((date: string, todoId: string) => {
+    setArchives((currentArchives) => removeArchivedTodo(currentArchives, date, todoId));
+  }, []);
+
   useEffect(() => {
     saveTodoArchives(archives);
   }, [archives]);
 
-  return { archives, setArchives, upsertArchive, updateArchiveNote };
+  return { archives, setArchives, upsertArchive, updateArchiveNote, deleteArchivedTodo };
 }

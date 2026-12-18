@@ -620,6 +620,7 @@ const ja: Translations = {
     scheduledCount: (count) => `${count}予定`,
     noScheduled: "その後の予定は何もありません",
     deleteScheduled: (title) => `スケジュールされたタスクを削除: ${title}`,
+    deleteArchived: (title) => `過去のタスクを削除: ${title}`,
     dayToday: "今日",
     dayYesterday: "昨日",
     dayTomorrow: "明日",

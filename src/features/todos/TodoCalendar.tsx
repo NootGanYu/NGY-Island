@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Check, ChevronLeft, ChevronRight, CornerUpLeft, Plus, Trash2 } from "lucide-react";
 import { useLocale, useTranslation } from "../../i18n";
 import { dayDots, dayHeading, getMonthGrid, monthOf, shiftMonth, type CalendarTodo } from "./calendar";
@@ -17,6 +17,7 @@ export function TodoCalendar({
   scheduledReminders = false,
   onAddTodoForDay,
   onDeleteScheduled,
+  onDeleteArchived,
 }: {
   today: string;
   dayTodos: Map<string, CalendarTodo[]>;
@@ -24,6 +25,7 @@ export function TodoCalendar({
   scheduledReminders?: boolean;
   onAddTodoForDay: (title: string, date: string, time?: string) => void;
   onDeleteScheduled: (id: string) => void;
+  onDeleteArchived?: (date: string, id: string) => void;
 }) {
   const t = useTranslation();
   const { locale } = useLocale();
@@ -164,39 +166,91 @@ export function TodoCalendar({
           </form>
         )}
       >
-        {selectedTodos.map((todo) => {
-          const moved = openToday.has(todo.title.trim());
-          return (
-            <TodoDayRow
-              key={todo.id}
-              title={todo.title}
-              completed={todo.completed}
-              scheduled={todo.scheduled}
-              action={todo.scheduled ? (
-                <button
-                  className="todo-day-row__button todo-day-row__button--danger"
-                  type="button"
-                  aria-label={t.notebook.deleteScheduled(todo.title)}
-                  onClick={() => onDeleteScheduled(todo.id)}
-                >
-                  <Trash2 size={12} strokeWidth={2.2} aria-hidden="true" />
-                </button>
-              ) : !canAdd && !todo.completed && (
-                <button
-                  className="todo-day-row__button"
-                  type="button"
-                  disabled={moved}
-                  aria-label={moved ? t.notebook.alreadyToday : t.notebook.restoreTodo(todo.title)}
-                  title={moved ? t.notebook.alreadyToday : t.notebook.moveToToday}
-                  onClick={() => onAddTodoForDay(todo.title, today)}
-                >
-                  {moved ? <Check size={12} strokeWidth={2.4} aria-hidden="true" /> : <CornerUpLeft size={12} strokeWidth={2.4} aria-hidden="true" />}
-                </button>
-              )}
-            />
-          );
-        })}
+        {selectedTodos.map((todo) => (
+          <TodoDayRow
+            key={todo.id}
+            title={todo.title}
+            completed={todo.completed}
+            scheduled={todo.scheduled}
+            action={dayRowAction(todo, {
+              date: selected,
+              today,
+              canAdd,
+              moved: openToday.has(todo.title.trim()),
+              onAddTodoForDay,
+              onDeleteScheduled,
+              onDeleteArchived,
+              text: t.notebook,
+            })}
+          />
+        ))}
       </TodoDayDetail>
     </div>
   );
+}
+
+type NotebookText = ReturnType<typeof useTranslation>["notebook"];
+
+/** Actions beside a calendar row: remove a scheduled todo, restore or delete an archived one. */
+function dayRowAction(todo: CalendarTodo, {
+  date,
+  today,
+  canAdd,
+  moved,
+  onAddTodoForDay,
+  onDeleteScheduled,
+  onDeleteArchived,
+  text,
+}: {
+  date: string;
+  today: string;
+  canAdd: boolean;
+  moved: boolean;
+  onAddTodoForDay: (title: string, date: string, time?: string) => void;
+  onDeleteScheduled: (id: string) => void;
+  onDeleteArchived?: (date: string, id: string) => void;
+  text: NotebookText;
+}): ReactNode {
+  if (todo.scheduled) {
+    return (
+      <button
+        className="todo-day-row__button todo-day-row__button--danger"
+        type="button"
+        aria-label={text.deleteScheduled(todo.title)}
+        onClick={() => onDeleteScheduled(todo.id)}
+      >
+        <Trash2 size={12} strokeWidth={2.2} aria-hidden="true" />
+      </button>
+    );
+  }
+  if (canAdd) return undefined;
+  const restore = !todo.completed && (
+    <button
+      className="todo-day-row__button"
+      type="button"
+      disabled={moved}
+      aria-label={moved ? text.alreadyToday : text.restoreTodo(todo.title)}
+      title={moved ? text.alreadyToday : text.moveToToday}
+      onClick={() => onAddTodoForDay(todo.title, today)}
+    >
+      {moved ? <Check size={12} strokeWidth={2.4} aria-hidden="true" /> : <CornerUpLeft size={12} strokeWidth={2.4} aria-hidden="true" />}
+    </button>
+  );
+  const remove = onDeleteArchived && (
+    <button
+      className="todo-day-row__button todo-day-row__button--danger"
+      type="button"
+      aria-label={text.deleteArchived(todo.title)}
+      title={text.deleteArchived(todo.title)}
+      onClick={() => onDeleteArchived(date, todo.id)}
+    >
+      <Trash2 size={12} strokeWidth={2.2} aria-hidden="true" />
+    </button>
+  );
+  return restore || remove ? (
+    <>
+      {restore}
+      {remove}
+    </>
+  ) : undefined;
 }
