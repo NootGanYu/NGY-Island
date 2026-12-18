@@ -180,6 +180,33 @@ test("snapshot targets keep local archive metadata and route future days", () =>
   assert.deepEqual(targets.futureDays["2026-12-18"].todos.map((item) => item.id), ["future"]);
 });
 
+test("deleting the last archived todo stays deleted across a sync round-trip", () => {
+  const base = snapshot({
+    "2026-12-15": day([todo("old", "Old")]),
+    "2026-12-17": day([]),
+  });
+  const local = buildLocalSnapshot(localInput({ base, archives: [] }));
+  const merged = mergeSnapshots(base, local, base, true);
+  assert.equal("2026-12-15" in merged.snapshot.days, false);
+  assert.deepEqual(merged.snapshot.removed.days["2026-12-15"], ["old"]);
+  const targets = snapshotTargets(merged.snapshot, "2026-12-17", [], "", []);
+  assert.equal(targets.archives.some((entry) => entry.date === "2026-12-15"), false);
+
+  const nextLocal = buildLocalSnapshot(localInput({ base: merged.snapshot, archives: targets.archives }));
+  const nextMerged = mergeSnapshots(merged.snapshot, nextLocal, merged.snapshot, true);
+  assert.deepEqual(nextMerged.snapshot, merged.snapshot);
+});
+
+test("snapshot targets never recreate a past day with no todos or note", () => {
+  const remote = snapshot({
+    "2026-12-16": day([]),
+    "2026-12-15": day([], "  "),
+    "2026-12-14": day([todo("kept")], "note"),
+  });
+  const targets = snapshotTargets(remote, "2026-12-17", [], "", []);
+  assert.deepEqual(targets.archives.map((entry) => entry.date), ["2026-12-14"]);
+});
+
 test("carried todos merge with a future day by id", () => {
   const merged = mergeCarriedWithFuture([todo("keep"), todo("same", "Carried")], {
     todos: [todo("same", "Future", { completed: true }), todo("future")],

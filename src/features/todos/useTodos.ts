@@ -77,7 +77,7 @@ export function useTodos({
   const [dailyNote, setDailyNote] = useState(loadDailyNote);
   const [currentTodoDate, setCurrentTodoDate] =
     useState<string>(loadCurrentTodoDate);
-  const { archives, setArchives, upsertArchive, updateArchiveNote } = useTodoArchives();
+  const { archives, setArchives, upsertArchive, updateArchiveNote, deleteArchivedTodo } = useTodoArchives();
   const { scheduledTodos, setScheduledTodos, scheduleTodo, deleteScheduledTodo } =
     useScheduledTodos(currentTodoDate, setTodos);
   const [futureDays, setFutureDays] = useState<FutureDays>(loadSyncFutureDays);
@@ -253,6 +253,7 @@ export function useTodos({
       onShowCalendar: showCalendar,
       onAddTodoForDay: addTodoForDay,
       onDeleteScheduledTodo: deleteScheduledTodo,
+      onDeleteArchivedTodo: deleteArchivedTodo,
       onToggleTodo: list.toggleTodo,
       onUpdateTodo: list.updateTodoTitle,
       onStartTodo: list.startTodo,

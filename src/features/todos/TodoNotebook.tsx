@@ -40,6 +40,7 @@ export function TodoNotebook({
   onShowCalendar,
   onAddTodoForDay,
   onDeleteScheduledTodo,
+  onDeleteArchivedTodo,
   onToggleTodo,
   onUpdateTodo,
   onStartTodo,
@@ -83,6 +84,7 @@ export function TodoNotebook({
   /** Adds to today's list, or schedules for a later day. */
   onAddTodoForDay: (title: string, date: string, time?: string) => void;
   onDeleteScheduledTodo: (id: string) => void;
+  onDeleteArchivedTodo?: (date: string, id: string) => void;
   onToggleTodo: (id: string) => void;
   onUpdateTodo: (id: string, title: string) => void;
   onStartTodo: (id: string, duration?: TodoDuration, remindMinutes?: number) => void;
@@ -192,6 +194,7 @@ export function TodoNotebook({
           scheduledReminders={scheduledReminders}
           onAddTodoForDay={onAddTodoForDay}
           onDeleteScheduled={onDeleteScheduledTodo}
+          onDeleteArchived={onDeleteArchivedTodo}
         />
       ) : null}
     </section>

@@ -51,6 +51,9 @@
 }
 
 .todo-day-row__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   opacity: 0;
 }
 
@@ -58,6 +61,10 @@
 .todo-day-row:focus-within .todo-day-row__action,
 .todo-day-row__action:has(:disabled) {
   opacity: 1;
+}
+
+.todo-day-row:not(:hover):not(:focus-within) .todo-day-row__action:has(:disabled) .todo-day-row__button:not(:disabled) {
+  opacity: 0;
 }
 
 .todo-day-row__button {

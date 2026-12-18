@@ -223,6 +223,59 @@ test("engine preserves local edits made while a push is in flight and reports un
   assert.equal(bad.state.pushes.length, 0);
 });
 
+test("engine pushes deletion of an emptied archived day without reapplying", async () => {
+  const base = snapshot({
+    "2026-12-15": day([todo("old", "Old")]),
+    "2026-12-17": day([]),
+  });
+  const h = harness({
+    local: localInput({ archives: [] }),
+    baseline: { accountKey: "https://sync.example/ngy-sync#7", revision: 1, snapshot: base },
+    remote: { revision: 1, data: clone(base) },
+  });
+  const first = await h.run();
+  assert.equal(first.status, "synced");
+  assert.equal(h.state.pushes.length, 1);
+  assert.equal("2026-12-15" in h.state.pushes[0].data.days, false);
+  assert.deepEqual(h.state.pushes[0].data.removed.days["2026-12-15"], ["old"]);
+  assert.equal(h.state.applied.length, 0);
+  assert.deepEqual(h.state.local.archives, []);
+
+  const second = await h.run();
+  assert.equal(second.status, "unchanged");
+  assert.equal(h.state.pushes.length, 1);
+  assert.equal(h.state.applied.length, 0);
+  assert.deepEqual(h.state.local.archives, []);
+});
+
+test("engine drops an emptied archived day when another device deleted its last todo", async () => {
+  const base = snapshot({
+    "2026-12-15": day([todo("old", "Old")]),
+    "2026-12-17": day([]),
+  });
+  const remote = snapshot({
+    "2026-12-17": day([]),
+  }, {
+    removed: { days: { "2026-12-15": ["old"] }, scheduled: [] },
+  });
+  const h = harness({
+    local: localInput({
+      archives: [{ date: "2026-12-15", todos: [todo("old", "Old")], dailyNote: "", savedAt: 1, savedToDisk: false }],
+    }),
+    baseline: { accountKey: "https://sync.example/ngy-sync#7", revision: 1, snapshot: base },
+    remote: { revision: 2, data: clone(remote) },
+  });
+  const result = await h.run();
+  assert.equal(result.status, "synced");
+  assert.equal(h.state.pushes.length, 0);
+  assert.equal(h.state.applied.length, 1);
+  assert.deepEqual(h.state.local.archives, []);
+
+  const second = await h.run();
+  assert.equal(second.status, "unchanged");
+  assert.equal(h.state.applied.length, 1);
+});
+
 test("engine surfaces storage failures without applying remote changes", async () => {
   const base = snapshot({});
   const remote = snapshot({ "2026-12-17": day([todo("r")]) });
