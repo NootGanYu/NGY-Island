@@ -35,6 +35,7 @@ import { TodoCountdown } from "../../features/todos/TodoCountdown";
 import { CollapsedGoldPrice } from "../../features/gold-price/GoldPrice";
 import { useNativePlugins } from "../../features/plugins";
 import { CollapsedCountdown, useWorkCountdownSettings } from "../../features/off-work-countdown";
+import { CollapsedBookkeeping, shouldShowCollapsedBookkeeping, useBookkeeping } from "../../features/bookkeeping";
 import { isCenteredClockPosition } from "../../features/appearance/collapsedLayout";
 import { useUpdatePending } from "../../features/updater/useUpdatePending";
 import { isTodoTimerEndingSoon, type TodoTimer } from "../../features/todos/timer";
@@ -150,6 +151,7 @@ export function IslandCollapsedBar({
 }: IslandCollapsedBarProps) {
   const t = useTranslation();
   const offWork = useWorkCountdownSettings();
+  const bookkeeping = useBookkeeping();
   const goldEnabled = useNativePlugins().goldPrice;
   const clockWeather = useClockWeather();
   const centeredClock = useCenteredClock();
@@ -231,6 +233,12 @@ export function IslandCollapsedBar({
       && <CollapsedGoldPrice active={!isExpanded && !isTucked} onOpen={() => onOpenPage("goldPrice")} />,
     offWorkCountdown: offWork.installed && offWork.settings.showCountdown && !preview && !quotaAlert && !batteryAlert
       && <CollapsedCountdown active={!isExpanded && !isTucked} onOpen={() => onOpenPage("offWorkCountdown")} />,
+    bookkeeping: shouldShowCollapsedBookkeeping(
+      bookkeeping.installed,
+      bookkeeping.state.showInCollapsed,
+      !collapsedLayout.includes("bookkeeping"),
+    ) && !preview && !quotaAlert && !batteryAlert && !rainAlert
+      && <CollapsedBookkeeping onOpen={() => onOpenPage("bookkeeping")} />,
     todoIcon: todoBadge && !preview && !quotaAlert && !batteryAlert && (
       <button type="button" className="island__todo-icon"
         aria-label={todoBadge.count === 0 ? t.island.allTodosDone : t.island.pendingTodos(todoBadge.count)} onClick={() => onOpenPage("todo")}>

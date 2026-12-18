@@ -1,4 +1,4 @@
-import { Bell, Coins, Clipboard, CloudSun, FolderInput, History, Languages, LayoutGrid, ListChecks, Music2, Puzzle, Timer, type LucideIcon } from "lucide-react";
+import { Bell, Coins, Clipboard, CloudSun, FolderInput, History, Languages, LayoutGrid, ListChecks, Music2, Puzzle, Timer, Wallet, type LucideIcon } from "lucide-react";
 import { NotebookBatteryIcon } from "../battery/NotebookBatteryIcon";
 import { HardDiskIcon } from "../external-storage/DeviceIcons";
 import { PLUGIN_PANEL_ICONS } from "../plugins/panel";
@@ -17,6 +17,7 @@ export const PAGE_ICONS: Record<BuiltinPageDot, LucideIcon> = {
   battery: NotebookBatteryIcon,
   offWorkCountdown: Timer,
   goldPrice: Coins,
+  bookkeeping: Wallet,
   history: History,
   forecast: CloudSun,
   qq: Bell,

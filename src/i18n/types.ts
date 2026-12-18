@@ -18,6 +18,7 @@ import type { DeviceBatteryText } from "./sections/deviceBattery";
 import type { ExternalStorageText } from "./sections/externalStorage";
 import type { EyeCareText } from "./sections/eyeCare";
 import type { OffWorkCountdownText } from "./sections/offWorkCountdown";
+import type { BookkeepingText } from "./sections/bookkeeping";
 import type { ForecastText } from "./sections/forecast";
 import type { PluginPanelText } from "./sections/pluginPanel";
 import type { SettingsText } from "./sections/settings/index";
@@ -66,6 +67,7 @@ export type Translations = {
   /** The off-work countdown plugin's panel, collapsed readout and settings. */
   goldPrice: GoldPriceText;
   offWorkCountdown: OffWorkCountdownText;
+  bookkeeping: BookkeepingText;
 
   /** 截图覆盖层：工具、属性面板与出错提示。 */
   screenshot: ScreenshotText;

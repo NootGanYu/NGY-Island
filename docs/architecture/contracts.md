@@ -106,12 +106,13 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 | `fly-island-wechat-reminders-enabled` | `features/messages/wechat/storage.ts` |
 | `fly-island-office-im-enabled`（`{ dingtalk, feishu, wecom }`：已安装的钉钉 / 飞书 / 企业微信是否接收提醒，缺省为开） | `features/messages/office-im/storage.ts` |
 | `fly-island-message-source-order`（`MessageSource[]`：消息页标签的顺序，长按拖动调整；未知来源丢弃，缺少的来源补在末尾） | `features/messages/sourceOrder.ts` |
-| `fly-island-native-plugins`（`string[]`：插件市场里已安装的内置插件 id，按安装顺序；取值 `dingtalk` / `feishu` / `wecom` / `telegram` / `cursor` / `kimiCode` / `codebuddy` / `zcode` / `hermes` / `clockWeather` / `offWorkCountdown`，未知 id 读取时丢弃） | `features/plugins/native/storage.ts` |
+| `fly-island-native-plugins`（`string[]`：插件市场里已安装的内置插件 id，按安装顺序；取值 `dingtalk` / `feishu` / `wecom` / `telegram` / `cursor` / `kimiCode` / `codebuddy` / `zcode` / `hermes` / `clockWeather` / `offWorkCountdown` / `bookkeeping`，未知 id 读取时丢弃） | `features/plugins/native/storage.ts` |
 | `fly-island-native-plugins-disabled`（`string[]`：手动关闭的已安装内置插件 id；缺失或损坏时按空数组处理，未知和未安装 id 不生效；卸载或重装时清除对应标记） | `features/plugins/native/storage.ts` |
 | `fly-island-screenshot-settings`（`{ shortcut, shortcutEnabled, showMagnifier, windowSnapping, showHints, shortcutIssue }`，默认 `Alt+A` 和四个 true；截图插件安装 id 为 `screenshot`，旧配置不自动安装；卸载保留偏好） | `features/screenshot/storage.ts` |
 | `fly-island-holiday-overrides`（`{ [年份: string]: { breaks: { name, from, to? }[], workdays: string[] } }`：联网更新后的国务院放假安排，按年份整体覆盖内置表；年份 2020–2100、日期 YYYY-MM-DD，非法字段丢弃；清空对象恢复内置数据） | `features/todos/calendar-marks/holidayOverrides.ts` |
 | `fly-island-window-topmost`（`{ shortcut, shortcutChosen?, showBorder, playSound, excludedApps }`；快捷键默认空，旧版没有明确选择标记的 Ctrl+Win+T 视为未设置，新保存的配置写入 `shortcutChosen: true`。默认显示边框、关闭提示音、排除列表为空。置顶状态只在当前进程和窗口的生命周期内有效） | `features/window-topmost/storage.ts` |
 | `fly-island-off-work-countdown`（`{ workStart, workEnd, workdayMode, bigWeekAnchor, payday, paydayAdjust, showCountdown, salaryEnabled, monthlySalary, holidayEnabled, customHolidays, customWorkdays }`；时间 HH:MM、日期 YYYY-MM-DD，工作模式 `double` / `single` / `alternate`，发薪日 1–31，`paydayAdjust` 为 `none` / `previous` / `next`，`showCountdown` 默认 true（旧 `paydayShift: true` 迁移为 `previous`）；缺失或非法字段回退默认值，日期数组去重并过滤非法值） | `features/off-work-countdown/storage.ts` |
+| `fly-island-bookkeeping`（`{ records: [{ id, kind, amountCents, category, note, occurredAt }], categories: { expense: string[], income: string[] }, showInCollapsed: boolean }`；`kind` 为 `expense` / `income`，`amountCents` 为正整数分（上限 `99_999_999_99`），`category` 为分类名快照，`occurredAt` 为有效 Unix 毫秒，备注可空；默认分类支出「餐饮、交通、购物、娱乐、居住、医疗、其他」、收入「工资、奖金、理财、其他」，`showInCollapsed` 默认 true；读取时丢弃无效记录并清理去重分类，非空但全部无效的分类列表回退默认分类，空数组保留为空；停用/卸载保留数据，v1 无清空入口） | `features/bookkeeping/storage.ts` |
 | `fly-island-clock-weather`（`{ showClock, showWeather, rainAlerts, location: { name, latitude, longitude } | null }`；时间和天气缺省为 true，降雨提醒缺省为 false，非法位置为 null，坐标必须为有限数且在地理范围内；重装打开两个显示开关，设置更新从最新记录合并，选中有效城市或主动定位才更新城市） | `features/weather/storage.ts` |
 | `fly-island-weather-cache`（`{ latitude, longitude, temperature, code, observedAt, fetchedAt }`；temperature 为摄氏数值，code 为 WMO 整数，时间均为 Unix 毫秒；只显示坐标匹配且观测/获取均未超过三小时的数据） | `features/weather/storage.ts` |
 | `fly-island-weather-forecast`（`{ latitude, longitude, fetchedAt, forecast: { current, hourly, daily, utcOffsetSeconds } }`：15 天预报缓存；`fetchedAt` 为 Unix 毫秒，`hourly` 最多 48 条，`daily` 最多 15 天，日期与时刻均为城市本地 ISO 字符串，降雨提醒使用返回的 UTC 偏移；只读取坐标匹配且字段齐全的数据） | `features/weather/storage.ts` |
@@ -372,6 +373,12 @@ wireless-battery 清单新增非秘密 text 偏好 speaker-output / headset-outp
 - `get_gold_trend()` 无参数，读取东方财富上金所 `118.AU9999` 当日 1 分钟分时，返回 `{ prevClose, points: [{ at, price }] }`（`at` 为北京时间转换的 Unix 毫秒数，至少 2 个有效点）。仅在金价面板展开且页面可见时拉取（交易时段每 60 秒刷新，休市拉取一次后不轮询），请求或解析失败返回 `gold_trend_unavailable`，不影响实时报价与预警。
 - `fly-island-gold-alerts` 存储 `{ enabled, upper, lower, popup, sound, band }`。上下限为正数或 `null`，单位元/克，最多两位小数。只填一侧即可，同时填写时上限须高于下限。至少选择一种提醒方式。初始关闭，数据无效时回退到关闭状态。
 - `band` 为 `upper`、`lower` 或 `null`，对应当前已提醒的上限、下限或未达标。等于限价也触发。有效新报价回到区间后重置，直接跨到另一侧也会触发。修改价格或关闭提醒会重置，单改提醒方式不会重置。请求失败或过期的报价不参与判断。
+
+## 记账内置原生插件（2026-12-17）
+
+- 可选内置插件 `bookkeeping`（记账 / Bookkeeping）：默认未安装，从插件市场安装即启用；侧栏「功能」组末尾设置页 `plugin:bookkeeping`，展开岛页面 `bookkeeping`，收起岛槽位 `bookkeeping`，市场条目 `bookkeeping`；作者沿用项目署名。未安装或停用时前端不读取 `fly-island-bookkeeping`、不挂监听；停用、卸载保留数据，v1 不提供清空入口。
+- 岛内页 `bookkeeping` 与收起槽位 `bookkeeping` 属于 `fly-island-settings` 的 `pageOrder` / `pageDrawer` / `collapsedLayout` / `collapsedHidden` 合法取值；旧布局保留既有顺序，未安装时保留已保存位置，新装页由既有布局算法追加到既有页面之后。
+- 新增 localStorage key `fly-island-bookkeeping`：`{ records: [{ id, kind, amountCents, category, note, occurredAt }], categories: { expense: string[], income: string[] }, showInCollapsed: boolean }`。`kind` 为 `expense` / `income`，`amountCents` 为正整数分（上限 `99_999_999_99`），`category` 为分类名快照，`occurredAt` 为有效 Unix 毫秒，`note` 可空；默认分类支出「餐饮、交通、购物、娱乐、居住、医疗、其他」、收入「工资、奖金、理财、其他」，`showInCollapsed` 默认 true。读取时丢弃无效记录、清理并去重分类；非空但全部无效的分类列表回退默认分类，空数组按用户主动清空保留。保存失败返回失败并保留原状态。同窗口通过 store 通知、跨窗口通过 `storage` 事件与聚焦/指针重读刷新；无新增命令或事件。
 
 ## Windows 聊天待办（可选）
 

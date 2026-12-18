@@ -123,6 +123,10 @@ WebView2 localStorage 的 `fly-island-native-plugins` 记录安装的内置插�
 
 主窗口通过 `features/gold-price/storage.ts` 读写本地 `fly-island-gold-alerts`，保存启用状态、阈值、提醒方式和上次已提醒的方向。只在用户保存或报价所在区间变化时写入。关闭提醒保留输入，重启后同方向持续达标不重复提醒。
 
+## 记账插件（2026-12-17）
+
+`features/bookkeeping/storage.ts` 用安全读写保存 WebView2 localStorage `fly-island-bookkeeping`：`records`、`categories`、`showInCollapsed`。金额按分整数存储、显示最多两位小数，分类保存名称快照；重命名或删除分类不追溯历史记录。读取时丢弃非法记录、清理并去重分类，非空但全部无效的分类列表回退默认分类，空数组保留为空；初始分类与字段详见 [contracts.md](contracts.md)。数据只在插件已安装且启用时读取和监听，跨窗口通过 `storage` 事件及焦点/指针重读同步；无网络请求、无后台轮询，仅在启用时用指向下一个本地零点的单次 timeout 刷新今日/本月边界。停用、卸载保留记录、分类与显示开关，重装恢复；v1 无清空入口。插件 id、设置页、岛内页、收起槽位与布局兼容规则见 [contracts.md](contracts.md)。
+
 ## 时间与天气（2026-11-19）
 
 前端 `features/weather/storage.ts` 通过安全读写保存 WebView2 localStorage。`fly-island-clock-weather` 存显示与降雨提醒开关和用户选择的城市名、经纬度。`fly-island-weather-cache` 存当前观测，超过三小时不显示。`fly-island-weather-forecast` 存所选城市最近一份预报和获取时间。安装记录沿用 `fly-island-native-plugins` 的 `clockWeather` id。卸载保留城市、偏好和缓存。重装打开两个显示开关，降雨提醒沿用用户选择。
