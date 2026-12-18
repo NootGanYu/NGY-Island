@@ -209,6 +209,11 @@
   --dot-glow: rgba(240, 163, 94, 0.46);
 }
 
+.dot-button--bookkeeping {
+  --dot-color: #4cc98a;
+  --dot-glow: rgba(76, 201, 138, 0.46);
+}
+
 .dot-button--history,
 .dot-button--messages {
   --dot-color: #e58ee2;

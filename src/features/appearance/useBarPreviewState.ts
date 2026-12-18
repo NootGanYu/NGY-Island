@@ -71,7 +71,7 @@ export function useBarPreviewState(settings: IslandSettings, live?: BarPageState
       todo: settings.todoEnabled, music: settings.musicEnabled && capabilities.mediaControl, clipboard: clipboard.enabled,
       shelf: settings.shelfEnabled, translation: settings.translationEnabled,
       battery: native.battery && capabilities.notebookBattery && battery !== null,
-      offWorkCountdown: native.offWorkCountdown, goldPrice: native.goldPrice,
+      offWorkCountdown: native.offWorkCountdown, goldPrice: native.goldPrice, bookkeeping: native.bookkeeping,
       history: capabilities.notificationCapture && captureEnabled, forecast: weather.available,
       qq: messagesOn || settings.mailEnabled
         || (capabilities.telegramNotifications && telegram)

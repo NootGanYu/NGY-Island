@@ -12,6 +12,7 @@ import { BatteryReadout } from "../battery/BatteryReadout";
 import { useCenteredClock } from "../centered-clock";
 import { useNativePluginStates } from "../plugins";
 import { useWorkCountdownSettings } from "../off-work-countdown";
+import { useBookkeeping } from "../bookkeeping";
 import { TodoNotebookIcon } from "../todos/icons";
 import { placeCollapsedLayout, visibleCollapsedSlots } from "./collapsedLayout";
 import { COLLAPSED_SLOTS } from "./settingsLimits";
@@ -37,7 +38,7 @@ function slotsOn(settings: IslandSettings): Record<CollapsedSlot, boolean> {
     shelf: settings.shelfEnabled && settings.shelfShowCount,
     music: settings.musicEnabled,
     agents: true, clock: false, weather: false,
-    battery: true, centeredClock: false, offWorkCountdown: false, goldPrice: false,
+    battery: true, centeredClock: false, offWorkCountdown: false, goldPrice: false, bookkeeping: false,
   };
 }
 
@@ -66,6 +67,7 @@ export function CollapsedLayoutEditor({
   const centeredClockActive = centeredClock.installed && (centeredClock.settings.showTime || centeredClock.settings.showDate);
   const { installed, enabled } = useNativePluginStates();
   const offWork = useWorkCountdownSettings();
+  const bookkeeping = useBookkeeping();
   // Unavailable slots keep their saved places so the layout is restored when they come back.
   const { agentStatusEnabled } = settings;
   const absent = useMemo<readonly CollapsedSlot[]>(
@@ -77,6 +79,7 @@ export function CollapsedLayoutEditor({
       ...(installed.centeredClock ? [] : ["centeredClock" as const]),
       ...(installed.offWorkCountdown ? [] : ["offWorkCountdown" as const]),
       ...(installed.goldPrice ? [] : ["goldPrice" as const]),
+      ...(installed.bookkeeping ? [] : ["bookkeeping" as const]),
     ],
     [agentStatusEnabled, capabilities, installed],
   );
@@ -93,7 +96,7 @@ export function CollapsedLayoutEditor({
   const { shown, hidden } = drag.current;
   const on = { ...slotsOn(settings), clock: enabled.clockWeather && clockWeather.settings.showClock && (!centeredClockActive || hidden.includes("centeredClock")),
     weather: enabled.clockWeather && clockWeather.settings.showWeather && clockWeather.settings.location !== null,
-    battery: enabled.battery, centeredClock: centeredClockActive, goldPrice: enabled.goldPrice, offWorkCountdown: enabled.offWorkCountdown && offWork.settings.showCountdown };
+    battery: enabled.battery, centeredClock: centeredClockActive, goldPrice: enabled.goldPrice, offWorkCountdown: enabled.offWorkCountdown && offWork.settings.showCountdown, bookkeeping: enabled.bookkeeping && bookkeeping.state.showInCollapsed };
   const isDefault = settings.collapsedLayout.join() === COLLAPSED_SLOTS.join() && settings.collapsedHidden.length === 0;
 
   // A slot moved with the keys between the island and the box is a new button: keep it focused.
@@ -138,6 +141,7 @@ export function CollapsedLayoutEditor({
     centeredClock: "12:34",
     offWorkCountdown: "01:23:45",
     goldPrice: "¥888.88",
+    bookkeeping: "¥38.50",
   };
   const slotClass = (slot: CollapsedSlot) => [
     "collapsed-layout__slot",
