@@ -112,7 +112,6 @@ if (!automated) {
         await checkTodoIcons(panel, check);
         await checkTodoRotation(panel, check);
         await checkTodoFileSync(panel, check);
-        await checkTodoSync(panel, check);
       }
       // General: game notices, classic settings icons, and +3 unseen-message controls (hold, breathe, cycle); appearance +3 open and collapsed corners; clipboard +1 storage folder.
       // Todos has two icon rows (built-in, custom SVG); appearance adds one maximum-count/list row.
@@ -151,6 +150,7 @@ if (!automated) {
     check(settingsCategoryFor("sounds") === "agents" && settingsCategoryFor("agentAlerts") === "agents" && settingsCategoryFor("agentApprovals") === "agents" && settingsCategoryFor("agentConnect") === "agents"
       && settingsCategoryFor("shelf") === "clipboard" && settingsCategoryFor("weather") === "clockWeather", "Old names of merged pages open the page they became");
     if (PLUGIN_MARKET_ENABLED && locale === "zh-CN") await checkBasicPlugins(openPage, check);
+    if (PLUGIN_MARKET_ENABLED && locale === "zh-CN") await checkTodoSync(openPage, check);
     if (query.has("clockWeather")) await checkClockWeatherSettingsPage(locale, openPage, click, check);
     if (PLUGINS_ENABLED) {
       await openPage("plugins");

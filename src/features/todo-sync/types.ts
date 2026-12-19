@@ -1,3 +1,4 @@
+import { parsePluginSnapshot, type PluginSnapshot } from "../sync/data/index.ts";
 import type { ScheduledTodo, TodoItem } from "../todos/types.ts";
 
 export const TODO_SYNC_VERSION = 1 as const;
@@ -6,7 +7,8 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 export type SyncDay = { todos: TodoItem[]; dailyNote: string };
 export type SyncRemoved = { days: Record<string, string[]>; scheduled: string[] };
 export type TodoSyncSnapshot = {
-  v: 1;
+  v: 1 | 2;
+  plugins?: PluginSnapshot;
   days: Record<string, SyncDay>;
   scheduledTodos: ScheduledTodo[];
   removed: SyncRemoved;
@@ -83,7 +85,8 @@ export function canonicalSnapshot(snapshot: TodoSyncSnapshot): TodoSyncSnapshot 
     days[date] = stableDay(snapshot.days[date]);
   }
   return {
-    v: TODO_SYNC_VERSION,
+    v: snapshot.plugins ? 2 : TODO_SYNC_VERSION,
+    ...(snapshot.plugins ? { plugins: snapshot.plugins } : {}),
     days,
     scheduledTodos: sortScheduledList(snapshot.scheduledTodos.map(stableScheduled)),
     removed: canonicalRemoved(snapshot.removed),
@@ -169,7 +172,7 @@ function parseRemoved(value: unknown): SyncRemoved {
 /** Validates a remote snapshot; an unknown newer schema stops sync instead of being trimmed. */
 export function parseRemoteSnapshot(value: unknown): TodoSyncSnapshot {
   if (!isRecord(value)) throw new Error("todo-sync:response");
-  if (value.v !== TODO_SYNC_VERSION) {
+  if (value.v !== TODO_SYNC_VERSION && !(value.v === 2 && isRecord(value.plugins))) {
     if (typeof value.v === "number") throw new Error("todo-sync:version");
     throw new Error("todo-sync:response");
   }
@@ -195,8 +198,10 @@ export function parseRemoteSnapshot(value: unknown): TodoSyncSnapshot {
     if (!todo) throw new Error("todo-sync:response");
     scheduledTodos.push(todo);
   }
+  if (value.v === 1 && value.plugins !== undefined) throw new Error("todo-sync:version");
   return canonicalSnapshot({
-    v: TODO_SYNC_VERSION,
+    v: value.v,
+    ...(value.v === 2 ? { plugins: parsePluginSnapshot(value.plugins) } : {}),
     days,
     scheduledTodos,
     removed: parseRemoved(value.removed),

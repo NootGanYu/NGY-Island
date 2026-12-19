@@ -1,8 +1,18 @@
-# 跨设备待办同步
+# 跨设备同步插件
 
-ngy-island 的内置待办同步：登录同一个自建账号后，Windows 与 macOS 之间同步**今日待办、每日笔记、计划待办、归档历史**。设置 → 待办 → 「跨设备同步」中选择服务器并登录；默认服务地址为 `https://fbkjsj.cn/ngy-sync`，也可以改为自己的同步服务。
+在「设置 → 插件」安装并启用「跨设备同步」，再打开同名设置页。默认服务地址为 `https://fbkjsj.cn/ngy-sync`，也可使用自建服务。每台设备单独登录同一服务器的同一账号。登录或注册成功会自动开启同步，先拉取云端，再合并本机已有数据。退出账号会保留本机业务数据，换账号登录会把这些本机数据也并入新账号。
 
-不同步：应用设置、快捷键、番茄钟进行中状态与计时器、active ids、待办保存目录、插件设置。应用不提供端到端加密：服务端数据库与备份里的待办和笔记是明文（HTTPS 只保护传输），请使用独立密码。
+**先升级所有设备。** 原先开启待办同步的设备升级后保留登录和原同步范围。在同步页点击「开启插件同步」后才会把其他插件数据并入账号。账号首次写入 v2 后，旧客户端会暂停同步以避免覆盖新数据。原有服务端可以继续使用。
+
+| 内容 | 同步行为 |
+|---|---|
+| 基础模块与内置插件 | 同步已开启、已安装但关闭、未安装三种状态。同步插件自身由本机控制，不支持的功能保持云端原值，下架的插件不会在新设备自动安装。 |
+| 待办 | 今日待办、每日笔记、计划待办和归档历史。 |
+| 项目与记账 | 项目、事项、状态、备注、账目、收支分类与折叠显示开关。当前选中项目、各项目筛选和导入标记留在本机。 |
+| 跨设备偏好 | 通过 `features/sync/preferences.ts` 列出的字段同步，包括天气城市、上下班时间和薪资、金价提醒、翻译方向、部分消息、截图与显示选项。 |
+| 独立安装的插件包 | 同一市场插件在本机已安装且受支持时，恢复开关及清单定义的布尔、数字和选项配置。不会下载或启动未安装的程序，不传开发插件、自由文本或秘密字段。 |
+
+剪贴板历史、消息正文、设备路径、系统授权、凭据、快捷键、计时器、运行状态和缓存留在本机。HTTPS 保护传输，服务端数据库及备份中的业务数据未额外加密。请使用独立密码。每个账号整份文档的默认上限为 4 MB。
 
 ## 账号与会话
 
@@ -11,13 +21,18 @@ ngy-island 的内置待办同步：登录同一个自建账号后，Windows 与 
 - 登录成功后服务端返回 32 字节随机 Bearer token，只在数据库保存 SHA-256；令牌默认 180 天过期，退出登录会删除会话。
 - 客户端只把 session JSON（服务器地址、邮箱、用户 ID、令牌）保存在系统凭据库：服务 `com.ngyisland.shell.dev.todo-sync`，账户 `session`。密码与邀请码不落盘。
 - 同步关闭时，应用启动和打开设置都不会主动读取同步凭据。要找回之前登录的账号，点击「读取账号」，确认后自行开启同步。
-- 同步开启时，macOS 在后台静默读取一次钥匙串。若需要授权，同步暂停，打开「设置 → 待办 → 跨设备同步」并点击「授权并恢复」即可请求系统授权。拒绝后本次运行不会自动重试。
+- 同步开启时，macOS 在后台静默读取一次钥匙串。若需要授权，同步暂停，打开「设置 → 跨设备同步」并点击「授权并恢复」即可请求系统授权。拒绝后本次运行不会自动重试。
 - 主窗口和设置窗口共用 Rust 进程内的会话，轮询和推送会复用它。退出登录、会话失效或应用退出时清除缓存。
 - 退出登录会停止同步、删除系统凭据库会话、清理本机同步 baseline/pending，并关闭同步开关。注销时先删除本地会话、再在后台尽力通知服务端，离线也能立即退出；关闭开关或切换账号会取消在途同步且不写入结果。
 
 ## 同步模型
 
-服务端把每个用户的数据当作一个不透明 JSON 文档，带单调递增的 `revision`。客户端使用 schema v1（`src/features/todo-sync/types.ts`）：
+服务端把每个用户的数据当作一个不透明 JSON 文档，带单调递增的 `revision`。v2 沿用原来的 API 和版本控制，在下面的 v1 待办文档上把 `v` 改为 `2` 并增加 `plugins`。只启用原同步范围的客户端继续读写 v1。
+
+- `plugins.switches` 按插件 ID 存放 `on`、`off`、`absent`，`preferences` 按白名单投影。首次同步采用云端已有开关及偏好，此后按字段比较共同基线。
+- `plugins.projects`、`items`、`bookkeeping.records` 按 ID 合并。项目和事项同时修改时按更新时间取较新记录，账目同时修改时优先保留本地修改。分类按名称合并。删除优先，删除项目也删除其下事项，`plugins.removed` 保存三类记录的删除 ID。
+- 应用前重新检查本地数据，在项目写锁内保存。写入失败不推进基线，下轮重取并合并。旧的 pending 日志只覆盖待办部分。不同平台均保留本机不支持的云端开关和配置。
+
 
 ```json
 {
@@ -48,6 +63,8 @@ ngy-island 的内置待办同步：登录同一个自建账号后，Windows 与 
 
 | key / 服务 | 内容 |
 |---|---|
+| `fly-island-sync-account` | 本机已同意扩展同步的 `serverUrl#userId`，退出时清除 |
+| `fly-island-sync-migrated` | 旧版待办同步入口已迁移的一次性标记 |
 | `fly-island-todo-sync` | `"true"` 才开启同步，默认关闭；设置修改通过 DOM 事件 `fly-island-todo-sync-changed` 与跨窗口 `storage` 事件同步 |
 | `fly-island-todo-sync-state` | `{ status: "idle" \| "syncing" \| "error", lastSyncedAt, errorCode, conflicted? }`；事件 `fly-island-todo-sync-state-changed` |
 | `fly-island-todo-sync-baseline` | `{ accountKey, revision, snapshot }`，按 `serverUrl#userId` 隔离 |
@@ -64,11 +81,12 @@ ngy-island 的内置待办同步：登录同一个自建账号后，Windows 与 
 
 前端封装在 `src/features/todo-sync/api.ts`，Rust 实现在 `src-tauri/src/system/todo_cloud_sync/`：
 
+- `sync_clipboard_enabled({ enabled? })` 只读取或调整剪贴板记录开关，不返回历史条目。拉取和提交携带 `accountKey`，原生端核对当前会话，防止切换账号时把请求发到另一个账号。
 - `todo_sync_status({ interactive?: boolean })`（默认静默） → `{ serverUrl, email, userId } | null`
 - `todo_sync_register({ serverUrl, email, password, inviteCode })` / `todo_sync_login({ serverUrl, email, password })` → 会话信息并保存到系统凭据库
 - `todo_sync_logout()` → 尽力调用服务端登出并删除本地会话
-- `todo_sync_fetch({ sinceRevision })` → `{ changed, revision, updatedAt, data? }`（304 映射为 `changed: false`）
-- `todo_sync_push({ baseRevision, data })` → `{ status: "saved", revision, updatedAt } | { status: "conflict", revision, updatedAt, data }`
+- `todo_sync_fetch({ sinceRevision, accountKey? })` → `{ changed, revision, updatedAt, data? }`（304 映射为 `changed: false`）
+- `todo_sync_push({ baseRevision, data, accountKey? })` → `{ status: "saved", revision, updatedAt } | { status: "conflict", revision, updatedAt, data }`
 
 错误统一为 `todo-sync:<code>`：`network`、`timeout`、`unauthorized`、`not_signed_in`、`invalid_url`、`storage`、`credential_access`、`response`、`invalid_credentials`、`invalid_invite`、`registration_closed`、`email_taken`、`payload_too_large`、`invalid_request`、`version`、`conflict` 或 `http:<status>`（另有内部取消码 `cancelled`，不写入错误状态）。错误信息不包含密码、令牌或请求体；收到 401 会清除对应的当前会话缓存，尝试静默删除失效凭据，并通知设置窗口刷新登录态。服务器地址必须是 `https://`（仅 `localhost`/`127.0.0.1` 允许 http 用于本地开发），拒绝内嵌凭据、查询与 fragment，保留子路径；请求不跟随重定向，连接超时 5 秒、总超时 20 秒，响应上限约 4.25 MiB。
 
@@ -109,11 +127,7 @@ Nginx 去掉 `/ngy-sync/` 前缀后转发到服务（默认监听 `127.0.0.1:180
 
 ## 测试
 
-- 前端纯逻辑：`node --test tests/unit/todo-cloud-sync.test.mjs`（以及 `pnpm check` 的全部单测）。
+- 前端纯逻辑：`node --test tests/unit/plugin-sync.test.mjs tests/unit/todo-cloud-sync*.test.mjs`（以及 `pnpm check` 的全部单测）。
 - 浏览器回归：`pnpm test:regression todo-cloud-sync`、`pnpm test:regression settings.html?test=1`。
 - 客户端 Rust：`cargo test --manifest-path src-tauri/Cargo.toml todo_cloud_sync`，以及全量 `cargo test --manifest-path src-tauri/Cargo.toml`、clippy。
 - 服务端：`cargo test --manifest-path sync-server/Cargo.toml`、`cargo clippy --manifest-path sync-server/Cargo.toml --all-targets -- -D warnings`；CI 单独 job 并纳入聚合 `check`。
-
-## 后续演进（未实现）
-
-当前同步仍是面向待办的独立内置功能。后续计划将其演进为可安装的**同步插件**：通过统一数据契约同步整个应用的数据（设置、插件状态与非秘密插件配置、内置模块数据等），并自动适配后来安装、符合插件规范的第三方插件数据，同时保持对现有待办同步数据与自建服务器的兼容。路线与验收方向见 issue [#7](https://github.com/NootGanYu/NGY-Island/issues/7)。

@@ -1521,6 +1521,7 @@ const ko: Translations = {
           },
           goldPrice: { name: "금 시세", description: "상하이 Au99.99의 그램당 위안화 가격, 등락률 및 고가와 저가를 확인합니다." },
           bookkeeping: { name: "가계부", description: "펼친 아일랜드에서 지출과 수입을 빠르게 기록하고, 접힌 아일랜드에서 오늘 지출을 확인하며, 설정에서 기록·카테고리·월별 통계를 관리합니다." },
+          sync: { name: "기기 간 동기화", description: "같은 계정에서 플러그인 상태, 할 일, 프로젝트, 가계부, 설정을 복원합니다." },
           projects: { name: "프로젝트", description: "펼친 아일랜드에서 프로젝트별 항목을 할 일·진행 중·검증·완료 상태로 관리하고, 설정에서 전체 관리와 데이터 내보내기/가져오기를 할 수 있습니다." },
           offWorkCountdown: {
             name: "퇴근 카운트다운",
@@ -2244,7 +2245,10 @@ const ko: Translations = {
     },
     todoSync: {
       title: "기기 간 동기화",
-      description: "로그인하면 오늘의 할 일, 일일 메모, 예정된 할 일, 보관 기록을 여러 컴퓨터에서 동기화할 수 있습니다. 데이터는 HTTPS로 전송되며 추가 암호화 없이 자체 호스팅 서버에 저장됩니다. 고유한 비밀번호를 사용하세요.",
+      description: "로그인하면 먼저 클라우드 데이터를 가져온 후 로컬 데이터와 병합합니다. HTTPS로 전송하며 서버에 추가 암호화 없이 저장합니다. 전용 비밀번호를 사용하세요.",
+      pluginScope: "플러그인 상태, 할 일, 메모, 프로젝트, 가계부, 날씨 도시, 근무 시간과 급여 등의 설정을 동기화합니다. 클립보드 기록, 메시지 본문, 인증 정보와 경로는 기기에 남습니다. 이전 버전은 동기화가 중단되므로 먼저 모든 기기를 업데이트하세요.",
+      upgradeTitle: "현재 할 일과 메모만 동기화 중",
+      upgrade: "플러그인도 동기화",
       serverUrl: "서버 URL",
       serverUrlPlaceholder: "https://fbkjsj.cn/ngy-sync",
       email: "이메일",
@@ -2272,7 +2276,7 @@ const ko: Translations = {
       syncing: "동기화 중…",
       neverSynced: "아직 동기화되지 않음",
       lastSynced: "마지막 동기화",
-      conflictNotice: "여러 기기에서 동시에 편집되어 로컬 변경을 우선으로 병합했습니다.",
+      conflictNotice: "동시 변경 사항이 병합되었습니다. 최신 데이터를 확인하세요.",
       errorNetwork: "동기화 서비스에 연결할 수 없습니다. 네트워크를 확인하고 다시 시도하세요.",
       errorCredentials: "이메일 또는 비밀번호가 올바르지 않습니다.",
       errorInvite: "초대 코드가 잘못되었거나 등록이 닫혀 있습니다.",

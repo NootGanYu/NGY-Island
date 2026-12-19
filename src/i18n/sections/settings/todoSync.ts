@@ -1,6 +1,9 @@
 export type SettingsTodoSyncText = {
   title: string;
   description: string;
+  pluginScope: string;
+  upgradeTitle: string;
+  upgrade: string;
   serverUrl: string;
   serverUrlPlaceholder: string;
   email: string;
@@ -44,7 +47,10 @@ export type SettingsTodoSyncText = {
 
 export const zhCN: SettingsTodoSyncText = {
   title: "跨设备同步",
-  description: "登录后可在多台电脑间同步今日待办、每日笔记、计划待办和归档历史。数据通过 HTTPS 传输并保存在自建服务端，服务端未额外加密，请使用独立密码。",
+  description: "登录后先拉取云端，再合并本机数据。数据通过 HTTPS 传输，服务端未额外加密，请使用独立密码。",
+  pluginScope: "同步插件开关、待办与笔记、项目、记账和常用配置（含天气城市、上下班及薪资设置）。不上传剪贴板历史、消息正文、凭据或本机路径。请先更新所有设备，旧版将暂停同步。",
+  upgradeTitle: "目前仅同步待办和笔记",
+  upgrade: "开启插件同步",
   serverUrl: "服务器地址",
   serverUrlPlaceholder: "https://fbkjsj.cn/ngy-sync",
   email: "邮箱",
@@ -72,7 +78,7 @@ export const zhCN: SettingsTodoSyncText = {
   syncing: "正在同步…",
   neverSynced: "尚未同步",
   lastSynced: "上次同步",
-  conflictNotice: "检测到多台设备同时修改，已按本机优先合并。",
+  conflictNotice: "多台设备修改了相同内容，已合并。请核对最新数据。",
   errorNetwork: "无法连接同步服务，请检查网络后重试。",
   errorCredentials: "邮箱或密码不正确。",
   errorInvite: "邀请码无效，或服务端未开放注册。",
@@ -88,7 +94,10 @@ export const zhCN: SettingsTodoSyncText = {
 
 export const en: SettingsTodoSyncText = {
   title: "Cross-device sync",
-  description: "Sign in to sync today's todos, daily notes, scheduled todos and archive history across computers. Data travels over HTTPS and is stored on the self-hosted server without additional encryption; use a unique password.",
+  description: "Signing in fetches cloud data first and merges it with this device. HTTPS protects transfers. The server stores data without extra encryption. Use a unique password.",
+  pluginScope: "Includes plugin switches, todos, notes, projects, bookkeeping and preferences such as weather city, work hours and salary. Clipboard history, message bodies, credentials and device paths stay local. Update every device first. Older versions will pause sync.",
+  upgradeTitle: "Currently syncing todos and notes only",
+  upgrade: "Include plugins",
   serverUrl: "Server URL",
   serverUrlPlaceholder: "https://fbkjsj.cn/ngy-sync",
   email: "Email",
@@ -116,7 +125,7 @@ export const en: SettingsTodoSyncText = {
   syncing: "Syncing…",
   neverSynced: "Not synced yet",
   lastSynced: "Last synced",
-  conflictNotice: "Several devices edited at once; local changes were kept in the merge.",
+  conflictNotice: "Overlapping changes were merged. Check the latest data.",
   errorNetwork: "Could not reach the sync service. Check the network and try again.",
   errorCredentials: "The email or password is incorrect.",
   errorInvite: "The invite code is invalid or registration is closed.",

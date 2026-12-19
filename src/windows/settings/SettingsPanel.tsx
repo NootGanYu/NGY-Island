@@ -21,6 +21,7 @@ import { WindowTopmostSettingsPage } from "./WindowTopmostSettingsPage";
 import { ScreenshotPluginSettings } from "./ScreenshotPluginSettings";
 import { OffWorkCountdownSettingsPage } from "./OffWorkCountdownSettingsPage";
 import { BookkeepingSettingsPage } from "./BookkeepingSettingsPage";
+import { SyncSettingsPage } from "../../features/sync";
 import { useProjects } from "../../features/projects";
 import { ProjectsSettingsPage } from "./ProjectsSettingsPage";
 import { ExternalStorageSettingsGroup } from "../../features/external-storage";
@@ -62,6 +63,7 @@ const STANDALONE_SETTINGS_PAGES: Partial<Record<SettingsCategory, ComponentType<
   "plugin:offWorkCountdown": OffWorkCountdownSettingsPage,
   "plugin:bookkeeping": BookkeepingSettingsPage,
   "plugin:projects": ProjectsSettingsPage,
+  "plugin:sync": SyncSettingsPage,
   "plugin:externalStorage": () => <ExternalStorageSettingsGroup />,
   devices: DeviceBatterySettings,
   battery: ({ settings, onSettingsChange, onPreview }) => <BatterySettings preferences={settings}

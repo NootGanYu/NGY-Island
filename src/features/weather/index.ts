@@ -10,3 +10,5 @@ export { useForecast, useRainAlert } from "./useForecast";
 export { WeatherIcon } from "./WeatherIcon";
 export { fitClockWeather, formatTemperature, weatherCondition } from "./model";
 export type { RainAlert, WeatherForecast } from "./forecast";
+export { CLOCK_WEATHER_KEY } from "./storage.ts";
+export { normalizeClockWeatherSettings } from "./model.ts";

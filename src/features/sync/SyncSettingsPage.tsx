@@ -14,8 +14,8 @@ import {
   todoSyncRegister,
   todoSyncStatus,
   type TodoSyncSessionInfo,
-} from "./api.ts";
-import {
+  type TodoSyncState,
+  accountKeyFor,
   clearSyncBaseline,
   clearSyncPending,
   EMPTY_SYNC_STATE,
@@ -31,9 +31,9 @@ import {
   TODO_SYNC_SETTING_KEY,
   TODO_SYNC_STATE_CHANGED_EVENT,
   TODO_SYNC_STATE_KEY,
-} from "./storage.ts";
-import type { TodoSyncState } from "./types.ts";
-import "./TodoSyncSettingsSection.css";
+} from "../todo-sync";
+import { setSyncAccount, syncAccount, SYNC_SCOPE_KEY } from "./storage.ts";
+import "./SyncSettingsPage.css";
 
 function errorCodeOf(error: unknown) {
   const message = error instanceof Error ? error.message : String(error ?? "");
@@ -75,8 +75,8 @@ function syncErrorText(code: string, text: SettingsTodoSyncText) {
   }
 }
 
-/** Settings → Todos → Cross-device sync: account session and manual sync controls. */
-export function TodoSyncSettingsSection() {
+/** Settings → Cross-device sync: account session and manual sync controls. */
+export function SyncSettingsPage() {
   const t = useTranslation();
   const text = t.settings.todoSync;
   const { locale } = useLocale();
@@ -88,6 +88,7 @@ export function TodoSyncSettingsSection() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [inviteCode, setInviteCode] = useState("");
+  const [scope, setScope] = useState(syncAccount);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -131,6 +132,7 @@ export function TodoSyncSettingsSection() {
       if (loadTodoSyncEnabled()) void refreshSession();
     };
     const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === SYNC_SCOPE_KEY) setScope(syncAccount());
       if (event.key === null || event.key === TODO_SYNC_SETTING_KEY) reloadSetting();
       if (event.key === null || event.key === TODO_SYNC_STATE_KEY) reloadState();
       if (event.key === null || event.key === TODO_SYNC_SESSION_KEY) void refreshSession();
@@ -159,6 +161,18 @@ export function TodoSyncSettingsSection() {
     }
   };
 
+  const activate = (account: TodoSyncSessionInfo) => {
+    const key = accountKeyFor(account.serverUrl, account.userId);
+    if (!setSyncAccount(key) || !saveTodoSyncEnabled(true)) {
+      setActionError("todo-sync:storage");
+      return;
+    }
+    setScope(key);
+    setEnabled(true);
+    signalTodoSyncSessionChanged();
+    requestTodoSyncNow();
+  };
+
   const authenticate = async (mode: "login" | "register") => {
     if (busy) return;
     setBusy(true);
@@ -171,7 +185,7 @@ export function TodoSyncSettingsSection() {
       setSession(next);
       setPassword("");
       setInviteCode("");
-      signalTodoSyncSessionChanged();
+      activate(next);
     } catch (error) {
       setActionError(errorCodeOf(error));
     } finally {
@@ -186,6 +200,8 @@ export function TodoSyncSettingsSection() {
     // Stop sync and drop local account state before any network logout call.
     saveTodoSyncEnabled(false);
     setEnabled(false);
+    setSyncAccount(null);
+    setScope(null);
     clearSyncBaseline();
     clearSyncPending();
     saveTodoSyncState({ ...EMPTY_SYNC_STATE });
@@ -209,7 +225,10 @@ export function TodoSyncSettingsSection() {
     }
   };
 
-  const visibleError = actionError ?? (enabled && session !== "paused" && state.status === "error" ? state.errorCode : null);
+  const extended = session && typeof session === "object" && scope === accountKeyFor(session.serverUrl, session.userId);
+  const needsUpgrade = !extended && state.errorCode === "todo-sync:version";
+  const visibleError = actionError ?? (enabled && session !== "paused" && state.status === "error" && !needsUpgrade
+    ? state.errorCode : null);
   const timeFormat = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" });
   const statusText = state.status === "syncing"
     ? text.syncing
@@ -220,7 +239,7 @@ export function TodoSyncSettingsSection() {
   const syncToggle = (
     <SettingsToggleRow
       title={text.enableSync}
-      description={text.enableDescription}
+      description={extended ? text.pluginScope : text.enableDescription}
       checked={enabled}
       disabled={busy}
       onChange={toggleEnabled}
@@ -260,7 +279,7 @@ export function TodoSyncSettingsSection() {
           </>
         ) : session === null || session === "unread" ? (
           <>
-            <p className="todo-sync-description">{text.description}</p>
+            <p className="todo-sync-description">{text.description} {text.pluginScope}</p>
             <SettingsRow title={text.serverUrl} labelFor="todo-sync-server">
               <SettingsInput
                 id="todo-sync-server"
@@ -335,6 +354,9 @@ export function TodoSyncSettingsSection() {
               }
             />
             {syncToggle}
+            {!extended && <SettingsRow title={text.upgradeTitle} description={text.pluginScope} control={
+              <SettingsLinkButton disabled={busy} onClick={() => activate(session)}>{text.upgrade}</SettingsLinkButton>
+            } />}
             <SettingsRow
               title={text.syncNowTitle}
               description={<span role="status">{statusText}</span>}

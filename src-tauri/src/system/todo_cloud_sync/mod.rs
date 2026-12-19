@@ -114,8 +114,15 @@ pub async fn todo_sync_logout() -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn todo_sync_fetch(since_revision: u64) -> Result<TodoSyncFetchResult, String> {
+pub async fn todo_sync_fetch(
+    since_revision: u64,
+    account_key: Option<String>,
+) -> Result<TodoSyncFetchResult, String> {
     let session = require_session().await?;
+    // A settings window can switch accounts while the island is merging a document.
+    if account_key.is_some_and(|key| key != format!("{}#{}", session.server_url, session.user_id)) {
+        return Err("todo-sync:cancelled".to_string());
+    }
     let http = client::http_client()?;
     match client::fetch(http, &session, since_revision).await {
         Ok(result) => Ok(TodoSyncFetchResult {
@@ -137,8 +144,13 @@ pub async fn todo_sync_fetch(since_revision: u64) -> Result<TodoSyncFetchResult,
 pub async fn todo_sync_push(
     base_revision: u64,
     data: serde_json::Value,
+    account_key: Option<String>,
 ) -> Result<TodoSyncPushResult, String> {
     let session = require_session().await?;
+    // A settings window can switch accounts while the island is merging a document.
+    if account_key.is_some_and(|key| key != format!("{}#{}", session.server_url, session.user_id)) {
+        return Err("todo-sync:cancelled".to_string());
+    }
     let http = client::http_client()?;
     match client::push(http, &session, base_revision, data).await {
         Ok(client::PushResponse::Saved {

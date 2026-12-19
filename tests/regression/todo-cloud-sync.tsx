@@ -2,6 +2,8 @@ import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { I18nProvider } from "../../src/i18n";
+import type { PluginSnapshot } from "../../src/features/sync/data/index.ts";
+import { useCloudSync } from "../../src/features/sync";
 import { useTodos } from "../../src/features/todos/useTodos";
 import { getLocalDateString } from "../../src/utils/date";
 import { requestTodoSyncNow } from "../../src/features/todo-sync/storage";
@@ -13,6 +15,7 @@ const original = new Map(Object.entries(localStorage).filter(([key]) => key.star
 for (const key of original.keys()) localStorage.removeItem(key);
 
 const clone = (value: unknown) => JSON.parse(JSON.stringify(value));
+localStorage.setItem("fly-island-native-plugins", JSON.stringify(["sync"]));
 const today = getLocalDateString();
 const futureDate = "2099-01-01";
 const serverUrl = "https://sync.example/ngy-sync";
@@ -22,6 +25,7 @@ localStorage.setItem("fly-island-todos", JSON.stringify([{ id: "a", title: "Alph
 
 type Snapshot = {
   v: number;
+  plugins?: PluginSnapshot;
   days: Record<string, { todos: { id: string; title: string; completed: boolean; createdAt: number }[]; dailyNote: string }>;
   scheduledTodos: { id: string; title: string; date: string; createdAt: number }[];
   removed: { days: Record<string, string[]>; scheduled: string[] };
@@ -37,6 +41,9 @@ function todo(id: string, title: string, completed = false) {
 
 mockIPC((command, payload) => {
   const args = (payload ?? {}) as Record<string, unknown>;
+  if (command === "sync_clipboard_enabled") return false;
+  if (command === "get_plugins") return { registry: { installed: {} }, live: {} };
+  if (command === "get_clipboard_history") throw new Error("sync must never read clipboard history");
   if (command === "todo_sync_status") return { serverUrl, email: "u@example.com", userId: 7 };
   if (command === "todo_sync_fetch") {
     const since = Number(args.sinceRevision);
@@ -60,6 +67,7 @@ mockWindows("main");
 let model: ReturnType<typeof useTodos> | null = null;
 function Harness() {
   model = useTodos({ carryOverIncompleteTodos: false, onStartTodo: () => {}, onMissingSaveDirectory: () => {} });
+  useCloudSync(model.syncSource);
   return null;
 }
 
@@ -124,6 +132,33 @@ try {
   check(baselineAfter?.revision === revision, "baseline advances after a pushed merge");
   check(JSON.parse(localStorage.getItem("fly-island-todo-sync-state") ?? "null")?.lastSyncedAt > 0, "state keeps a timestamp after syncing");
 
+  check(serverData?.v === 1, "an existing todo-only account has not opted in to plugin data");
+  localStorage.setItem("fly-island-sync-account", accountKey);
+  localStorage.setItem("fly-island-clipboard-history", "private-history-marker");
+  localStorage.setItem("fly-island-translation-settings", JSON.stringify({ customBaseUrl: "private-provider-marker" }));
+  await act(async () => requestTodoSyncNow());
+  await waitFor(() => serverData?.v === 2, "opt-in did not upgrade the existing server document");
+  const cloud = clone(serverData) as Snapshot;
+  check(!JSON.stringify(cloud).includes("private-") && !("sync" in cloud.plugins!.switches),
+    "the device's private data and the sync switch stay local");
+  cloud.plugins!.switches.projects = "on";
+  cloud.plugins!.switches.bookkeeping = "off";
+  cloud.plugins!.projects = [{ id: "shop", name: "店管家", description: "", createdAt: 1, updatedAt: 1 }];
+  cloud.plugins!.items = [{ id: "a", projectId: "shop", title: "检查", status: "verify",
+    previousStatus: null, note: "", createdAt: 2, updatedAt: 2, completedAt: null }];
+  cloud.plugins!.bookkeeping.records = [{ id: "food", kind: "expense", category: "餐饮",
+    note: "", amountCents: 12, occurredAt: 3 }];
+  serverData = cloud;
+  revision += 1;
+  await act(async () => requestTodoSyncNow());
+  await waitFor(() => JSON.parse(localStorage.getItem("fly-island-projects") ?? "null")?.items[0]?.status === "verify",
+    "a remote task did not reach the existing project store");
+  const installed = JSON.parse(localStorage.getItem("fly-island-native-plugins") ?? "[]");
+  const disabled = JSON.parse(localStorage.getItem("fly-island-native-plugins-disabled") ?? "[]");
+  check(installed.includes("projects") && installed.includes("sync") && disabled.includes("bookkeeping"),
+    "restores active and paused installations and preserves the sync plugin");
+  check(JSON.parse(localStorage.getItem("fly-island-bookkeeping") ?? "null")?.records[0]?.id === "food",
+    "paused plugins retain restored records");
   await act(async () => root.unmount());
   document.documentElement.dataset.testResult = "passed";
 } catch (error) {

@@ -1,3 +1,4 @@
+import { mergePluginSnapshots } from "../sync/data/index.ts";
 import type { ScheduledTodo, TodoItem } from "../todos/types.ts";
 import {
   canonicalRemoved,
@@ -365,9 +366,13 @@ export function mergeSnapshots(
     filteredDays[date] = { todos, dailyNote: day.dailyNote };
   }
   const deadScheduled = new Set(canonical.scheduled);
+  if (!local.plugins && (remote.plugins || base?.plugins)) throw new Error("todo-sync:version");
+  const plugins = local.plugins ? mergePluginSnapshots(base?.plugins, local.plugins, remote.plugins) : undefined;
+  if (plugins?.conflicted) conflicted = true;
   return {
     snapshot: canonicalSnapshot({
-      v: 1,
+      v: plugins ? 2 : 1,
+      ...(plugins ? { plugins: plugins.data } : {}),
       days: filteredDays,
       scheduledTodos: sortScheduledList(
         mergedScheduled.filter((todo) => !deadScheduled.has(todo.id)),

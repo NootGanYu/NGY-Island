@@ -185,6 +185,12 @@ pub async fn get_clipboard_history() -> Result<ClipboardHistorySnapshot, String>
     off_main_thread(ClipboardHistoryService::snapshot).await
 }
 
+/// Read or update only the switch. Sync never needs the clipboard contents.
+#[tauri::command]
+pub async fn sync_clipboard_enabled(enabled: Option<bool>) -> Result<bool, String> {
+    off_main_thread(move |service| service.sync_enabled(enabled)).await
+}
+
 /// Why the clipboard shortcut could not be registered, or null when it is fine or off.
 #[tauri::command]
 pub fn get_clipboard_shortcut_error() -> Option<String> {
@@ -423,6 +429,7 @@ macro_rules! tauri_commands {
     ($next:ident [$($done:tt)*] $($rest:tt)*) => {
         $next!([$($done)*
             crate::clipboard_history::get_clipboard_history,
+            crate::clipboard_history::sync_clipboard_enabled,
             crate::clipboard_history::set_clipboard_history_settings,
             crate::clipboard_history::get_clipboard_shortcut_error,
             crate::clipboard_history::copy_clipboard_history_item,

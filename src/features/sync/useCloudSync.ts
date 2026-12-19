@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { isTauri } from "@tauri-apps/api/core";
-import type { ScheduledTodo, TodoArchive, TodoItem } from "../todos/types.ts";
-import { clearLastSavedSignature } from "../todos/storage.ts";
-import { notebookIsEditing } from "../todos/notebookEditing.ts";
-import { todoSyncFetch, todoSyncPush, todoSyncStatus, type TodoSyncSessionInfo } from "./api.ts";
-import { snapshotTargets } from "./applySnapshot.ts";
-import { persistSnapshotTargets } from "./persistSnapshot.ts";
-import { buildLocalSnapshot } from "./snapshot.ts";
-import { runTodoSync, type SyncTransport } from "./syncEngine.ts";
+import { clearLastSavedSignature, notebookIsEditing, type ScheduledTodo, type TodoArchive, type TodoItem } from "../todos";
+import { useNativePlugins, loadNativePluginStates } from "../plugins";
+import { pluginStore, pluginSyncAllowed, SYNC_INPUT_KEYS } from "./storage.ts";
 import {
+  todoSyncFetch, todoSyncPush, todoSyncStatus, type TodoSyncSessionInfo,
+  buildLocalSnapshot, canonicalSnapshot, snapshotTargets, persistSnapshotTargets,
+  runTodoSync, type SyncTransport, type FutureDays, type TodoSyncSnapshot,
   accountKeyFor,
   clearSyncPending,
   loadScheduledTombstones,
@@ -26,8 +24,7 @@ import {
   TODO_SYNC_SESSION_KEY,
   TODO_SYNC_SETTING_CHANGED_EVENT,
   TODO_SYNC_SETTING_KEY,
-} from "./storage.ts";
-import type { FutureDays, TodoSyncSnapshot } from "./types.ts";
+} from "../todo-sync";
 
 export type EnqueueExternalWrite = <T>(task: () => T | Promise<T>) => Promise<T>;
 
@@ -50,11 +47,12 @@ const POLL_INTERVAL_MS = 30_000;
 const CHANGE_DEBOUNCE_MS = 1_500;
 const DEFER_RETRY_MS = 2_000;
 
-/** Runs background todo sync in the island window; the settings window only changes credentials. */
-export function useTodoCloudSync(options: TodoCloudSyncOptions) {
+/** Runs the sync plugin in the island window; the settings window only changes credentials. */
+export function useCloudSync(options: TodoCloudSyncOptions) {
   const latest = useRef(options);
   latest.current = options;
-  const [enabled, setEnabled] = useState(loadTodoSyncEnabled);
+  const [requested, setEnabled] = useState(loadTodoSyncEnabled);
+  const enabled = useNativePlugins().sync && requested;
   const [session, setSession] = useState<TodoSyncSessionInfo | null | undefined>(undefined);
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
@@ -117,8 +115,8 @@ export function useTodoCloudSync(options: TodoCloudSyncOptions) {
   useEffect(() => {
     const reloadEnabled = () => {
       const next = loadTodoSyncEnabled();
-      enabledRef.current = next;
-      if (!next) {
+      enabledRef.current = next && loadNativePluginStates().enabled.sync;
+      if (!enabledRef.current) {
         sessionRequest.current += 1;
         cancelInFlight();
         lastAccountRef.current = undefined;
@@ -145,11 +143,14 @@ export function useTodoCloudSync(options: TodoCloudSyncOptions) {
 
   useEffect(() => {
     if (!enabled) {
+      sessionRequest.current += 1;
+      cancelInFlight();
+      lastAccountRef.current = undefined;
       setSession(null);
       return;
     }
     void refreshSession();
-  }, [enabled, refreshSession]);
+  }, [enabled, refreshSession, cancelInFlight]);
 
   const applySnapshot = useCallback((snapshot: TodoSyncSnapshot, epoch: number): Promise<boolean> => {
     return latest.current.enqueueExternalWrite(() => {
@@ -201,24 +202,32 @@ export function useTodoCloudSync(options: TodoCloudSyncOptions) {
         errorCode: null,
         ...(previousState.conflicted ? { conflicted: true } : {}),
       });
-      const transport: SyncTransport = {
-        fetch: (sinceRevision) => todoSyncFetch(sinceRevision),
-        push: (baseRevision, data) => todoSyncPush(baseRevision, data),
-      };
       const accountKey = accountKeyFor(currentSession.serverUrl, currentSession.userId);
+      const extended = pluginSyncAllowed(accountKey);
+      const isCancelled = () => !mountedRef.current || epochRef.current !== epoch || !enabledRef.current
+        || !loadTodoSyncEnabled() || !loadNativePluginStates().enabled.sync || extended !== pluginSyncAllowed(accountKey);
+      const plugins = extended ? await pluginStore(isCancelled) : undefined;
+      const transport: SyncTransport = {
+        fetch: (sinceRevision) => todoSyncFetch(sinceRevision, accountKey),
+        push: (baseRevision, data) => todoSyncPush(baseRevision, data, accountKey),
+      };
       const result = await runTodoSync({
         accountKey,
         transport,
-        buildLocal: (base) => buildLocalSnapshot({
-          currentDate: latest.current.currentDate,
-          todos: latest.current.todos,
-          dailyNote: latest.current.dailyNote,
-          archives: latest.current.archives,
-          futureDays: latest.current.futureDays,
-          scheduledTodos: latest.current.scheduledTodos,
-          scheduledTombstones: loadScheduledTombstones(),
-          base,
+        buildLocal: (base) => canonicalSnapshot({
+          ...buildLocalSnapshot({
+            currentDate: latest.current.currentDate,
+            todos: latest.current.todos,
+            dailyNote: latest.current.dailyNote,
+            archives: latest.current.archives,
+            futureDays: latest.current.futureDays,
+            scheduledTodos: latest.current.scheduledTodos,
+            scheduledTombstones: loadScheduledTombstones(),
+            base,
+          }),
+          plugins: plugins?.capture(base?.plugins),
         }),
+        applyPlugins: plugins?.apply,
         apply: (snapshot) => applySnapshot(snapshot, epoch),
         loadBaseline: loadSyncBaseline,
         saveBaseline: saveSyncBaseline,
@@ -226,7 +235,7 @@ export function useTodoCloudSync(options: TodoCloudSyncOptions) {
         savePending: saveSyncPending,
         clearPending: clearSyncPending,
         isEditing: notebookIsEditing,
-        isCancelled: () => !mountedRef.current || epochRef.current !== epoch || !enabledRef.current,
+        isCancelled,
       });
       if (!mountedRef.current) return;
       if (result.status === "error" && result.errorCode === "todo-sync:cancelled") {
@@ -273,6 +282,7 @@ export function useTodoCloudSync(options: TodoCloudSyncOptions) {
     } finally {
       runningRef.current = false;
       if (cancelled) {
+        if (rerunRef.current && enabledRef.current) window.setTimeout(() => void syncNowRef.current?.(), 0);
         rerunRef.current = false;
       } else if (deferred && mountedRef.current && epochRef.current === epoch) {
         if (retryTimerRef.current !== null) window.clearTimeout(retryTimerRef.current);
@@ -316,7 +326,7 @@ export function useTodoCloudSync(options: TodoCloudSyncOptions) {
     }
   }, [active]);
 
-  const localSignature = JSON.stringify({
+  const localSignature = active && JSON.stringify({
     date: options.currentDate,
     todos: options.todos,
     dailyNote: options.dailyNote,
@@ -334,10 +344,15 @@ export function useTodoCloudSync(options: TodoCloudSyncOptions) {
     if (!active) return;
     const trigger = () => void syncNowRef.current?.();
     const interval = window.setInterval(trigger, POLL_INTERVAL_MS);
+    let debounce: number | undefined;
     const onVisibility = () => {
       if (document.visibilityState === "visible") trigger();
     };
     const onStorage = (event: StorageEvent) => {
+      if (event.key && SYNC_INPUT_KEYS.has(event.key)) {
+        window.clearTimeout(debounce);
+        debounce = window.setTimeout(trigger, CHANGE_DEBOUNCE_MS);
+      }
       if (
         event.key === null
         || event.key === TODO_SYNC_REQUEST_KEY
@@ -354,6 +369,7 @@ export function useTodoCloudSync(options: TodoCloudSyncOptions) {
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       window.clearInterval(interval);
+      window.clearTimeout(debounce);
       window.removeEventListener("focus", trigger);
       window.removeEventListener("online", trigger);
       window.removeEventListener(TODO_SYNC_REQUEST_EVENT, trigger);

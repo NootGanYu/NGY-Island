@@ -14,7 +14,6 @@ import { useScheduledReminders } from "./useScheduledReminders";
 import { mergeCarriedWithFuture } from "../todo-sync/applySnapshot.ts";
 import { loadSyncFutureDays, saveSyncFutureDays } from "../todo-sync/storage.ts";
 import type { FutureDays } from "../todo-sync/types.ts";
-import { useTodoCloudSync } from "../todo-sync/useTodoCloudSync.ts";
 
 const DEFAULT_TODO_PAGE: TodoPageMode = "calendar";
 
@@ -204,7 +203,7 @@ export function useTodos({
     saveCurrentTodoDate(currentTodoDate);
   }, [currentTodoDate]);
 
-  useTodoCloudSync({
+  const syncSource = {
     currentDate: currentTodoDate,
     todos,
     dailyNote,
@@ -217,9 +216,10 @@ export function useTodos({
     setScheduledTodos,
     setFutureDays,
     enqueueExternalWrite,
-  });
+  };
 
   return {
+    syncSource,
     todos,
     activeTodoId,
     activeTodoIds: list.activeTodoIds,

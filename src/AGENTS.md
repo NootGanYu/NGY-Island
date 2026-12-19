@@ -18,7 +18,8 @@ src/
 │   └── translation/         # 快捷翻译窗口
 ├── features/                # 业务领域，每个领域自包含
 │   ├── todos/               # 待办、每日笔记、归档、Codex 本地同步（agentSnapshot、useAgentTodoSync）、Markdown 导出及可选反向同步；icons/ 为待办图标和自定义 SVG
-│   ├── todo-sync/           # 跨设备待办同步：快照/三方合并/墓碑、单飞引擎与恢复日志、localStorage 键、Tauri 命令封装、设置组与调度 hook
+│   ├── sync/                # 跨设备同步内置插件，负责独立设置、岛窗口调度、账号范围、插件数据投影与恢复
+│   ├── todo-sync/           # 兼容原有待办快照、三方合并与墓碑、同步引擎、恢复日志和 Tauri 命令
 │   ├── media/               # 媒体控制、全局快捷键（useMusicShortcuts）、波形、播放器诊断卡片与兼容性设置；lyrics/ 为同步歌词（解析 LRC、跟随进度、点击校准、设置项）
 │   ├── clipboard/           # 剪贴板历史、快捷键
 │   ├── config-transfer/     # 配置备份 / 迁移：格式校验、前缀过滤、批量存储恢复、原生对话框与启动恢复

@@ -8,23 +8,24 @@
 
 macOS 双端适配（2026-12-16）：新增 `get_platform_capabilities()`，返回 camelCase 能力清单（`os`、`arch` 及 B/C 档布尔能力位）；Windows 全部为 true，macOS 仅 A 档与跨平台插件能力为 true，`clipboard_auto_paste_authorized` 按当前辅助功能授权实时返回。新增只读 `get_clipboard_accessibility_status()` 与 `open_clipboard_accessibility_settings()`（非 macOS 分别返回 true 与成功空操作，查询不触发系统权限弹窗）。新增 `uninstall_agent_status_hooks()`，只移除 Claude Code / Codex 配置中的 `ngy-island-agent-` 受管钩子与受管脚本。macOS 钩子脚本为 `ngy-island-agent-{running,status,session,approval}.sh`，Windows 保持原 `.cmd` / `.ps1`。`get_default_todo_save_directory()` 在 macOS 返回应用数据目录下的 `markdown/`（避免 `~/Documents` TCC 提示），Windows 保持 `~/Documents/ngy-island`；前端拒绝相对路径或含 `..` 的保存目录并显示 `invalidPath` 提示。macOS 快捷键显示使用平台符号，存储格式与 `fly-island-*` 键不变。
 
-## 跨设备待办同步（2026-12-17）
+## 跨设备同步插件
 
-新增可选的跨设备待办同步，默认关闭；只同步今日待办、每日笔记、计划待办与归档历史，不同步设置、番茄钟计时状态与 active ids。详细设计与数据模型见 [docs/todo-sync.md](../todo-sync.md)。
+内置插件 `sync` 的设置页为 `plugin:sync`。新登录同步待办、笔记、计划待办、归档、项目、记账、插件开关与白名单配置。旧用户主动扩展范围。剪贴板历史、消息正文、授权、凭据及设备路径留在本机。详细设计与数据模型见 [docs/todo-sync.md](../todo-sync.md)。
 
 Tauri 命令（Rust `system/todo_cloud_sync/`，前端 `features/todo-sync/api.ts`）：
 
+- `sync_clipboard_enabled({ enabled? })` → `boolean`，只读写剪贴板开关。同步请求附带 `accountKey` 时由原生端核对服务器和用户 ID。
 - `todo_sync_status({ interactive?: boolean })` → `{ serverUrl, email, userId } | null`。默认静默，只有用户主动读取已保存的账号或恢复同步时才传 `true`。读取失败返回 `todo-sync:credential_access`，本次运行中暂停自动重试。
 - `todo_sync_register({ serverUrl, email, password, inviteCode })` / `todo_sync_login({ serverUrl, email, password })` → 上述会话信息；只在系统凭据库 service `com.ngyisland.shell.dev.todo-sync`、账户 `session` 保存 `{ serverUrl, email, userId, token }`，密码与邀请码不落盘。
 - `todo_sync_logout()` → 先删除本地会话，再在后台尽力调用服务端登出。
-- `todo_sync_fetch({ sinceRevision })` → `{ changed, revision, updatedAt, data? }`；304 映射为 `changed: false`。
-- `todo_sync_push({ baseRevision, data })` → `{ status: "saved", revision, updatedAt } | { status: "conflict", revision, updatedAt, data }`。
+- `todo_sync_fetch({ sinceRevision, accountKey? })` → `{ changed, revision, updatedAt, data? }`；304 映射为 `changed: false`。
+- `todo_sync_push({ baseRevision, data, accountKey? })` → `{ status: "saved", revision, updatedAt } | { status: "conflict", revision, updatedAt, data }`。
 - 错误为 `todo-sync:<code>`（`network`/`timeout`/`unauthorized`/`not_signed_in`/`invalid_url`/`storage`/`credential_access`/`response`/`invalid_credentials`/`invalid_invite`/`registration_closed`/`email_taken`/`payload_too_large`/`invalid_request`/`version`/`conflict`/`http:<status>`，内部取消码 `cancelled` 不写入错误状态）。服务器地址仅接受 `https://`（`localhost`/`127.0.0.1` 允许 http 供本地开发），拒绝内嵌凭据/查询/fragment，保留子路径；不跟随重定向；连接超时 5s、总超时 20s、响应约 ≤4.25 MiB。
 - 退出登录先清本地会话与同步 baseline/pending 并关闭同步，再在后台尽力通知服务端；关闭开关或切换账号会取消在途同步。收到 401 只清理请求对应的当前会话并广播登录态变化，系统凭据在后台尝试静默删除；应用远端前同步写入 localStorage，失败则保留 pending 且不推进 baseline。
 
-新增 localStorage key（不改变既有待办 key 与格式）：`fly-island-todo-sync`（`"true"` 开启）、`fly-island-todo-sync-state`（`{ status, lastSyncedAt, errorCode, conflicted? }`）、`fly-island-todo-sync-baseline`（`{ accountKey, revision, snapshot }`）、`fly-island-todo-sync-pending`（应用远端前的恢复日志）、`fly-island-todo-sync-future`（晚于本机今天的日期文档）、`fly-island-todo-sync-tombstones`（本机记录的计划待办墓碑 id 数组）、`fly-island-todo-sync-request`（手动同步 nonce）、`fly-island-todo-sync-session`（登录态变化 nonce）。事件：`fly-island-todo-sync-changed`、`fly-island-todo-sync-state-changed`、`fly-island-todo-sync-requested`、`fly-island-todo-sync-session-changed`；同机跨窗口继续依赖 `storage` 事件。
+设备本地的 `fly-island-sync-account` 记录扩展范围对应的服务器和用户 ID，`fly-island-sync-migrated` 记录旧开关迁移，两者不参与配置迁移。原有待办 key 与格式保持兼容，包括 `fly-island-todo-sync`（`"true"` 开启）、`fly-island-todo-sync-state`（`{ status, lastSyncedAt, errorCode, conflicted? }`）、`fly-island-todo-sync-baseline`（`{ accountKey, revision, snapshot }`）、`fly-island-todo-sync-pending`（应用远端前的恢复日志）、`fly-island-todo-sync-future`（晚于本机今天的日期文档）、`fly-island-todo-sync-tombstones`（本机记录的计划待办墓碑 id 数组）、`fly-island-todo-sync-request`（手动同步 nonce）、`fly-island-todo-sync-session`（登录态变化 nonce）。事件：`fly-island-todo-sync-changed`、`fly-island-todo-sync-state-changed`、`fly-island-todo-sync-requested`、`fly-island-todo-sync-session-changed`；同机跨窗口继续依赖 `storage` 事件。
 
-同步文档为不透明 JSON schema v1（`{ v: 1, days: { "YYYY-MM-DD": { todos, dailyNote } }, scheduledTodos: [], removed: { days: { date: [id] }, scheduled: [id] } }`）；服务端按 JSON 对象与 ≤4 MiB 校验后存储，未知更高版本由客户端停止同步并提示升级。删除墓碑不会自动清理；删除优先于并发编辑；双方修改同一字段冲突时保留本机值并报告冲突。
+v2 在原有文档中设置 `v: 2` 并新增 `plugins: { switches, preferences, projects, items, bookkeeping, removed }`。只读写待办的旧版会拒绝 v2。原同步文档为不透明 JSON schema v1（`{ v: 1, days: { "YYYY-MM-DD": { todos, dailyNote } }, scheduledTodos: [], removed: { days: { date: [id] }, scheduled: [id] } }`）；服务端按 JSON 对象与 ≤4 MiB 校验后存储，未知更高版本由客户端停止同步并提示升级。删除墓碑不会自动清理；删除优先于并发编辑；双方修改同一字段冲突时保留本机值并报告冲突。
 
 服务端 HTTP 契约（Nginx 去掉 `/ngy-sync/` 前缀后转发）：`GET /health`；`POST /api/v1/auth/register` `{ email, password, inviteCode }` → `201 { token, user: { id, email } }`（邀请码错误 403 `invalid_invite`，未配置注册码 403 `registration_closed`，重复邮箱 409 `email_taken`）；`POST /api/v1/auth/login` `{ email, password }` → `200 { token, user }`（密码长度 8–200 之外或校验失败统一 401 `invalid_credentials`）；`POST /api/v1/auth/logout` Bearer → `204`；`GET /api/v1/auth/me` Bearer → `200 { user }`；`GET /api/v1/sync?since=N` Bearer → `200 { revision, updatedAt, data }` 或 `304`；`PUT /api/v1/sync` Bearer `{ baseRevision, data }` → `200 { revision, updatedAt }`，revision 不匹配 `409 {"error":"conflict","revision","updatedAt","data"}`，数据非对象 400 `invalid_request`，超限 413 `payload_too_large`。错误统一 `{"error":"<code>"}`；所有响应（含 404/405/framework 错误）`Cache-Control: no-store`；认证接口请求体上限 64 KiB，鉴权时清理过期会话。密码 Argon2id，会话令牌仅存 SHA-256，默认 180 天过期；Nginx 认证接口限流 10r/m（burst 5），同步反向代理请求体上限 5m。服务端代码位于独立 crate `sync-server/`，SQLite 表 `users` / `sessions` / `sync_docs`，配置环境变量 `NGY_SYNC_BIND`、`NGY_SYNC_DB`、`NGY_SYNC_REGISTRATION_CODE`、`NGY_SYNC_SESSION_DAYS`。
 

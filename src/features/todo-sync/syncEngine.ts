@@ -1,5 +1,6 @@
 import { mergeSnapshots } from "./merge.ts";
 import {
+  canonicalSnapshot,
   emptySnapshot,
   parseRemoteSnapshot,
   snapshotsEqual,
@@ -41,6 +42,10 @@ export type SyncEngineDeps = {
   transport: SyncTransport;
   buildLocal: (base: TodoSyncSnapshot | null) => TodoSyncSnapshot;
   apply: (snapshot: TodoSyncSnapshot) => Promise<boolean>;
+  applyPlugins?: (
+    target: NonNullable<TodoSyncSnapshot["plugins"]>,
+    expected: NonNullable<TodoSyncSnapshot["plugins"]>,
+  ) => Promise<"saved" | "retry">;
   loadBaseline: () => SyncBaseline | null;
   saveBaseline: (baseline: SyncBaseline) => boolean;
   loadPending: () => SyncPending | null;
@@ -91,7 +96,9 @@ async function finalizeLocal(
   let target = serverSnapshot;
   let nextConflicted = conflicted;
   if (!snapshotsEqual(latestLocal, capturedLocal)) {
-    const followUp = mergeSnapshots(baseSnapshot, latestLocal, serverSnapshot, true);
+    // The server result already incorporates capturedLocal. Compare against it so
+    // even a deletion during the first upload is recognized as a new local edit.
+    const followUp = mergeSnapshots(capturedLocal.plugins ? capturedLocal : baseSnapshot, latestLocal, serverSnapshot, true);
     target = followUp.snapshot;
     nextConflicted = nextConflicted || followUp.conflicted;
   }
@@ -99,15 +106,30 @@ async function finalizeLocal(
   if (!snapshotsEqual(target, latestLocal)) {
     if (deps.isEditing?.()) return { kind: "deferred" };
     if (deps.isCancelled?.()) return cancelledResult();
-    if (!deps.savePending({ accountKey: deps.accountKey, snapshot: target })) {
-      return { kind: "error", errorCode: "todo-sync:storage" };
+    if (target.plugins) {
+      if (!deps.applyPlugins || !latestLocal.plugins) throw new Error("todo-sync:version");
+      if (JSON.stringify(target.plugins) !== JSON.stringify(latestLocal.plugins)) {
+        const outcome = await deps.applyPlugins(target.plugins, latestLocal.plugins);
+        if (deps.isCancelled?.()) return cancelledResult();
+        if (outcome === "retry" || deps.isEditing?.()) return { kind: "deferred" };
+        applied = true;
+      }
     }
-    const stored = await deps.apply(target);
-    if (deps.isCancelled?.()) return cancelledResult();
-    if (!stored) {
-      return { kind: "error", errorCode: "todo-sync:storage" };
+    // Only the multi-key todo write needs a recovery log. Re-merge plugin data after
+    // interruptions so a stale pending copy cannot overwrite newer local edits.
+    const todoOnly = (snapshot: TodoSyncSnapshot) => canonicalSnapshot({ ...snapshot, plugins: undefined });
+    if (target.plugins && !snapshotsEqual(todoOnly(latestLocal), todoOnly(deps.buildLocal(baseSnapshot)))) {
+      return { kind: "deferred" };
     }
-    applied = true;
+    if (!snapshotsEqual(todoOnly(target), todoOnly(latestLocal))) {
+      if (!deps.savePending({ accountKey: deps.accountKey, snapshot: todoOnly(target) })) {
+        return { kind: "error", errorCode: "todo-sync:storage" };
+      }
+      const stored = await deps.apply(todoOnly(target));
+      if (deps.isCancelled?.()) return cancelledResult();
+      if (!stored) return { kind: "error", errorCode: "todo-sync:storage" };
+      applied = true;
+    }
   }
   if (deps.isCancelled?.()) return cancelledResult();
   if (!deps.saveBaseline({
@@ -152,6 +174,7 @@ export async function runTodoSync(deps: SyncEngineDeps): Promise<SyncRunResult> 
       revision = fetched.revision;
       remoteChanged = true;
     } else {
+      if (fetched.revision !== knownRevision) throw new Error("todo-sync:response");
       remoteSnapshot = baseSnapshot ?? emptySnapshot();
       revision = fetched.revision;
     }

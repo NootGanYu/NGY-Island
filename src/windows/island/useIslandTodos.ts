@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { openSettingsWindow } from "../settings/api";
+import { useCloudSync } from "../../features/sync";
 import { useTodos } from "../../features/todos/useTodos";
 import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 import type { IslandSettings } from "../../features/appearance/types";
@@ -63,7 +64,7 @@ export function useIslandTodos({ settings, navigation, quiet }: IslandTodosOptio
     }
   }, [settings.todoTimerReminderSound]);
 
-  const { todos, activeTodoId, activeTodoIds, timer, timers, todoPageMode, notebookProps } = useTodos({
+  const { syncSource, todos, activeTodoId, activeTodoIds, timer, timers, todoPageMode, notebookProps } = useTodos({
     agentSyncEnabled: settings.todoEnabled && capabilities.agentTodosBridge,
     carryOverIncompleteTodos: settings.carryOverIncompleteTodos,
     todoTimerEnabled: settings.todoTimerEnabled,
@@ -76,6 +77,7 @@ export function useIslandTodos({ settings, navigation, quiet }: IslandTodosOptio
     onScheduledReminder,
     onMissingSaveDirectory: openSavePathSettings,
   });
+  useCloudSync(syncSource);
   return { todos, activeTodoId, activeTodoIds, timer, timers, todoPageMode, todoListHeight,
     notebookProps: { ...notebookProps, onListHeightChange: setTodoListHeight } };
 }

@@ -15,6 +15,7 @@ import { installAppLogCapture } from "./features/diagnostics/appLogCapture";
 import { logStartupSettings } from "./features/diagnostics/islandSettings";
 import { restoreConfigBeforeMount } from "./features/config-transfer/bootstrap";
 import { initHolidayOverrides } from "./features/todos/calendar-marks/holidayOverrides";
+import { migrateSyncPlugin } from "./features/sync/storage";
 import { initPlatformCapabilities } from "./lib/api";
 
 const windowKind = new URLSearchParams(window.location.search).get("window");
@@ -53,6 +54,7 @@ async function mountApp() {
   await initPlatformCapabilities();
   await restoreConfigBeforeMount();
   await initializeFirstLaunchDefaults(windowKind === null);
+  if (windowKind === null) migrateSyncPlugin();
   // After config restore so refreshed holiday data survives an import; before the first paint.
   initHolidayOverrides();
   // Before the first paint, so no window shows a frame in the wrong colour scheme.

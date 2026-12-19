@@ -1,9 +1,16 @@
 import { act } from "react";
+import { setNativePluginInstalled } from "../../src/features/plugins/native";
 import { setMockTodoSyncSession, todoSyncCalls } from "./settingsMocks";
 
 const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 
-export async function checkTodoSync(panel: Element, check: (value: unknown, message: string) => void) {
+export async function checkTodoSync(openPage: (category: string) => Promise<void>, check: (value: unknown, message: string) => void) {
+  await openPage("todos");
+  check(!document.querySelector(".editor-panel .todo-sync-panel"), "sync: removed from Todos");
+  await act(async () => setNativePluginInstalled("sync", true));
+  await openPage("plugin:sync");
+  const panel = document.querySelector(".editor-panel")!;
+  check(panel.querySelector(".todo-sync-panel"), "sync: the native plugin has a standalone page");
   const row = (title: string) => [...panel.querySelectorAll<HTMLElement>(".settings-row")]
     .find((item) => item.querySelector(".settings-row__title")?.textContent === title);
   const button = (label: string) => [...panel.querySelectorAll<HTMLButtonElement>("button")]
@@ -28,7 +35,10 @@ export async function checkTodoSync(panel: Element, check: (value: unknown, mess
   const toggleRow = [...panel.querySelectorAll<HTMLElement>(".settings-row")]
     .find((item) => item.textContent?.includes("启用跨设备同步"))!;
   const toggle = toggleRow.querySelector<HTMLInputElement>("input[role=switch]")!;
-  check(!toggle.checked, "sync: enabling is opt-in");
+  check(toggle.checked && localStorage.getItem("fly-island-sync-account")?.endsWith("#7"),
+    "sync: signing in via the enabled plugin starts the account-scoped sync");
+  await act(async () => toggle.click());
+  check(!toggle.checked, "sync: pausing the plugin stops background sync");
   await act(async () => toggle.click());
   check(toggle.checked && localStorage.getItem("fly-island-todo-sync") === "true", "sync: enabling persists the setting");
   await act(async () => button("立即同步")!.click());
@@ -37,6 +47,8 @@ export async function checkTodoSync(panel: Element, check: (value: unknown, mess
   await flush();
   check(!row("当前账号") && localStorage.getItem("fly-island-todo-sync") === "false",
     "sync: signing out returns to the login form and disables sync");
+  check(!localStorage.getItem("fly-island-sync-account"), "sync: logout clears scope");
+  await act(async () => setNativePluginInstalled("sync", false));
   setMockTodoSyncSession(null);
   await flush();
 }

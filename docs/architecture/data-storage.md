@@ -6,19 +6,20 @@ Windows 下本分支的漫游数据位于 `%APPDATA%\com.ngyisland.shell.dev`，
 
 `fly-island-native-plugins` 中的 `base-*` 标识记录基础插件的安装状态。启用状态以原模块设置和原生服务为准。模块已开启时卡片始终显示已安装，停用卡片保留安装记录，卸载会关闭功能并移除记录。安装和卸载沿用原版开关的行为。
 
-## 跨设备待办同步（2026-12-17）
+## 跨设备同步插件
 
-可选的内置远程同步（设置 → 待办 → 跨设备同步，默认关闭），只同步待办、每日笔记、计划待办和归档历史。详见 [todo-sync.md](../todo-sync.md) 与 [contracts.md](contracts.md)。
+插件 `sync` 默认未安装。启用并登录后，待办、项目、记账、插件开关及选定偏好使用各自原存储，云端文档增加 v2 插件数据。详见 [todo-sync.md](../todo-sync.md) 与 [contracts.md](contracts.md)。
 
 | 数据 | 位置 / 格式 | 负责模块 |
 |---|---|---|
-| 同步开关 | `fly-island-todo-sync`，仅字符串 `"true"` 开启；DOM 事件 `fly-island-todo-sync-changed` 与跨窗口 `storage` 事件 | `features/todo-sync/storage.ts`、`useTodoCloudSync.ts` |
-| 同步状态与时间 | `fly-island-todo-sync-state`：`{ status, lastSyncedAt, errorCode, conflicted? }`；事件 `fly-island-todo-sync-state-changed` | 同上；设置页 `TodoSyncSettingsSection.tsx` 只读展示 |
+| 插件范围 | `fly-island-sync-account` 保存 `serverUrl#userId`，`fly-island-sync-migrated` 为一次性标记，均只留在本机 | `features/sync/storage.ts` |
+| 同步开关 | `fly-island-todo-sync`，仅字符串 `"true"` 开启；DOM 事件 `fly-island-todo-sync-changed` 与跨窗口 `storage` 事件 | `features/todo-sync/storage.ts`、`useCloudSync.ts` |
+| 同步状态与时间 | `fly-island-todo-sync-state`：`{ status, lastSyncedAt, errorCode, conflicted? }`；事件 `fly-island-todo-sync-state-changed` | 同上；设置页 `SyncSettingsPage.tsx` 只读展示 |
 | 合并基线 | `fly-island-todo-sync-baseline`：`{ accountKey: "serverUrl#userId", revision, snapshot }`；按账号隔离，退出登录清理 | `features/todo-sync/storage.ts`、`syncEngine.ts` |
-| 应用远端前恢复日志 | `fly-island-todo-sync-pending`：`{ accountKey, snapshot }`；启动/下次同步先幂等重放再合并，成功后删除 | `syncEngine.ts`、`useTodoCloudSync.ts` |
+| 应用远端前恢复日志 | `fly-island-todo-sync-pending`：`{ accountKey, snapshot }`；启动/下次同步先幂等重放再合并，成功后删除 | `syncEngine.ts`、`useCloudSync.ts` |
 | 未来日期文档 | `fly-island-todo-sync-future`：`{ "YYYY-MM-DD": { todos, dailyNote } }`；晚于本机今天的远端日期暂存于此，不进历史列表，跨天时与结转待办按 id 合并 | `useTodos.ts`、`applySnapshot.ts` |
 | 计划待办墓碑 | `fly-island-todo-sync-tombstones`：本机显式记录的计划待办 id 数组（到期迁移与删除），首次同步也写入 `removed.scheduled` | `useScheduledTodos.ts`、`features/todo-sync/storage.ts`、`snapshot.ts` |
-| 手动同步 / 登录态信号 | `fly-island-todo-sync-request`、`fly-island-todo-sync-session` 的 nonce 字符串；对应 DOM 事件 `fly-island-todo-sync-requested` / `fly-island-todo-sync-session-changed` | `features/todo-sync/storage.ts`、`TodoSyncSettingsSection.tsx` |
+| 手动同步 / 登录态信号 | `fly-island-todo-sync-request`、`fly-island-todo-sync-session` 的 nonce 字符串；对应 DOM 事件 `fly-island-todo-sync-requested` / `fly-island-todo-sync-session-changed` | `features/todo-sync/storage.ts`、`SyncSettingsPage.tsx` |
 | 登录会话 | 系统凭据库（Windows 凭据管理器 / macOS Keychain），service `com.ngyisland.shell.dev.todo-sync`，account `session`，JSON `{ serverUrl, email, userId, token }`；密码与邀请码不落盘。Rust 在进程内复用会话，退出登录或会话失效时清除缓存。前端只拿到 `{ serverUrl, email, userId }` | `src-tauri/src/system/todo_cloud_sync/session.rs` |
 | 服务端数据 | 服务端 SQLite（`sync_docs` 每用户一行：revision、updated_at、data JSON；`users` 存 Argon2id 密码哈希；`sessions` 存令牌 SHA-256 与过期时间）；默认容器路径 `/data/ngy-sync.sqlite` | `sync-server/` |
 | 服务端备份 | `/data/backups/ngy-sync-YYYY-MM-DD.sqlite`（SQLite 在线备份，cron 保留 14 天） | `sync-server` 二进制 `backup` 子命令 + `sync-server/deploy/backup.sh` |

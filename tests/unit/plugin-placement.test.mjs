@@ -27,7 +27,8 @@ test("built-in plugins go by their kind of feature", () => {
   assert.equal(page(placed, "bookkeeping").standalone, true);
   assert.equal(page(placed, "projects").category, "plugin:projects");
   assert.equal(page(placed, "projects").standalone, true);
-  assert.deepEqual(standalonePages(placed).map((item) => item.id), ["centeredClock", "window-topmost", "screenshot", "clockWeather", "battery", "offWorkCountdown", "externalStorage", "bookkeeping", "projects"]);
+  assert.equal(page(placed, "sync").category, "plugin:sync");
+  assert.deepEqual(standalonePages(placed).map((item) => item.id), ["centeredClock", "window-topmost", "screenshot", "clockWeather", "battery", "offWorkCountdown", "externalStorage", "bookkeeping", "sync", "projects"]);
 });
 
 test("packaged plugins get their own page or an Agent group", () => {
