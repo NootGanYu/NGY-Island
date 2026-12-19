@@ -91,4 +91,21 @@ mod tests {
         fs::remove_file(path).unwrap();
         fs::remove_dir(dir).unwrap();
     }
+
+    #[test]
+    fn round_trips_the_native_utf8_limit_and_rejects_one_extra_byte() {
+        let dir = std::env::temp_dir().join(format!("projects-limit-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let path = dir.join("limit.json");
+        let mut json = format!(r#""{}""#, "测".repeat((MAX_PROJECTS_FILE_BYTES - 2) / 3));
+        assert_eq!(json.len(), MAX_PROJECTS_FILE_BYTES);
+        config_transfer::write_export(&path, Some(json.as_bytes())).unwrap();
+        let loaded = read_projects_file(&path).unwrap().unwrap();
+        assert!(loaded == json);
+        json.push(' ');
+        fs::write(&path, json).unwrap();
+        assert_eq!(read_projects_file(&path).unwrap_err(), "Projects file is too large.");
+        fs::remove_file(path).unwrap();
+        fs::remove_dir(dir).unwrap();
+    }
 }

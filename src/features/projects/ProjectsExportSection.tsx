@@ -32,8 +32,8 @@ export function ProjectsExportSection() {
         const exported = createProjectsExport(state);
         const saved = await exportProjectsFile(exported.exportedAt, t.export, exported.content);
         if (saved) setMessage(t.exported);
-      } catch {
-        setError(t.exportFailed);
+      } catch (reason) {
+        setError(reason instanceof RangeError || reason === "Projects export is too large." ? t.tooLarge : t.exportFailed);
       } finally {
         setPhase("idle");
       }
@@ -55,8 +55,8 @@ export function ProjectsExportSection() {
           return;
         }
         setPending({ exportedAt: result.exportedAt, state: result.state });
-      } catch {
-        setError(t.importReadFailed);
+      } catch (reason) {
+        setError(reason === "Projects file is too large." ? t.tooLarge : t.importReadFailed);
       } finally {
         setPhase("idle");
       }

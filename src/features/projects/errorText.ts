@@ -14,6 +14,7 @@ export function projectsErrorMessage(error: ProjectsError, errors: ProjectsText[
 
 export function projectsImportErrorMessage(error: ProjectsImportError, settings: ProjectsText["settings"]): string {
   switch (error) {
+    case "tooLarge": return settings.tooLarge;
     case "invalidJson": return settings.importInvalidJson;
     case "wrongApp": return settings.importWrongApp;
     case "unsupportedVersion": return settings.importUnsupportedVersion;

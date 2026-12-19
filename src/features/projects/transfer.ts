@@ -10,6 +10,11 @@ import type {
 
 export const PROJECTS_EXPORT_APP = "fly-island-projects";
 export const PROJECTS_EXPORT_VERSION = 1;
+const MAX_FILE_BYTES = 5 * 1024 * 1024; // Mirrors projects_transfer.rs.
+
+function exceedsLimit(content: string): boolean {
+  return content.length > MAX_FILE_BYTES || new TextEncoder().encode(content).length > MAX_FILE_BYTES;
+}
 
 export function createProjectsExport(
   state: ProjectsState,
@@ -26,7 +31,9 @@ export function createProjectsExport(
       selectedProjectId: resolveSelectedProjectId(state),
     },
   };
-  return { exportedAt, content: JSON.stringify(file, null, 2) };
+  const content = JSON.stringify(file);
+  if (exceedsLimit(content)) throw new RangeError("Projects export is too large.");
+  return { exportedAt, content };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -40,7 +47,7 @@ function invalid(error: ProjectsImportError): ProjectsImportResult {
 function parseExportedProject(value: unknown): Project | null {
   if (!isRecord(value)) return null;
   if (typeof value.id !== "string" || typeof value.name !== "string" || typeof value.description !== "string") return null;
-  if (!isValidTimestamp(value.createdAt) || !isValidTimestamp(value.updatedAt)) return null;
+  if (!isValidTimestamp(value.createdAt) || !isValidTimestamp(value.updatedAt) || value.updatedAt < value.createdAt) return null;
   const id = value.id.trim();
   const name = value.name.trim();
   if (!id || !name) return null;
@@ -57,13 +64,13 @@ function parseExportedItem(value: unknown, projectIds: ReadonlySet<string>): Pro
   if (!isRecord(value)) return null;
   if (typeof value.id !== "string" || typeof value.projectId !== "string" || typeof value.title !== "string") return null;
   if (typeof value.note !== "string" || !isItemStatus(value.status)) return null;
-  if (!isValidTimestamp(value.createdAt) || !isValidTimestamp(value.updatedAt)) return null;
+  if (!isValidTimestamp(value.createdAt) || !isValidTimestamp(value.updatedAt) || value.updatedAt < value.createdAt) return null;
   const id = value.id.trim();
   const title = value.title.trim();
   if (!id || !title || !projectIds.has(value.projectId)) return null;
   const done = value.status === "done";
   if (done) {
-    if (!isValidTimestamp(value.completedAt)) return null;
+    if (!isValidTimestamp(value.completedAt) || value.completedAt < value.createdAt || value.completedAt > value.updatedAt) return null;
     if (value.previousStatus !== null && !isOpenItemStatus(value.previousStatus)) return null;
   } else if (value.previousStatus !== null || value.completedAt !== null) {
     return null;
@@ -82,6 +89,7 @@ function parseExportedItem(value: unknown, projectIds: ReadonlySet<string>): Pro
 }
 
 export function parseProjectsExport(content: string): ProjectsImportResult {
+  if (exceedsLimit(content)) return invalid("tooLarge");
   let value: unknown;
   try {
     value = JSON.parse(content);
@@ -91,7 +99,8 @@ export function parseProjectsExport(content: string): ProjectsImportResult {
   if (!isRecord(value)) return invalid("invalidStructure");
   if (value.app !== PROJECTS_EXPORT_APP) return invalid("wrongApp");
   if (value.version !== PROJECTS_EXPORT_VERSION) return invalid("unsupportedVersion");
-  if (typeof value.exportedAt !== "string" || !Number.isFinite(Date.parse(value.exportedAt))) {
+  if (typeof value.exportedAt !== "string" || !Number.isFinite(Date.parse(value.exportedAt))
+    || new Date(value.exportedAt).toISOString() !== value.exportedAt) {
     return invalid("invalidStructure");
   }
   if (!isRecord(value.data)) return invalid("invalidStructure");
@@ -119,9 +128,16 @@ export function parseProjectsExport(content: string): ProjectsImportResult {
   if (rawSelected !== null && (typeof rawSelected !== "string" || !projectIds.has(rawSelected))) {
     return invalid("invalidStructure");
   }
+  const state = { projects, items, selectedProjectId: rawSelected as string | null };
+  // Canonicalization (e.g. filling an omitted selection) may grow the next backup.
+  try {
+    createProjectsExport(state);
+  } catch {
+    return invalid("tooLarge");
+  }
   return {
     ok: true,
     exportedAt: value.exportedAt,
-    state: { projects, items, selectedProjectId: rawSelected as string | null },
+    state,
   };
 }

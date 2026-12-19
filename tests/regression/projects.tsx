@@ -1,3 +1,6 @@
+import { barPageClass, PAGE_ICONS } from "../../src/features/appearance/pageIcons";
+import { IslandPageButton } from "../../src/windows/island/IslandPageButton";
+import "../../src/windows/island/IslandHeader.css";
 import { createRoot } from "react-dom/client";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { I18nProvider, LOCALE_STORAGE_KEY, TRANSLATIONS } from "../../src/i18n";
@@ -145,10 +148,87 @@ async function run(peer: Document) {
       if (fallback) for (const view of views) Reflect.deleteProperty(view.navigator, "locks");
     }
   }
+  reset();
+  await until(() => peer.querySelector(".projects-settings__item-title")?.textContent === "Original", "Reset after writes");
+  await click(".settings-group:first-child .settings-group__header button", peer);
+  const projectInput = ".settings-group:first-child .projects-settings__form input";
+  for (const [selector, field] of [[projectInput, "projects"], [itemForm + " input", "items"]] as const) {
+    const input = get(selector, peer);
+    const enter = async (isComposing: boolean, keyCode: number) => {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode, bubbles: true, isComposing }));
+      await tick();
+      await navigator.locks.request(key, () => {});
+      await tick();
+    };
+    const before = state()[field].length;
+    type(input, "ceshi");
+    await enter(true, 13);
+    await enter(false, 229);
+    check(state()[field].length === before, field + " ignore composition Enter and IME key 229");
+    type(input, "测试");
+    await enter(false, 13);
+    check(state()[field].length === before + 1 && JSON.stringify(state()[field]).includes("测试"), field + " submit on plain Enter");
+  }
+  reset();
+  await until(() => !!fixture.querySelector(".projects-item") && !!peer.querySelector(rows), "Reset after IME");
+  const restoreIsland = blockWrites(window);
+  await click(tab("B"));
+  restoreIsland();
+  check(state().selectedProjectId === "A" && fixture.querySelector("[role=alert]")?.textContent === t.errors.saveFailed,
+    "Failed selection is reported at the switcher");
+  await click(tab("B"));
+  check(!fixture.querySelector("[role=alert]"), "Successful selection clears error");
+  await click(tab("A"));
+  await click(rows + " " + actions + " button:last-child", peer);
+  const restorePeer = blockWrites(peer.defaultView!);
+  await click(".projects-settings__confirm button", peer);
+  restorePeer();
+  check(!!peer.querySelector(".projects-settings__confirm") &&
+    peer.querySelector(rows + " .projects-settings__error")?.textContent === t.errors.saveFailed,
+    "Failed deletion is visible while the confirmation is open");
+  await click(".projects-settings__confirm button:last-child", peer);
+  check(!peer.querySelector(rows + " .projects-settings__error"), "Cancel clears deletion error");
+  await click(".projects-item__check");
+  check(!fixture.textContent?.includes(t.noItemsHint) && !!fixture.querySelector(".projects-toggle") &&
+    fixture.querySelector(".projects-panel__empty-title")?.textContent === t.allComplete, "All completed is different from empty");
+  await click(".projects-toggle");
+  check(!!fixture.querySelector(".projects-item--done"), "Show completed still works");
+  peer.body.dataset.large = "true";
+  await click(importFile, peer);
+  check(peer.querySelector(transfer + " .projects-settings__error")?.textContent === t.settings.tooLarge,
+    "Native size limit has actionable feedback");
+  delete peer.body.dataset.large;
+
+  const buttons = document.createElement("div");
+  buttons.style.setProperty("--island-ink-rgb", "248, 246, 240");
+  document.body.append(buttons);
+  const bar = createRoot(buttons);
+  bar.render(<>{(["capsule", "icon", "iconLabel"] as const).map((mode) => (
+    <IslandPageButton key={mode} idForPage="projects" kind={barPageClass("projects")} Icon={PAGE_ICONS.projects}
+      label={t.title} styleMode={mode} active />
+  ))}</>);
+  await until(() => buttons.childElementCount === 3, "Page buttons not ready");
+  for (const button of buttons.children) {
+    const style = getComputedStyle(button, "::before");
+    check(!!style.getPropertyValue("--dot-color") && style.backgroundColor !== "rgba(0, 0, 0, 0)" &&
+      style.boxShadow !== "none", button.className + " has a visible marker and active state");
+  }
+  bar.unmount();
+  buttons.remove();
+  root.render(<I18nProvider><ProjectsPanel isOpen={false} /></I18nProvider>);
+  await tick();
+  type(get(".projects-add-item input"), "Draft");
+  reset();
+  await tick();
+  check(!!fixture.querySelector(".projects-item--done"), "Collapsed island ignores changes while hidden");
+  root.render(<I18nProvider><ProjectsPanel /></I18nProvider>);
+  await until(() => !!fixture.querySelector(".projects-item") && !fixture.querySelector(".projects-item--done"), "Resume after collapse");
+  check((get(".projects-add-item input") as HTMLInputElement).value === "Draft", "Reopening refreshes data without losing the draft");
 }
 
 mockWindows(settings ? "settings" : "main");
 mockIPC((command) => {
+  if (command === "import_projects_json" && document.body.dataset.large) throw "Projects file is too large.";
   if (command === "import_projects_json") return document.body.dataset.invalid ? "{" : createProjectsExport(replacement).content;
 });
 if (settings) {

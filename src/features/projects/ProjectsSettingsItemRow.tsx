@@ -59,9 +59,10 @@ export function ProjectsSettingsItemRow({ item }: { item: ProjectItem }) {
           <span>{t.deleteItemWarning(item.title)}</span>
           <div className="projects-settings__actions">
             <SettingsLinkButton tone="danger" onClick={handleDelete}>{t.confirmDelete}</SettingsLinkButton>
-            <SettingsLinkButton onClick={() => setConfirmDelete(false)}>{t.cancel}</SettingsLinkButton>
+            <SettingsLinkButton onClick={() => { setConfirmDelete(false); setError(null); }}>{t.cancel}</SettingsLinkButton>
           </div>
         </div>
+        {error && <p className="projects-settings__error" role="alert">{error}</p>}
       </li>
     );
   }

@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
 import { SettingsLinkButton } from "../../components/settings/SettingsLinkButton";
 import { SettingsRow } from "../../components/settings/SettingsRow";
 import { useTranslation } from "../../i18n";
-import { sortProjects } from "./model.ts";
+import { indexProjectItems, sortProjects } from "./model.ts";
 import { ProjectsExportSection } from "./ProjectsExportSection.tsx";
 import { ProjectsSettingsForm } from "./ProjectsSettingsForm.tsx";
 import { ProjectsSettingsProject } from "./ProjectsSettingsProject.tsx";
@@ -26,7 +26,8 @@ function ProjectList({ state }: { state: ProjectsState }) {
   const t = useTranslation().projects;
   const s = t.settings;
   const [adding, setAdding] = useState(false);
-  const projects = sortProjects(state.projects);
+  const projects = useMemo(() => sortProjects(state.projects), [state.projects]);
+  const index = useMemo(() => indexProjectItems(state.items), [state.items]);
 
   return (
     <>
@@ -52,7 +53,7 @@ function ProjectList({ state }: { state: ProjectsState }) {
         <ProjectsSettingsProject
           key={project.id}
           project={project}
-          items={state.items.filter((item) => item.projectId === project.id)}
+          items={index.get(project.id)?.items ?? []}
         />
       ))}
     </>

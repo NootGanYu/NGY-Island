@@ -42,6 +42,7 @@ export type ProjectsText = {
   noProjects: string;
   noProjectsHint: string;
   noItems: string;
+  allComplete: string;
   noItemsHint: string;
   errors: {
     projectNameEmpty: string;
@@ -59,6 +60,7 @@ export type ProjectsText = {
     export: string;
     exporting: string;
     exported: string;
+    tooLarge: string;
     exportFailed: string;
     import: string;
     importing: string;
@@ -113,6 +115,7 @@ export const zhCN: ProjectsText = {
   noProjects: "还没有项目",
   noProjectsHint: "新增一个项目，开始管理它的事项。",
   noItems: "该项目还没有事项",
+  allComplete: "全部事项已完成",
   noItemsHint: "在上方添加第一条事项。",
   errors: {
     projectNameEmpty: "请输入项目名称",
@@ -130,6 +133,7 @@ export const zhCN: ProjectsText = {
     export: "导出 JSON",
     exporting: "正在导出…",
     exported: "已导出全部项目与事项",
+    tooLarge: "JSON 文件不能超过 5 MiB，请减少数据量后重试。",
     exportFailed: "导出失败，请重试",
     import: "导入 JSON",
     importing: "正在读取…",
@@ -184,6 +188,7 @@ export const en: ProjectsText = {
   noProjects: "No projects yet",
   noProjectsHint: "Create a project to start managing its items.",
   noItems: "No items in this project",
+  allComplete: "All items completed",
   noItemsHint: "Add the first item above.",
   errors: {
     projectNameEmpty: "Enter a project name",
@@ -201,6 +206,7 @@ export const en: ProjectsText = {
     export: "Export JSON",
     exporting: "Exporting…",
     exported: "Exported all projects and items",
+    tooLarge: "The JSON file must be 5 MiB or smaller. Reduce the data and try again.",
     exportFailed: "Export failed. Please try again.",
     import: "Import JSON",
     importing: "Reading…",
@@ -255,6 +261,7 @@ export const es: ProjectsText = {
   noProjects: "Aún no hay proyectos",
   noProjectsHint: "Crea un proyecto para empezar a gestionar sus tareas.",
   noItems: "Este proyecto no tiene tareas",
+  allComplete: "Todas las tareas están completadas",
   noItemsHint: "Añade la primera tarea arriba.",
   errors: {
     projectNameEmpty: "Introduce un nombre de proyecto",
@@ -272,6 +279,7 @@ export const es: ProjectsText = {
     export: "Exportar JSON",
     exporting: "Exportando…",
     exported: "Se exportaron todos los proyectos y tareas",
+    tooLarge: "El archivo JSON no puede superar los 5 MiB. Reduce los datos e inténtalo de nuevo.",
     exportFailed: "No se pudo exportar. Inténtalo de nuevo.",
     import: "Importar JSON",
     importing: "Leyendo…",
@@ -326,6 +334,7 @@ export const ja: ProjectsText = {
   noProjects: "プロジェクトはまだありません",
   noProjectsHint: "プロジェクトを作成して項目の管理を始めましょう。",
   noItems: "このプロジェクトには項目がありません",
+  allComplete: "すべての項目が完了しました",
   noItemsHint: "上に最初の項目を追加してください。",
   errors: {
     projectNameEmpty: "プロジェクト名を入力してください",
@@ -343,6 +352,7 @@ export const ja: ProjectsText = {
     export: "JSON を書き出す",
     exporting: "書き出しています…",
     exported: "すべてのプロジェクトと項目を書き出しました",
+    tooLarge: "JSON ファイルは 5 MiB 以下にしてください。データを減らしてもう一度お試しください。",
     exportFailed: "書き出しに失敗しました。再試行してください。",
     import: "JSON を読み込む",
     importing: "読み込んでいます…",
@@ -397,6 +407,7 @@ export const ko: ProjectsText = {
   noProjects: "아직 프로젝트가 없습니다",
   noProjectsHint: "프로젝트를 만들어 항목 관리를 시작하세요.",
   noItems: "이 프로젝트에는 항목이 없습니다",
+  allComplete: "모든 항목을 완료했습니다",
   noItemsHint: "위에서 첫 항목을 추가하세요.",
   errors: {
     projectNameEmpty: "프로젝트 이름을 입력하세요",
@@ -414,6 +425,7 @@ export const ko: ProjectsText = {
     export: "JSON 내보내기",
     exporting: "내보내는 중…",
     exported: "모든 프로젝트와 항목을 내보냈습니다",
+    tooLarge: "JSON 파일은 5 MiB 이하여야 합니다. 데이터 크기를 줄이고 다시 시도하세요.",
     exportFailed: "내보내기에 실패했습니다. 다시 시도하세요.",
     import: "JSON 가져오기",
     importing: "읽는 중…",

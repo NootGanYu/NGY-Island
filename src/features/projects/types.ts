@@ -62,7 +62,7 @@ export type ProjectProgress = {
   remaining: number;
 };
 
-export type ProjectsImportError = "invalidJson" | "wrongApp" | "unsupportedVersion" | "invalidStructure";
+export type ProjectsImportError = "tooLarge" | "invalidJson" | "wrongApp" | "unsupportedVersion" | "invalidStructure";
 
 export type ProjectsExportFile = {
   app: "fly-island-projects";

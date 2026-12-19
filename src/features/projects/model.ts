@@ -61,6 +61,22 @@ export function itemsOfProject(state: ProjectsState, projectId: string): Project
   return sortItems(state.items.filter((item) => item.projectId === projectId));
 }
 
+/** One pass for every project's badges and lists. Only the displayed groups need sorting. */
+export function indexProjectItems(items: readonly ProjectItem[]) {
+  const groups = new Map<string, { items: ProjectItem[]; remaining: number }>();
+  for (const item of items) {
+    const { projectId } = item;
+    let group = groups.get(projectId);
+    if (!group) {
+      group = { items: [], remaining: 0 };
+      groups.set(projectId, group);
+    }
+    group.items.push(item);
+    if (item.status !== "done") group.remaining++;
+  }
+  return groups;
+}
+
 export type ProjectItemGroup = {
   status: ProjectItemStatus;
   items: ProjectItem[];
@@ -232,7 +248,7 @@ function applyStatus(item: ProjectItem, status: ProjectItemStatus, now: number):
       ...item,
       status,
       previousStatus,
-      completedAt: now,
+      completedAt: Math.max(item.updatedAt, now),
       updatedAt: Math.max(item.updatedAt, now),
     };
   }

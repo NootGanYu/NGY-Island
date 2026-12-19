@@ -109,15 +109,13 @@ async function commitMutation<T = void>(
 const DISABLED_STATE: ProjectsState = createDefaultProjectsState();
 const noSubscription = () => () => {};
 const disabledSnapshot = () => DISABLED_STATE;
+const pausedSnapshot = () => current ?? DISABLED_STATE;
 
 /** Reactive project state, synchronized across windows while the plugin is installed and enabled. */
-export function useProjects() {
+export function useProjects(active = true) {
   const installed = useNativePlugins().projects;
-  const state = useSyncExternalStore(
-    installed ? subscribe : noSubscription,
-    installed ? snapshot : disabledSnapshot,
-    installed ? snapshot : disabledSnapshot,
-  );
+  const read = !installed ? disabledSnapshot : active ? snapshot : pausedSnapshot;
+  const state = useSyncExternalStore(installed && active ? subscribe : noSubscription, read, read);
   return { installed, state };
 }
 

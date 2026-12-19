@@ -68,6 +68,7 @@
 }
 
 .agent-page-preview__page--todo { color: var(--color-accent); }
+.agent-page-preview__page--projects { color: #9ba8ff; }
 .agent-page-preview__page--music { color: #b69cff; }
 .agent-page-preview__page--translation { color: #ff9a76; }
 .agent-page-preview__page--clipboard { color: #f4a7c4; }

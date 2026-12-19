@@ -21,7 +21,7 @@ function normalizeProject(value: unknown): Project | null {
     name,
     description: typeof raw.description === "string" ? raw.description : "",
     createdAt: raw.createdAt,
-    updatedAt: raw.updatedAt,
+    updatedAt: Math.max(raw.createdAt, raw.updatedAt),
   };
 }
 
@@ -45,10 +45,9 @@ function normalizeItem(value: unknown, projectIds: ReadonlySet<string>): Project
     status: raw.status,
     previousStatus: done && isOpenItemStatus(raw.previousStatus) ? raw.previousStatus : null,
     createdAt: raw.createdAt,
-    updatedAt: raw.updatedAt,
-    completedAt: done
-      ? isValidTimestamp(raw.completedAt) ? raw.completedAt : raw.updatedAt
-      : null,
+    updatedAt: Math.max(raw.createdAt, raw.updatedAt),
+    completedAt: done ? Math.max(raw.createdAt,
+      isValidTimestamp(raw.completedAt) ? Math.min(raw.completedAt, raw.updatedAt) : raw.updatedAt) : null,
   };
 }
 

@@ -296,3 +296,68 @@ test("projects plugin is available on both platforms with its standalone setting
     assert.equal(isSettingsCategorySupported("plugin:projects", capabilities), true);
   }
 });
+
+test("compact UTF-8 project backups round-trip near the native 5 MiB limit", () => {
+  const date = 1797646800000;
+  const timestamps = { createdAt: date, updatedAt: date };
+  const state = {
+    projects: [{ id: "p", name: "P", description: "", ...timestamps }],
+    items: Array.from({ length: 1000 }, (_, i) => ({
+      id: "i" + i, title: "Test", projectId: "p", note: "测".repeat(1670), status: "todo",
+      previousStatus: null, ...timestamps, completedAt: null,
+    })),
+    selectedProjectId: "p",
+  };
+  const file = { app: PROJECTS_EXPORT_APP, version: 1, exportedAt: new Date(date).toISOString(), data: state };
+  const input = JSON.stringify(file);
+  const limit = 5 * 1024 * 1024;
+  assert.ok(Buffer.byteLength(input) <= limit && Buffer.byteLength(JSON.stringify(file, null, 2)) > limit);
+  const imported = parseProjectsExport(input);
+  assert.ok(imported.ok);
+  const output = createProjectsExport({ ...imported.state, importId: "local" }, date).content;
+  assert.ok(Buffer.byteLength(output) <= limit);
+  assert.deepEqual(parseProjectsExport(output), imported);
+  state.items[0].note += "x".repeat(limit - Buffer.byteLength(input));
+  assert.equal(Buffer.byteLength(createProjectsExport(state, date).content), limit);
+  state.items[0].note += "x";
+  assert.throws(() => createProjectsExport(state, date), RangeError);
+  assert.deepEqual(parseProjectsExport(JSON.stringify(file)), { ok: false, error: "tooLarge" });
+});
+
+test("import rejects noncanonical dates and inverted project and item timelines", () => {
+  const { state, alpha } = seed();
+  const task = addItemTo(state, alpha.id, "task", 10);
+  const done = toggleItemDone(task.state, task.item.id, T(15)).state;
+  const file = JSON.parse(createProjectsExport(done).content);
+  for (const change of [
+    (f) => { f.exportedAt = "1"; },
+    (f) => { f.exportedAt = "2026-02-30T00:00:00.000Z"; },
+    (f) => { f.data.projects[0].updatedAt = T(0) - 1; },
+    (f) => { f.data.items[0].updatedAt = T(9); },
+    (f) => { f.data.items[0].completedAt = T(9); },
+    (f) => { f.data.items[0].completedAt = T(16); },
+  ]) {
+    const bad = structuredClone(file);
+    change(bad);
+    assert.deepEqual(parseProjectsExport(JSON.stringify(bad)), { ok: false, error: "invalidStructure" });
+    const repaired = normalizeProjectsState(bad.data);
+    assert.ok(parseProjectsExport(createProjectsExport(repaired).content).ok);
+  }
+  const rollback = toggleItemDone(task.state, task.item.id, T(8)).state;
+  assert.equal(rollback.items[0].completedAt, T(10));
+  assert.ok(parseProjectsExport(createProjectsExport(rollback).content).ok);
+});
+
+test("item index visits each item once and keeps counts independent of project and status order", async () => {
+  const { indexProjectItems } = await import("../../src/features/projects/model.ts");
+  let visits = 0;
+  const items = Array.from({ length: 10000 }, (_, i) => ({
+    get projectId() { visits++; return "p" + (i % 5000); },
+    status: i < 5000 ? "done" : "todo", createdAt: i,
+  }));
+  const index = indexProjectItems(items);
+  assert.equal(visits, items.length);
+  assert.equal(index.size, 5000);
+  assert.equal(index.get("p0").remaining, 1);
+  assert.deepEqual(index.get("p0").items, [items[0], items[5000]]);
+});
