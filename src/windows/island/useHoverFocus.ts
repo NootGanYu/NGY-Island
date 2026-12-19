@@ -24,6 +24,30 @@ function logFocusError(error: unknown) {
 }
 
 /**
+ * Releases the island focus and keeps retrying after `false` (a mouse button or modifier
+ * is still held) until it settles or the returned cleanup runs.
+ */
+function releaseFocusWithRetry(shouldContinue: () => boolean = () => true) {
+  let cancelled = false;
+  let timer: number | undefined;
+  const attempt = () => {
+    if (cancelled || !shouldContinue()) return;
+    void releaseIslandHoverFocus()
+      .catch(logFocusError)
+      .then((settled) => {
+        if (!settled && !cancelled && shouldContinue()) {
+          timer = window.setTimeout(attempt, HOVER_FOCUS_RETRY_MS);
+        }
+      });
+  };
+  attempt();
+  return () => {
+    cancelled = true;
+    if (timer !== undefined) window.clearTimeout(timer);
+  };
+}
+
+/**
  * While the cursor rests on the expanded island, the island holds the keyboard focus,
  * so its shortcuts work even when it opened on hover with another app focused. The
  * focus goes back to that app when the cursor leaves or the island collapses; a text
@@ -66,9 +90,7 @@ export function useHoverFocus(mode: IslandMode, blocked: boolean, pickerOpen = f
     if (isMac) {
       // On macOS the island stays a non-activating panel on hover/button clicks;
       // release focus immediately when collapsing or entering game-quiet mode.
-      if (mode !== "expanded" || blocked) {
-        void releaseIslandHoverFocus().catch(logFocusError);
-      }
+      if (mode !== "expanded" || blocked) return releaseFocusWithRetry();
       return;
     }
     if (mode === "expanded" && pickerOpen) return;
@@ -108,53 +130,38 @@ export function useHoverFocus(mode: IslandMode, blocked: boolean, pickerOpen = f
   }, [blocked, entered, isHovering, isMac, mode, pickerOpen, releaseDelayMs]);
 
   // On macOS, temporarily switch out of non-activating panel mode only when the user
-  // starts editing a text field, then hand focus back as soon as editing ends.
+  // starts editing a text field, then hand focus back when the window itself loses focus.
   useEffect(() => {
     if (!isMac) return;
-    const CONTROL_SELECTOR = "button, a, input, select, textarea, [contenteditable='true'], [role='button'], [role='combobox']";
-    const isControl = (target: EventTarget | null) =>
-      target instanceof Element && Boolean(target.closest(CONTROL_SELECTOR));
     const isEditableTarget = (target: EventTarget | null) =>
       target instanceof HTMLElement && Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
-    // On Safari/WKWebView clicking a button does not focus the button: activeElement drops to
-    // body while the window keeps focus. Releasing the panel then would hand the app back to the
-    // previous window and collapse the island before the click runs. Remember whether the press
-    // started on a control inside the island so a focusout caused by that press does not release.
-    let pointerKind: "control" | "blank" | null = null;
-    let pointerResetTimer: number | undefined;
     const activateForInput = (target: EventTarget | null) => {
       if (blocked || !isEditableTarget(target)) return;
       void takeIslandHoverFocus().catch(logFocusError);
     };
-    const handlePointerDown = (event: PointerEvent) => {
-      pointerKind = isControl(event.target) ? "control" : "blank";
-      if (pointerResetTimer !== undefined) window.clearTimeout(pointerResetTimer);
-      pointerResetTimer = window.setTimeout(() => {
-        pointerKind = null;
-        pointerResetTimer = undefined;
-      }, 5000);
-      activateForInput(event.target);
-    };
-    const handleFocusIn = (event: FocusEvent) => activateForInput(event.target);
-    const handleMacFocusOut = (event: FocusEvent) => {
-      // Focus moving to a button/control inside the same island is still interacting with the
-      // island, as is a page switch/autofocus while the window stays focused. Only a plain
-      // click on a blank area, or the window itself losing focus, hands the focus back.
-      const relatedControl = isControl(event.relatedTarget);
-      const pointerAtFocusOut = pointerKind;
-      window.setTimeout(() => {
-        if (relatedControl) return;
-        if (!isEditingText() && !isIslandPickerOpen() && !hasIslandSelection()) {
-          if (document.hasFocus() && pointerAtFocusOut !== "blank") return;
-          void releaseIslandHoverFocus().catch(logFocusError);
-        }
+    let pendingTimer: number | undefined;
+    let retryCancel: (() => void) | undefined;
+    const canRelease = () =>
+      !document.hasFocus() && !isEditingText() && !isIslandPickerOpen() && !hasIslandSelection();
+    const handleMacFocusOut = () => {
+      // Focus moving inside the island (a button, a clickable div/span, a page switch) keeps
+      // the window focused, so only the window itself losing focus hands the focus back.
+      window.clearTimeout(pendingTimer);
+      pendingTimer = window.setTimeout(() => {
+        pendingTimer = undefined;
+        if (!canRelease()) return;
+        retryCancel?.();
+        retryCancel = releaseFocusWithRetry(canRelease);
       }, 0);
     };
+    const handlePointerDown = (event: PointerEvent) => activateForInput(event.target);
+    const handleFocusIn = (event: FocusEvent) => activateForInput(event.target);
     window.addEventListener("pointerdown", handlePointerDown, true);
     window.addEventListener("focusin", handleFocusIn);
     window.addEventListener("focusout", handleMacFocusOut);
     return () => {
-      window.clearTimeout(pointerResetTimer);
+      window.clearTimeout(pendingTimer);
+      retryCancel?.();
       window.removeEventListener("pointerdown", handlePointerDown, true);
       window.removeEventListener("focusin", handleFocusIn);
       window.removeEventListener("focusout", handleMacFocusOut);
