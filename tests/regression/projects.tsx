@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { I18nProvider, LOCALE_STORAGE_KEY, TRANSLATIONS } from "../../src/i18n";
 import { ProjectsPanel, ProjectsSettingsGroup, PROJECTS_STORAGE_KEY } from "../../src/features/projects";
+import { PROJECT_FILTERS_STORAGE_KEY } from "../../src/features/projects/storage";
 import { NATIVE_PLUGINS_KEY, DISABLED_NATIVE_PLUGINS_KEY } from "../../src/features/plugins";
 import { createProjectsExport } from "../../src/features/projects/transfer";
 import type { ProjectsState } from "../../src/features/projects/types";
@@ -69,6 +70,8 @@ function blockWrites(view: Window & typeof globalThis) {
 const delayed = new AbortController();
 async function run(peer: Document) {
   const tab = (name: string) => `.projects-switcher__tab[aria-label^="${name} ·"]`;
+  const filter = (status: string) => `.projects-filter[data-status="${status}"]`;
+  const selectedFilter = (status: string) => get(filter(status)).getAttribute("aria-pressed") === "true";
   const activeName = ".projects-switcher__tab[aria-pressed=true] .projects-switcher__name";
   const rows = ".projects-settings__item";
   const actions = ".projects-settings__actions";
@@ -102,6 +105,7 @@ async function run(peer: Document) {
   };
   reset();
   await until(() => peer.querySelector(".projects-settings__item-title")?.textContent === "Original", "Peer reset");
+  await click(filter("done"));
   await click(".projects-header__actions button");
   await click(group + " .settings-group__header button", peer);
   await click(rows + " " + actions + " button", peer);
@@ -138,12 +142,24 @@ async function run(peer: Document) {
   await click(".projects-form button[type=button]");
   const add = ".projects-add-item";
   const addTrigger = ".projects-add-trigger";
-  const filter = (status: string) => `.projects-filter[data-status="${status}"]`;
   const filters = [...fixture.querySelectorAll<HTMLElement>(".projects-filter")];
   check(filters.map((button) => button.dataset.status).join() === "all,todo,inProgress,verify,done" &&
     new Set(filters.map((button) => button.offsetTop)).size === 1 &&
-    get(filter("all")).getAttribute("aria-pressed") === "true", "The horizontal workflow filters default to All");
+    selectedFilter("all"), "A replacement import starts at All even when project IDs match");
   await click(filter("inProgress"));
+  await click(tab("B"));
+  check(selectedFilter("all"), "A project without a preference starts at All");
+  await click(filter("verify"));
+  await click(tab("Renamed"));
+  check(selectedFilter("inProgress"), "Returning to A restores In progress even with no matching items");
+  root.render(null);
+  await until(() => !fixture.querySelector(".projects-panel"), "Unmount island panel");
+  root.render(<I18nProvider><ProjectsPanel /></I18nProvider>);
+  await until(() => !!fixture.querySelector(".projects-filters"), "Remount island panel");
+  check(selectedFilter("inProgress"), "The project filter survives a fresh mount");
+  await click(tab("B"));
+  check(selectedFilter("verify"), "B keeps its own filter after remount");
+  await click(tab("Renamed"));
   check(!fixture.querySelector(add) && !!fixture.querySelector(".projects-panel__list-head [role=progressbar]"),
     "Progress belongs to the items toolbar and the form is initially closed");
   await click(addTrigger);
@@ -176,6 +192,14 @@ async function run(peer: Document) {
       if (fallback) for (const view of views) Reflect.deleteProperty(view.navigator, "locks");
     }
   }
+  await click(tab("B"));
+  await click(tab("Renamed"));
+  check(selectedFilter("inProgress"), "Revealing a new to-do did not overwrite the manual preference");
+  await click(filter("all"));
+  await click(tab("B"));
+  check(selectedFilter("verify"), "Clearing A leaves B unchanged");
+  await click(tab("Renamed"));
+  check(selectedFilter("all"), "An explicit All selection is remembered");
   reset();
   await until(() => peer.querySelector(".projects-settings__item-title")?.textContent === "Original", "Reset after writes");
   await click(".settings-group:first-child .settings-group__header button", peer);
@@ -341,11 +365,12 @@ mockIPC((command) => {
 if (settings) {
   root.render(<I18nProvider><ProjectsSettingsGroup /></I18nProvider>);
 } else {
-  const keys = [key, NATIVE_PLUGINS_KEY, DISABLED_NATIVE_PLUGINS_KEY, LOCALE_STORAGE_KEY];
+  const keys = [key, PROJECT_FILTERS_STORAGE_KEY, NATIVE_PLUGINS_KEY, DISABLED_NATIVE_PLUGINS_KEY, LOCALE_STORAGE_KEY];
   const saved = keys.map((k) => localStorage.getItem(k));
   const frame = document.createElement("iframe");
   try {
     localStorage.setItem(NATIVE_PLUGINS_KEY, '["projects"]');
+    localStorage.removeItem(PROJECT_FILTERS_STORAGE_KEY);
     localStorage.removeItem(DISABLED_NATIVE_PLUGINS_KEY);
     localStorage.setItem(LOCALE_STORAGE_KEY, "zh-CN");
     localStorage.setItem(key, JSON.stringify(initial));

@@ -5,44 +5,63 @@ import { AddItemForm } from "./AddItemForm.tsx";
 import { ProjectHeader } from "./ProjectHeader.tsx";
 import { ProjectItemRow } from "./ProjectItemRow.tsx";
 import { ITEM_FILTERS, indexProjectItems, itemsByFilter, resolveSelectedProject, sortProjects } from "./model.ts";
+import { loadProjectFilters, saveProjectFilters } from "./storage.ts";
 import { useProjects } from "./useProjects.ts";
-import type { Project, ProjectItem, ProjectsState } from "./types.ts";
+import type { Project, ProjectItem, ProjectItemFilter, ProjectsState } from "./types.ts";
 import "./ProjectsPanel.css";
 
 export function ProjectsPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
   const t = useTranslation().projects;
   const { state } = useProjects(isOpen);
+  const dataKey = state.projects.length ? state.importId ?? "initial" : "empty";
   return (
     <section className="projects-panel" aria-label={t.title} data-open={isOpen || undefined} data-select-overlay>
-      <ProjectContent key={state.importId} state={state} isOpen={isOpen} />
+      <ProjectContent key={dataKey} state={state} isOpen={isOpen} />
     </section>
   );
 }
 
 const ProjectContent = memo(function ProjectContent({ state, isOpen }: { state: ProjectsState; isOpen: boolean }) {
+  const [filters, setFilters] = useState(() => loadProjectFilters(state));
   const projects = useMemo(() => sortProjects(state.projects), [state.projects]);
   const index = useMemo(() => indexProjectItems(state.items), [state.items]);
   const counts = useMemo(() => Object.fromEntries(
     projects.map(({ id }) => [id, index.get(id)?.remaining ?? 0]),
   ), [projects, index]);
   const selected = resolveSelectedProject(state);
+  const rememberFilter = (filter: ProjectItemFilter) => {
+    if (!selected) return;
+    const next = new Map(filters);
+    if (filter === "all") next.delete(selected.id);
+    else next.set(selected.id, filter);
+    for (const id of next.keys()) {
+      if (!Object.prototype.hasOwnProperty.call(counts, id)) next.delete(id);
+    }
+    setFilters(next);
+    saveProjectFilters(next, state.importId);
+  };
   return (
     <ProjectView key={selected?.id} projects={projects} selected={selected} counts={counts}
+      preferredFilter={(selected && filters.get(selected.id)) ?? "all"} onFilterChange={rememberFilter}
       items={selected ? index.get(selected.id)?.items : undefined} isOpen={isOpen} />
   );
 });
 
-function ProjectView({ projects, selected, counts, items, isOpen }: {
+function ProjectView({ projects, selected, counts, items, isOpen, preferredFilter, onFilterChange }: {
   projects: readonly Project[];
   selected: Project | null;
   counts: Record<string, number>;
   items?: readonly ProjectItem[];
   isOpen: boolean;
+  preferredFilter: ProjectItemFilter;
+  onFilterChange: (filter: ProjectItemFilter) => void;
 }) {
   const t = useTranslation().projects;
   const [adding, setAdding] = useState(false);
-  const [filter, setFilter] = useState<(typeof ITEM_FILTERS)[number]>("all");
+  const [showNewItem, setShowNewItem] = useState(false);
+  const filter = showNewItem ? "all" : preferredFilter;
   const opener = useRef<HTMLButtonElement>(null);
+  const activeFilter = useRef<HTMLButtonElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const revealAdded = useRef(false);
   const lists = useMemo(() => itemsByFilter(items ?? []), [items]);
@@ -54,6 +73,16 @@ function ProjectView({ projects, selected, counts, items, isOpen }: {
   const emptyTitle = !selected ? t.noProjects : !total || filter === "all" ? t.noItems : t.noMatchingItems(t.statuses[filter]);
 
   useLayoutEffect(() => {
+    const button = activeFilter.current;
+    const strip = button?.parentElement;
+    if (!isOpen || !button || !strip || strip.scrollWidth <= strip.clientWidth) return;
+    const left = button.offsetLeft;
+    const right = left + button.offsetWidth;
+    if (left < strip.scrollLeft) strip.scrollLeft = left;
+    else if (right > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = right - strip.clientWidth;
+  }, [filter, isOpen]);
+
+  useLayoutEffect(() => {
     const list = viewport.current;
     if (!list || !revealAdded.current) return;
     revealAdded.current = false;
@@ -62,8 +91,16 @@ function ProjectView({ projects, selected, counts, items, isOpen }: {
 
   const handleAdded = () => {
     revealAdded.current = true;
-    if (filter !== "todo") setFilter("all");
+    // Revealing the newly created to-do must not overwrite a manually chosen filter.
+    setShowNewItem(preferredFilter !== "todo" && preferredFilter !== "all");
     setAdding(false);
+  };
+
+  const chooseFilter = (status: ProjectItemFilter) => {
+    if (filter === status && !showNewItem) return;
+    if (viewport.current) viewport.current.scrollTop = 0;
+    setShowNewItem(false);
+    onFilterChange(status);
   };
 
   return (
@@ -91,11 +128,8 @@ function ProjectView({ projects, selected, counts, items, isOpen }: {
           <div className="projects-filters" role="group" aria-label={t.filterLabel}>
             {ITEM_FILTERS.map((status) => (
               <button key={status} type="button" className="projects-filter" data-status={status}
-                aria-pressed={filter === status} onClick={() => {
-                  if (filter === status) return;
-                  if (viewport.current) viewport.current.scrollTop = 0;
-                  setFilter(status);
-                }}>
+                ref={filter === status ? activeFilter : undefined}
+                aria-pressed={filter === status} onClick={() => chooseFilter(status)}>
                 {status === "all" ? t.all : t.statuses[status]}
                 <span>{lists[status].length}</span>
               </button>

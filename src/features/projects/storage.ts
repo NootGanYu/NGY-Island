@@ -1,8 +1,31 @@
-import { readJson, readStoredString, writeJson } from "../../lib/storage.ts";
+import { readJson, readStoredString, removeItem, writeJson } from "../../lib/storage.ts";
 import { isItemStatus, isOpenItemStatus, isValidTimestamp, sortProjects } from "./model.ts";
-import type { Project, ProjectItem, ProjectsState } from "./types.ts";
+import type { Project, ProjectItem, ProjectItemStatus, ProjectsState } from "./types.ts";
 
 export const PROJECTS_STORAGE_KEY = "fly-island-projects";
+export const PROJECT_FILTERS_STORAGE_KEY = "fly-island-project-filters";
+
+/** Only the island owns these preferences. A replacement import can reuse project IDs. */
+export function loadProjectFilters(state: ProjectsState) {
+  const filters = new Map<string, ProjectItemStatus>();
+  if (!state.projects.length) return filters;
+  const raw = readJson(PROJECT_FILTERS_STORAGE_KEY);
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return filters;
+  const { importId, byProject } = raw as Record<string, unknown>;
+  if (importId !== state.importId || !byProject || typeof byProject !== "object" || Array.isArray(byProject)) {
+    return filters;
+  }
+  for (const { id } of state.projects) {
+    const status = (byProject as Record<string, unknown>)[id];
+    if (isItemStatus(status)) filters.set(id, status);
+  }
+  return filters;
+}
+
+export function saveProjectFilters(filters: ReadonlyMap<string, ProjectItemStatus>, importId?: string) {
+  if (!filters.size) return removeItem(PROJECT_FILTERS_STORAGE_KEY);
+  return writeJson(PROJECT_FILTERS_STORAGE_KEY, { importId, byProject: Object.fromEntries(filters) });
+}
 
 export function createDefaultProjectsState(): ProjectsState {
   return { projects: [], items: [], selectedProjectId: null };

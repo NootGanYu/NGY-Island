@@ -1,5 +1,7 @@
 export type ProjectItemStatus = "todo" | "inProgress" | "verify" | "done";
 
+export type ProjectItemFilter = "all" | ProjectItemStatus;
+
 export type OpenProjectItemStatus = Exclude<ProjectItemStatus, "done">;
 
 export type Project = {
