@@ -6,3 +6,4 @@ export { PLUGINS_ENABLED } from "../releaseFlags.ts";
 export { runPluginAction } from "./api";
 export type { PluginsSnapshot, PluginQuota, PluginNotification } from "./api";
 export * from "./native";
+export { getPlugins, setPluginEnabled, setPluginSetting, type InstalledPlugin } from "./api";

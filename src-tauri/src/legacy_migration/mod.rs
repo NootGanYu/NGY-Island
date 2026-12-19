@@ -1,6 +1,6 @@
 //! Only explicit backup imports retain upstream compatibility. The fork never migrates
 //! another application's data, credentials, startup entries or agent configuration.
-use keyring::{Entry, Error as KeyringError};
+use crate::platform::credentials::{Entry, Error as KeyringError};
 use serde_json::Value;
 use std::{fs, path::PathBuf};
 

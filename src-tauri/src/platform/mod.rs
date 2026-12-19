@@ -3,6 +3,7 @@
 //! Business modules call into `crate::platform::*` instead of reaching directly into
 //! `crate::win32::*`, `windows::*`, or `std::os::windows::*`.
 
+pub(crate) mod credentials;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos_clipboard;
 #[cfg(target_os = "macos")]

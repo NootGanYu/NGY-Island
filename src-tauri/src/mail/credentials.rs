@@ -1,6 +1,6 @@
 //! Authorization code storage in the Windows Credential Manager, and address validation.
 
-use keyring::{Entry, Error as KeyringError};
+use crate::platform::credentials::{Entry, Error as KeyringError};
 
 use crate::legacy_migration;
 

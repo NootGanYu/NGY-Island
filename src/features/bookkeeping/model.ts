@@ -279,10 +279,13 @@ export function updateRecord(
   if (!parsed.ok) return parsed;
   const category = draft.category.trim();
   const categories = state.categories[draft.kind];
-  if (!category || !categories.includes(category)) {
+  const original = state.records[index];
+  // An edit can retain its historical category even after a rename or removal.
+  const unchanged = original.kind === draft.kind && original.category === category;
+  if (!category || (!unchanged && !categories.includes(category))) {
     return { ok: false, error: "categoryRequired" };
   }
-  const occurredAt = draft.occurredAt ?? state.records[index].occurredAt;
+  const occurredAt = draft.occurredAt ?? original.occurredAt;
   if (!isValidOccurredAt(occurredAt)) {
     return { ok: false, error: "dateInvalid" };
   }

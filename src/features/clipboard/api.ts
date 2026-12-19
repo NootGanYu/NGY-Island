@@ -54,6 +54,11 @@ export const CLIPBOARD_HISTORY_SHORTCUT_EVENT = "clipboard-history-shortcut";
 export const CLIPBOARD_SHORTCUT_STATUS_EVENT = "clipboard-history-shortcut-status";
 export const CLIPBOARD_AUTO_PASTE_STATUS_EVENT = "clipboard-auto-paste-status";
 
+/** Mirrors clipboard_history::sync_clipboard_enabled. No history crosses this command. */
+export function syncClipboardEnabled(enabled?: boolean) {
+  return invoke<boolean>("sync_clipboard_enabled", { enabled });
+}
+
 export function getClipboardHistory() {
   return invoke<ClipboardHistorySnapshot>("get_clipboard_history");
 }

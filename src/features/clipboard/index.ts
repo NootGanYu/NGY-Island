@@ -7,3 +7,4 @@ export {
   isShortcutCompatibleWithPlatform,
   normalizeClipboardShortcut,
 } from "./shortcut.ts";
+export { syncClipboardEnabled } from "./api.ts";

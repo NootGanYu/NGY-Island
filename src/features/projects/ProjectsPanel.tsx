@@ -1,131 +1,172 @@
-import { memo, useMemo, useState } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { FolderKanban, ListTodo, Plus } from "lucide-react";
 import { useTranslation } from "../../i18n";
-import { projectsErrorMessage } from "./errorText.ts";
 import { AddItemForm } from "./AddItemForm.tsx";
 import { ProjectHeader } from "./ProjectHeader.tsx";
 import { ProjectItemRow } from "./ProjectItemRow.tsx";
-import { ProjectSwitcher } from "./ProjectSwitcher.tsx";
-import { ProjectForm } from "./ProjectForm.tsx";
-import {
-  groupItemsByStatus,
-  indexProjectItems,
-  resolveSelectedProject,
-  sortProjects,
-  summarizeItems,
-} from "./model.ts";
-import { addProjectMutation, selectProjectMutation, useProjects } from "./useProjects.ts";
-import type { ProjectsState } from "./types.ts";
+import { ProjectSelectionActions } from "./ProjectSelectionActions.tsx";
+import { ITEM_FILTERS, indexProjectItems, itemsByFilter, resolveSelectedProject, sortProjects } from "./model.ts";
+import { loadProjectFilters, saveProjectFilters } from "./storage.ts";
+import { useProjects } from "./useProjects.ts";
+import { useProjectItemSelection } from "./useProjectItemSelection.ts";
+import type { Project, ProjectItem, ProjectItemFilter, ProjectsState } from "./types.ts";
 import "./ProjectsPanel.css";
 
-/** Expanded island page: project tabs, current project heading, add form and grouped items. */
 export function ProjectsPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
   const t = useTranslation().projects;
   const { state } = useProjects(isOpen);
+  const dataKey = state.projects.length ? state.importId ?? "initial" : "empty";
   return (
-    <section className="projects-panel" aria-label={t.title} data-open={isOpen || undefined}>
-      <ProjectContent key={state.importId} state={state} />
+    <section className="projects-panel" aria-label={t.title} data-open={isOpen || undefined} data-select-overlay>
+      <ProjectContent key={dataKey} state={state} isOpen={isOpen} />
     </section>
   );
 }
 
-const ProjectContent = memo(function ProjectContent({ state }: { state: ProjectsState }) {
-  const t = useTranslation().projects;
-  const [addingProject, setAddingProject] = useState(false);
-  const [showCompleted, setShowCompleted] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+const ProjectContent = memo(function ProjectContent({ state, isOpen }: { state: ProjectsState; isOpen: boolean }) {
+  const [filters, setFilters] = useState(() => loadProjectFilters(state));
   const projects = useMemo(() => sortProjects(state.projects), [state.projects]);
   const index = useMemo(() => indexProjectItems(state.items), [state.items]);
-  const selected = resolveSelectedProject(state);
-  const currentItems = selected && index.get(selected.id)?.items;
-  const progress = useMemo(() => summarizeItems(currentItems ?? []), [currentItems]);
   const counts = useMemo(() => Object.fromEntries(
     projects.map(({ id }) => [id, index.get(id)?.remaining ?? 0]),
   ), [projects, index]);
-  const groups = useMemo(() => {
-    const items = currentItems ?? [];
-    return groupItemsByStatus(showCompleted ? items : items.filter((item) => item.status !== "done"));
-  }, [currentItems, showCompleted]);
-  const completedCount = progress.completed;
+  const selected = resolveSelectedProject(state);
+  const rememberFilter = (filter: ProjectItemFilter) => {
+    if (!selected) return;
+    const next = new Map(filters);
+    if (filter === "all") next.delete(selected.id);
+    else next.set(selected.id, filter);
+    for (const id of next.keys()) {
+      if (!Object.prototype.hasOwnProperty.call(counts, id)) next.delete(id);
+    }
+    setFilters(next);
+    saveProjectFilters(next, state.importId);
+  };
+  return (
+    <ProjectView key={selected?.id} projects={projects} selected={selected} counts={counts}
+      preferredFilter={(selected && filters.get(selected.id)) ?? "all"} onFilterChange={rememberFilter}
+      items={selected ? index.get(selected.id)?.items : undefined} isOpen={isOpen} />
+  );
+});
 
-  const handleSelect = async (id: string) => {
-    const result = await selectProjectMutation(id);
-    setError(result.ok ? null : projectsErrorMessage(result.error, t.errors));
+function ProjectView({ projects, selected, counts, items, isOpen, preferredFilter, onFilterChange }: {
+  projects: readonly Project[];
+  selected: Project | null;
+  counts: Record<string, number>;
+  items?: readonly ProjectItem[];
+  isOpen: boolean;
+  preferredFilter: ProjectItemFilter;
+  onFilterChange: (filter: ProjectItemFilter) => void;
+}) {
+  const t = useTranslation().projects;
+  const [adding, setAdding] = useState(false);
+  const [showNewItem, setShowNewItem] = useState(false);
+  const filter = showNewItem ? "all" : preferredFilter;
+  const opener = useRef<HTMLButtonElement>(null);
+  const activeFilter = useRef<HTMLButtonElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const revealAdded = useRef(false);
+  const lists = useMemo(() => itemsByFilter(items ?? []), [items]);
+  const visible = lists[filter];
+  const selection = useProjectItemSelection(selected?.id, visible);
+  const total = lists.all.length;
+  const completed = lists.done.length;
+  const progress = t.progress(completed, total);
+  const EmptyIcon = selected ? ListTodo : FolderKanban;
+  const emptyTitle = !selected ? t.noProjects : !total || filter === "all" ? t.noItems : t.noMatchingItems(t.statuses[filter]);
+
+  useLayoutEffect(() => {
+    const button = activeFilter.current;
+    const strip = button?.parentElement;
+    if (!isOpen || !button || !strip || strip.scrollWidth <= strip.clientWidth) return;
+    const left = button.offsetLeft;
+    const right = left + button.offsetWidth;
+    if (left < strip.scrollLeft) strip.scrollLeft = left;
+    else if (right > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = right - strip.clientWidth;
+  }, [filter, isOpen, selection.confirming, selection.count]);
+
+  useLayoutEffect(() => {
+    const list = viewport.current;
+    if (!list || !revealAdded.current) return;
+    revealAdded.current = false;
+    list.scrollTop = list.scrollHeight;
+  }, [adding, visible]);
+
+  const handleAdded = () => {
+    selection.clear();
+    revealAdded.current = true;
+    // Revealing the newly created to-do must not overwrite a manually chosen filter.
+    setShowNewItem(preferredFilter !== "todo" && preferredFilter !== "all");
+    setAdding(false);
+  };
+
+  const chooseFilter = (status: ProjectItemFilter) => {
+    if (filter === status && !showNewItem) return;
+    selection.clear();
+    if (viewport.current) viewport.current.scrollTop = 0;
+    setShowNewItem(false);
+    onFilterChange(status);
   };
 
   return (
     <>
-      <div className="projects-panel__card projects-panel__top">
-        <ProjectSwitcher
-          projects={projects}
-          selectedId={selected?.id ?? null}
-          counts={counts}
-          onSelect={handleSelect}
-          onAdd={() => setAddingProject(true)}
-        />
-        {error && <p className="projects-error" role="alert">{error}</p>}
-        {addingProject && (
-          <ProjectForm
-            submitLabel={t.createProject}
-            autoFocus
-            onSubmit={(draft) => addProjectMutation(draft)}
-            onDone={() => setAddingProject(false)}
-            onCancel={() => setAddingProject(false)}
-          />
-        )}
-      </div>
-
-      {!selected ? (
-        <div className="projects-panel__card projects-panel__empty">
-          <p className="projects-panel__empty-title">{t.noProjects}</p>
-          <p className="projects-panel__empty-hint">{t.noProjectsHint}</p>
-          <button
-            className="projects-button projects-button--primary"
-            type="button"
-            onClick={() => setAddingProject(true)}
-          >
-            {t.addProject}
-          </button>
-        </div>
-      ) : (
-        <>
-          <div className="projects-panel__card" key={selected.id}>
-            <ProjectHeader project={selected} progress={progress} />
-            <AddItemForm projectId={selected.id} />
-          </div>
+      <div className="projects-panel__content" inert={adding && isOpen}>
+        <ProjectHeader projects={projects} selected={selected} counts={counts} />
+        {selected && (
           <div className="projects-panel__list-head">
-            <span className="projects-panel__list-title">{t.itemsTitle}</span>
-            {completedCount > 0 && (
-              <button
-                type="button"
-                className="projects-toggle"
-                aria-pressed={showCompleted}
-                onClick={() => setShowCompleted((value) => !value)}
-              >
-                {showCompleted ? t.hideCompleted(completedCount) : t.showCompleted(completedCount)}
-              </button>
-            )}
+            <h3 className="projects-panel__list-title">{t.itemsTitle}</h3>
+            <div className="projects-progress" title={progress} role="progressbar"
+              aria-label={t.progressLabel} aria-valuetext={progress} aria-valuenow={completed} aria-valuemax={total || 1}>
+              <span className="projects-progress__track">
+                <span className="projects-progress__fill" style={{ width: `${total ? completed / total * 100 : 0}%` }} />
+              </span>
+              <span>{completed} / {total}</span>
+            </div>
+            <button type="button" ref={opener} className="projects-button projects-button--primary projects-add-trigger"
+              disabled={selection.confirming || selection.busy}
+              aria-haspopup="dialog" aria-label={t.addItem} title={t.addItem} onClick={() => setAdding(true)}>
+              <Plus size={15} strokeWidth={2.3} aria-hidden="true" />
+              <span>{t.addItem}</span>
+            </button>
           </div>
-          {groups.length === 0 ? (
-            <div className="projects-panel__card projects-panel__empty">
-              <p className="projects-panel__empty-title">{completedCount ? t.allComplete : t.noItems}</p>
-              {!completedCount && <p className="projects-panel__empty-hint">{t.noItemsHint}</p>}
+        )}
+        {selected && (
+          <div className="projects-panel__filter-bar">
+            {selection.confirming ? (
+              <span className="projects-panel__warning" role="alert">{t.deleteSelectedWarning(selection.count)}</span>
+            ) : (
+              <div className="projects-filters" role="group" aria-label={t.filterLabel}>
+                {ITEM_FILTERS.map((status) => (
+                  <button key={status} type="button" className="projects-filter" data-status={status}
+                    ref={filter === status ? activeFilter : undefined}
+                    aria-pressed={filter === status} onClick={() => chooseFilter(status)}>
+                    {status === "all" ? t.all : t.statuses[status]}
+                    <span>{lists[status].length}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <ProjectSelectionActions selection={selection} />
+          </div>
+        )}
+        {selection.error && <p className="projects-error" role="alert">{selection.error}</p>}
+        <div ref={viewport} className="projects-panel__items" data-select-viewport inert={selection.confirming || selection.busy}>
+          {!visible.length ? (
+            <div className="projects-panel__empty">
+              <EmptyIcon size={26} strokeWidth={1.6} aria-hidden="true" />
+              <p className="projects-panel__empty-title">{emptyTitle}</p>
+              {!total && <p className="projects-panel__empty-hint">{selected ? t.noItemsHint : t.noProjectsHint}</p>}
             </div>
           ) : (
-            <div className="projects-panel__groups">
-              {groups.map((group) => (
-                <section key={group.status} className="projects-group">
-                  <h4 className="projects-group__title">
-                    {t.statuses[group.status]} ({group.items.length})
-                  </h4>
-                  <ul className="projects-group__list">
-                    {group.items.map((item) => <ProjectItemRow key={item.id} item={item} />)}
-                  </ul>
-                </section>
-              ))}
-            </div>
+            <ul className="projects-item-list">
+              {visible.map((item) => <ProjectItemRow key={item.id} {...selection.row(item)} />)}
+            </ul>
           )}
-        </>
+        </div>
+      </div>
+      {adding && selected && (
+        <AddItemForm project={selected} active={isOpen} opener={opener} onClose={() => setAdding(false)} onAdded={handleAdded} />
       )}
     </>
   );
-});
+}

@@ -5,3 +5,4 @@ export {
   DEFAULT_CENTERED_CLOCK_SETTINGS, type CenteredClockParts, type CenteredClockSettings,
 } from "./model.ts";
 export { useCenteredClock, setCenteredClockSettings } from "./useCenteredClock.ts";
+export { CENTERED_CLOCK_KEY } from "./storage.ts";

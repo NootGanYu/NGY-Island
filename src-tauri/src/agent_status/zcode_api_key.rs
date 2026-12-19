@@ -1,6 +1,6 @@
 //! Z Code Coding Plan API key settings. The secret and platform stay in Windows Credential Manager.
 
-use keyring::Entry;
+use crate::platform::credentials::Entry;
 use serde::{Deserialize, Serialize};
 
 const SERVICE: &str = "com.ngyisland.shell.dev.zcode-coding-plan";

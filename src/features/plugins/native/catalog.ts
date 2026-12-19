@@ -3,7 +3,7 @@
 
 import marketPackageIds from "../../../../plugins/market-packages.json" with { type: "json" };
 
-export type NativePluginId = "dingtalk" | "feishu" | "wecom" | "telegram" | "cursor" | "kimiCode" | "codebuddy" | "antigravity" | "zcode" | "hermes" | "clockWeather" | "calendarMarks" | "battery" | "centeredClock" | "relay" | "appleMusicLyrics" | "screenshot" | "offWorkCountdown" | "goldPrice" | "window-topmost" | "externalStorage" | "bookkeeping" | "projects";
+export type NativePluginId = "dingtalk" | "feishu" | "wecom" | "telegram" | "cursor" | "kimiCode" | "codebuddy" | "antigravity" | "zcode" | "hermes" | "clockWeather" | "calendarMarks" | "battery" | "centeredClock" | "relay" | "appleMusicLyrics" | "screenshot" | "offWorkCountdown" | "goldPrice" | "window-topmost" | "externalStorage" | "bookkeeping" | "projects" | "sync";
 
 /** Where an installed plugin shows up: the Messages page, the Agent page or the collapsed island. */
 export type NativePluginKind = "messages" | "agent" | "island";
@@ -74,6 +74,7 @@ export const NATIVE_PLUGINS: readonly NativePlugin[] = [
   { id: "goldPrice", kind: "island", accent: "#efb647", authors: [{ name: "NootGanYu", url: "https://github.com/NootGanYu" }], settings: null },
   { id: "externalStorage", kind: "island", accent: "#6fb6a8", authors: contributed("ChenWooong"), settings: { placement: "standalone" } },
   { id: "bookkeeping", kind: "island", accent: "#2ca66d", authors: OWN, settings: { placement: "standalone" } },
+  { id: "sync", kind: "island", accent: "#379df6", authors: OWN, settings: { placement: "standalone" } },
   { id: "projects", kind: "island", accent: "#6b7cf5", authors: OWN, settings: { placement: "standalone" } },
 ];
 

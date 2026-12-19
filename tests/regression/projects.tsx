@@ -1,3 +1,5 @@
+import { withPluginDataLock } from "../../src/lib/pluginDataLock";
+import { checkProjectSelection } from "./projectItemSelection";
 import { barPageClass, PAGE_ICONS } from "../../src/features/appearance/pageIcons";
 import { IslandPageButton } from "../../src/windows/island/IslandPageButton";
 import "../../src/windows/island/IslandHeader.css";
@@ -5,12 +7,12 @@ import { createRoot } from "react-dom/client";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { I18nProvider, LOCALE_STORAGE_KEY, TRANSLATIONS } from "../../src/i18n";
 import { ProjectsPanel, ProjectsSettingsGroup, PROJECTS_STORAGE_KEY } from "../../src/features/projects";
+import { PROJECT_FILTERS_STORAGE_KEY } from "../../src/features/projects/storage";
 import { NATIVE_PLUGINS_KEY, DISABLED_NATIVE_PLUGINS_KEY } from "../../src/features/plugins";
 import { createProjectsExport } from "../../src/features/projects/transfer";
 import type { ProjectsState } from "../../src/features/projects/types";
 import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
-
 const key = PROJECTS_STORAGE_KEY;
 const t = TRANSLATIONS["zh-CN"].projects;
 const fixture = document.getElementById("fixture")!;
@@ -48,7 +50,7 @@ function get(selector: string, scope: ParentNode = fixture) {
 async function click(selector: string, scope: ParentNode = fixture) {
   get(selector, scope).click();
   await tick();
-  await navigator.locks.request(key, () => {});
+  await withPluginDataLock(() => {});
   await tick();
 }
 function type(input: HTMLElement, value: string) {
@@ -69,6 +71,9 @@ function blockWrites(view: Window & typeof globalThis) {
 const delayed = new AbortController();
 async function run(peer: Document) {
   const tab = (name: string) => `.projects-switcher__tab[aria-label^="${name} ·"]`;
+  const filter = (status: string) => `.projects-filter[data-status="${status}"]`;
+  const selectedFilter = (status: string) => get(filter(status)).getAttribute("aria-pressed") === "true";
+  const activeName = ".projects-switcher__tab[aria-pressed=true] .projects-switcher__name";
   const rows = ".projects-settings__item";
   const actions = ".projects-settings__actions";
   const group = ".settings-group:nth-child(2)";
@@ -91,8 +96,8 @@ async function run(peer: Document) {
   await click(tab("A"));
   check(state().items.some((item) => item.title === "Added"), "Switching after peer creation preserves new item");
   await click(tab("B"));
-  check(fixture.querySelectorAll(".projects-header__name").length === 1 &&
-    get(".projects-header__name").textContent === "B", "A-B-A-B renders only B");
+  check(fixture.querySelectorAll(activeName).length === 1 && !fixture.querySelector(".projects-header__name") &&
+    get(activeName).textContent === "B", "A-B-A-B renders only B");
   delayed.abort();
 
   const reset = () => {
@@ -101,6 +106,7 @@ async function run(peer: Document) {
   };
   reset();
   await until(() => peer.querySelector(".projects-settings__item-title")?.textContent === "Original", "Peer reset");
+  await click(filter("done"));
   await click(".projects-header__actions button");
   await click(group + " .settings-group__header button", peer);
   await click(rows + " " + actions + " button", peer);
@@ -136,6 +142,35 @@ async function run(peer: Document) {
     "An older editor cannot overwrite a concurrent rename");
   await click(".projects-form button[type=button]");
   const add = ".projects-add-item";
+  const addTrigger = ".projects-add-trigger";
+  const filters = [...fixture.querySelectorAll<HTMLElement>(".projects-filter")];
+  check(filters.map((button) => button.dataset.status).join() === "all,todo,inProgress,verify,done" &&
+    new Set(filters.map((button) => button.offsetTop)).size === 1 &&
+    selectedFilter("all"), "A replacement import starts at All even when project IDs match");
+  await click(filter("inProgress"));
+  await click(tab("B"));
+  check(selectedFilter("all"), "A project without a preference starts at All");
+  await click(filter("verify"));
+  await click(tab("Renamed"));
+  check(selectedFilter("inProgress"), "Returning to A restores In progress even with no matching items");
+  root.render(null);
+  await until(() => !fixture.querySelector(".projects-panel"), "Unmount island panel");
+  root.render(<I18nProvider><ProjectsPanel /></I18nProvider>);
+  await until(() => !!fixture.querySelector(".projects-filters"), "Remount island panel");
+  check(selectedFilter("inProgress"), "The project filter survives a fresh mount");
+  await click(tab("B"));
+  check(selectedFilter("verify"), "B keeps its own filter after remount");
+  await click(tab("Renamed"));
+  check(!fixture.querySelector(add) && !!fixture.querySelector(".projects-panel__list-head [role=progressbar]"),
+    "Progress belongs to the items toolbar and the form is initially closed");
+  await click(addTrigger);
+  check(document.activeElement === get(add + " input") && get(add).getAttribute("role") === "dialog",
+    "New item dialog focuses the title");
+  type(get(add + " input"), "Unsaved");
+  get(add + " input").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await tick();
+  check(!fixture.querySelector(add) && !state().items.some((item) => item.title === "Unsaved") &&
+    get(filter("inProgress")).getAttribute("aria-pressed") === "true", "Escape preserves the active filter");
   for (const fallback of [false, true]) {
     const views = [window, peer.defaultView!];
     if (fallback) {
@@ -143,17 +178,30 @@ async function run(peer: Document) {
     }
     try {
       const prefix = fallback ? "fallback" : "locks";
+      await click(addTrigger);
       type(get(add + " input"), prefix + "1");
       type(get(itemForm + " input", peer), prefix + "2");
       await tick();
-      get(add + " button").click();
+      get(add + " button[type=submit]").click();
       get(itemForm + " button", peer).click();
       await until(() => state().items.filter((item) => item.title.startsWith(prefix)).length === 2, prefix + " concurrent writes");
+      await until(() => !fixture.querySelector(add), "Dialog closes after a successful write");
+      check(get(filter("all")).getAttribute("aria-pressed") === "true" && fixture.textContent?.includes(prefix + "1") === true,
+        "Adding a to-do under another status reveals the new item in All");
       check(true, prefix + " serializes concurrent additions");
     } finally {
       if (fallback) for (const view of views) Reflect.deleteProperty(view.navigator, "locks");
     }
   }
+  await click(tab("B"));
+  await click(tab("Renamed"));
+  check(selectedFilter("inProgress"), "Revealing a new to-do did not overwrite the manual preference");
+  await click(filter("all"));
+  await click(tab("B"));
+  check(selectedFilter("verify"), "Clearing A leaves B unchanged");
+  await click(tab("Renamed"));
+  check(selectedFilter("all"), "An explicit All selection is remembered");
+  await checkProjectSelection(fixture, peer, click, check, until);
   reset();
   await until(() => peer.querySelector(".projects-settings__item-title")?.textContent === "Original", "Reset after writes");
   await click(".settings-group:first-child .settings-group__header button", peer);
@@ -163,7 +211,7 @@ async function run(peer: Document) {
     const enter = async (isComposing: boolean, keyCode: number) => {
       input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode, bubbles: true, isComposing }));
       await tick();
-      await navigator.locks.request(key, () => {});
+      await withPluginDataLock(() => {});
       await tick();
     };
     const before = state()[field].length;
@@ -185,9 +233,9 @@ async function run(peer: Document) {
   peer.documentElement.dataset.theme = "light";
   html.style.setProperty("--island-font-scale", "1.2");
   await click(importFile, peer);
+  await until(() => getComputedStyle(get(".projects-item")).backgroundColor === "rgba(24, 24, 32, 0.04)", "Item theme transition");
   check(getComputedStyle(get(".projects-panel__card")).backgroundColor === "rgba(24, 24, 32, 0.06)" &&
     getComputedStyle(get(".projects-switcher__count")).backgroundColor === "rgba(24, 24, 32, 0.08)" &&
-    getComputedStyle(get(".projects-item")).backgroundColor === "rgba(24, 24, 32, 0.04)" &&
     getComputedStyle(get(prompt, peer)).backgroundColor === "rgba(24, 24, 32, 0.06)", "Light surfaces follow host overlay tokens");
   check(getComputedStyle(get(".projects-switcher__count")).fontSize === "13.2px", "Badges follow 120% island type");
   await click(prompt + " button:last-child", peer);
@@ -196,12 +244,12 @@ async function run(peer: Document) {
   long.items[0].title = "长事项".repeat(80);
   localStorage.setItem(key, JSON.stringify(long));
   window.dispatchEvent(new StorageEvent("storage", { key }));
-  await until(() => get(".projects-header__name").textContent === long.projects[0].name, "Long project name");
+  await until(() => get(activeName).textContent === long.projects[0].name, "Long project name");
   const panel = get(".projects-panel");
   check(panel.scrollWidth <= panel.clientWidth && get(".projects-switcher__count").offsetHeight <=
     get(".projects-switcher__tab").offsetHeight, "Long titles and scaled badge fit a narrow island");
   reset();
-  await until(() => !!fixture.querySelector(tab("B")) && get(".projects-header__name").textContent === "A", "Reset after layout");
+  await until(() => !!fixture.querySelector(tab("B")) && get(activeName).textContent === "A", "Reset after layout");
   delete html.dataset.theme;
   delete peer.documentElement.dataset.theme;
   html.style.removeProperty("--island-font-scale");
@@ -213,7 +261,7 @@ async function run(peer: Document) {
     check(state().selectedProjectId === "A", "Queued selection waits for the origin lock");
     localStorage.setItem(DISABLED_NATIVE_PLUGINS_KEY, '["projects"]');
   });
-  await navigator.locks.request(key, () => {});
+  await withPluginDataLock(() => {});
   check(state().selectedProjectId === "A", "Queued writes are dropped when plugin is disabled");
   localStorage.removeItem(DISABLED_NATIVE_PLUGINS_KEY);
   await until(() => !!peer.querySelector(rows), "Settings re-enabled");
@@ -234,13 +282,52 @@ async function run(peer: Document) {
     "Failed deletion is visible while the confirmation is open");
   await click(".projects-settings__confirm button:last-child", peer);
   check(!peer.querySelector(rows + " .projects-settings__error"), "Cancel clears deletion error");
+  const statusButton = ".projects-item .projects-status [role=combobox]";
+  await click(statusButton);
+  get(".projects-panel__list-title").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  await tick();
+  check(get(statusButton).getAttribute("aria-expanded") === "false" &&
+    !fixture.querySelector(".projects-status [role=listbox]") && state().items[0].status === "todo",
+    "Pressing a non-focusable title dismisses the status menu without changing the item");
+  await click(statusButton);
+  const choices = [...fixture.querySelectorAll(".projects-status [role=option]")];
+  check(choices.length === 4 && new Set(choices.map((choice) => getComputedStyle(choice).color)).size === 4,
+    "The four status menu choices have distinct colors");
+  const menu = get(".projects-status [role=listbox]");
+  const fullHeight = menu.offsetHeight;
+  const originalHeight = fixture.style.height;
+  fixture.style.height = "240px";
+  await until(() => menu.getBoundingClientRect().bottom <= get(statusButton).getBoundingClientRect().top,
+    "The status menu moves above the trigger when space below runs out");
+  check(menu.offsetHeight === fullHeight && menu.scrollHeight === menu.clientHeight &&
+    choices.every((choice) => {
+      const rect = choice.getBoundingClientRect();
+      return choice.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+    }), "All four choices stay visible and clickable above the list boundary at full height");
+  fixture.style.height = originalHeight;
+  await until(() => menu.getBoundingClientRect().top >= get(statusButton).getBoundingClientRect().bottom,
+    "The status menu moves back below the trigger when space returns");
+  const verifyLabel = '.projects-status [data-value="verify"] span';
+  get(verifyLabel).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+  await tick();
+  await click(verifyLabel);
+  check(state().items[0].status === "verify" && get(statusButton).textContent === t.statuses.verify &&
+    get(filter("verify") + " span").textContent === "1", "The row menu updates the item and filter count");
+  await click(filter("verify"));
   await click(".projects-item__check");
-  check(!fixture.textContent?.includes(t.noItemsHint) && !!fixture.querySelector(".projects-toggle") &&
-    fixture.querySelector(".projects-panel__empty-title")?.textContent === t.allComplete, "All completed is different from empty");
-  await click(".projects-toggle");
-  check(!!fixture.querySelector(".projects-item--done"), "Show completed still works");
-  check(label(".projects-item__check") === t.reopen + " - Original" &&
-    label(".projects-settings__check", peer) === t.reopen + " - Original", "Reopen labels also identify the item");
+  check(state().items[0].status === "verify", "Selecting an item keeps its status");
+  await click(statusButton);
+  await click('.projects-status [data-value="done"]');
+  check(!fixture.querySelector(".projects-item") && get(".projects-panel__empty-title").textContent ===
+    t.noMatchingItems(t.statuses.verify) && get('[role="progressbar"]').getAttribute("aria-valuenow") === "1",
+    "Completing the last matching item clears the filtered list while keeping project progress");
+  await click(filter("done"));
+  check(!!fixture.querySelector(".projects-item--done"), "Done shows completed items");
+  await click(filter("all"));
+  check(!!fixture.querySelector(".projects-item--done") && !fixture.querySelector(".projects-group"),
+    "All includes completed items in one flat list");
+  check(!fixture.querySelector(".projects-item__check:checked") && !peer.querySelector(".projects-settings__check:checked"),
+    "Done items are not preselected for deletion");
   peer.body.dataset.large = "true";
   await click(importFile, peer);
   check(peer.querySelector(transfer + " .projects-settings__error")?.textContent === t.settings.tooLarge,
@@ -263,9 +350,10 @@ async function run(peer: Document) {
   }
   bar.unmount();
   buttons.remove();
+  await click(addTrigger);
+  type(get(add + " input"), "Draft");
   root.render(<I18nProvider><ProjectsPanel isOpen={false} /></I18nProvider>);
   await tick();
-  type(get(".projects-add-item input"), "Draft");
   reset();
   await tick();
   check(!!fixture.querySelector(".projects-item--done"), "Collapsed island ignores changes while hidden");
@@ -282,11 +370,12 @@ mockIPC((command) => {
 if (settings) {
   root.render(<I18nProvider><ProjectsSettingsGroup /></I18nProvider>);
 } else {
-  const keys = [key, NATIVE_PLUGINS_KEY, DISABLED_NATIVE_PLUGINS_KEY, LOCALE_STORAGE_KEY];
+  const keys = [key, PROJECT_FILTERS_STORAGE_KEY, NATIVE_PLUGINS_KEY, DISABLED_NATIVE_PLUGINS_KEY, LOCALE_STORAGE_KEY];
   const saved = keys.map((k) => localStorage.getItem(k));
   const frame = document.createElement("iframe");
   try {
     localStorage.setItem(NATIVE_PLUGINS_KEY, '["projects"]');
+    localStorage.removeItem(PROJECT_FILTERS_STORAGE_KEY);
     localStorage.removeItem(DISABLED_NATIVE_PLUGINS_KEY);
     localStorage.setItem(LOCALE_STORAGE_KEY, "zh-CN");
     localStorage.setItem(key, JSON.stringify(initial));

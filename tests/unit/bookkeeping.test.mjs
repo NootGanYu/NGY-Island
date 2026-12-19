@@ -204,6 +204,17 @@ test("category snapshot is preserved when categories are renamed or deleted", ()
   assert.equal(resolveCategorySelection("美食", state.categories.expense), state.categories.expense[0]);
   assert.equal(resolveCategorySelection("不存在", []), "");
   const emptyCats = { ...state, categories: { ...state.categories, expense: [] } };
+  const edit = { kind: "expense", amount: "26", category: "餐饮", note: "午饭" };
+  const retained = updateRecord(emptyCats, added.value.id, edit);
+  assert.equal(retained.ok, true);
+  assert.equal(retained.value.category, "餐饮");
+  assert.equal(retained.value.amountCents, 2600);
+  assert.deepEqual(retained.state.categories.expense, []);
+  assert.deepEqual(updateRecord(emptyCats, added.value.id, { ...edit, category: "美食" }),
+    { ok: false, error: "categoryRequired" });
+  assert.deepEqual(updateRecord(emptyCats, added.value.id, { ...edit, kind: "income" }),
+    { ok: false, error: "categoryRequired" });
+  assert.deepEqual(addRecord(emptyCats, edit, t1), { ok: false, error: "categoryRequired" });
   assert.deepEqual(addRecord(emptyCats, { kind: "expense", amount: "10", category: "", note: "" }, t1), {
     ok: false,
     error: "categoryRequired",

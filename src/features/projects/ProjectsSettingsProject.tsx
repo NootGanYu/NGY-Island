@@ -1,15 +1,17 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
 import { SettingsLinkButton } from "../../components/settings/SettingsLinkButton";
 import { SettingsRow } from "../../components/settings/SettingsRow";
 import { useTranslation } from "../../i18n";
 import { projectsErrorMessage } from "./errorText.ts";
 import { groupItemsByStatus, summarizeItems } from "./model.ts";
+import { ProjectSelectionActions } from "./ProjectSelectionActions.tsx";
 import { ProjectsSettingsForm } from "./ProjectsSettingsForm.tsx";
 import { ProjectsSettingsItemForm } from "./ProjectsSettingsItemForm.tsx";
 import { ProjectsSettingsItemRow } from "./ProjectsSettingsItemRow.tsx";
 import type { Project, ProjectItem } from "./types.ts";
 import { deleteProjectMutation, updateProjectMutation } from "./useProjects.ts";
+import { useProjectItemSelection } from "./useProjectItemSelection.ts";
 
 /** One project's settings group with every item, including completed ones. */
 export function ProjectsSettingsProject({
@@ -24,7 +26,8 @@ export function ProjectsSettingsProject({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const progress = summarizeItems(items);
-  const groups = groupItemsByStatus(items);
+  const selection = useProjectItemSelection(project.id, items);
+  const groups = useMemo(() => groupItemsByStatus(items), [items]);
   const progressText = t.progress(progress.completed, progress.total);
 
   const handleDelete = async () => {
@@ -71,7 +74,16 @@ export function ProjectsSettingsProject({
       )}
       {error && <SettingsRow title={<span className="projects-settings__error" role="alert">{error}</span>} />}
       {project.description && <SettingsRow title={<span className="projects-settings__description">{project.description}</span>} />}
-      <SettingsRow title={t.progressLabel} control={<span className="projects-settings__progress">{progressText}</span>} />
+      <SettingsRow
+        title={selection.confirming
+          ? <span className="projects-settings__warning" role="alert">{t.deleteSelectedWarning(selection.count)}</span>
+          : t.progressLabel}
+        description={selection.error && <span className="projects-settings__error" role="alert">{selection.error}</span>}
+        control={<>
+          {!selection.confirming && <span className="projects-settings__progress">{progressText}</span>}
+          <ProjectSelectionActions selection={selection} />
+        </>}
+      />
       <SettingsRow title={t.addItem}>
         <ProjectsSettingsItemForm projectId={project.id} />
       </SettingsRow>
@@ -80,8 +92,8 @@ export function ProjectsSettingsProject({
       ) : (
         groups.map((group) => (
           <SettingsRow key={group.status} title={`${t.statuses[group.status]} (${group.items.length})`}>
-            <ul className="projects-settings__item-list">
-              {group.items.map((item) => <ProjectsSettingsItemRow key={item.id} item={item} />)}
+            <ul className="projects-settings__item-list" inert={selection.confirming || selection.busy}>
+              {group.items.map((item) => <ProjectsSettingsItemRow key={item.id} {...selection.row(item)} />)}
             </ul>
           </SettingsRow>
         ))

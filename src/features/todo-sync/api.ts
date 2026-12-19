@@ -22,8 +22,8 @@ export type TodoSyncPushResult = {
   data?: unknown;
 };
 
-export function todoSyncStatus() {
-  return invoke<TodoSyncSessionInfo | null>("todo_sync_status");
+export function todoSyncStatus(interactive = false) {
+  return invoke<TodoSyncSessionInfo | null>("todo_sync_status", { interactive });
 }
 
 export function todoSyncRegister(
@@ -48,10 +48,10 @@ export function todoSyncLogout() {
   return invoke<void>("todo_sync_logout");
 }
 
-export function todoSyncFetch(sinceRevision: number) {
-  return invoke<TodoSyncFetchResult>("todo_sync_fetch", { sinceRevision });
+export function todoSyncFetch(sinceRevision: number, accountKey: string) {
+  return invoke<TodoSyncFetchResult>("todo_sync_fetch", { sinceRevision, accountKey });
 }
 
-export function todoSyncPush(baseRevision: number, data: unknown) {
-  return invoke<TodoSyncPushResult>("todo_sync_push", { baseRevision, data });
+export function todoSyncPush(baseRevision: number, data: unknown, accountKey: string) {
+  return invoke<TodoSyncPushResult>("todo_sync_push", { baseRevision, data, accountKey });
 }

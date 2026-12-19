@@ -18,7 +18,8 @@ src/
 │   └── translation/         # 快捷翻译窗口
 ├── features/                # 业务领域，每个领域自包含
 │   ├── todos/               # 待办、每日笔记、归档、Codex 本地同步（agentSnapshot、useAgentTodoSync）、Markdown 导出及可选反向同步；icons/ 为待办图标和自定义 SVG
-│   ├── todo-sync/           # 跨设备待办同步：快照/三方合并/墓碑、单飞引擎与恢复日志、localStorage 键、Tauri 命令封装、设置组与调度 hook
+│   ├── sync/                # 跨设备同步内置插件，负责独立设置、岛窗口调度、账号范围、插件数据投影与恢复
+│   ├── todo-sync/           # 兼容原有待办快照、三方合并与墓碑、同步引擎、恢复日志和 Tauri 命令
 │   ├── media/               # 媒体控制、全局快捷键（useMusicShortcuts）、波形、播放器诊断卡片与兼容性设置；lyrics/ 为同步歌词（解析 LRC、跟随进度、点击校准、设置项）
 │   ├── clipboard/           # 剪贴板历史、快捷键
 │   ├── config-transfer/     # 配置备份 / 迁移：格式校验、前缀过滤、批量存储恢复、原生对话框与启动恢复
@@ -30,13 +31,13 @@ src/
 │   ├── translation/         # 快捷翻译：服务与模型设置、凭据、快捷键的类型化封装，请求与自动翻译 hook，岛内翻译页
 │   ├── screenshot/          # 截图 IPC、独立插件偏好、能力查询、标注算法、选区几何与取色、显示器坐标换算与普通/长截图共用的批量翻译队列
 │   ├── gold-price/          # 实时金价内置插件，收起读数、行情面板、共享轮询与到价提醒。主岛通知组件为 IslandGoldAlerts
-│   ├── bookkeeping/         # 记账内置原生插件：整数分记录与分类名快照、本机持久化、岛内记账页与收起位今日支出、设置页记录/分类/月统计
-│   ├── projects/            # 项目内置原生插件：项目与事项四态管理、完成前状态记忆、本机持久化、岛内项目页、设置页完整管理与 JSON 导出导入
+│   ├── bookkeeping/         # 记账内置原生插件：整数分记录与分类名快照、本机持久化、岛内单行录入与日历补记和编辑共用 BookkeepingEntryForm、日历明细操作 BookkeepingCalendarRecords、收起位今日支出、设置页记录/分类/月统计
+│   ├── projects/            # 项目内置原生插件：事项状态下拉菜单、临时多选与批量删除（useProjectItemSelection、ProjectSelectionActions）、本机持久化、岛内项目页、设置页完整管理与 JSON 导出导入
 │   ├── weather/             # 时间与天气内置插件：城市设置/缓存、Open-Meteo IPC、WMO映射、叶子时间与天气、共享低频刷新
 │   ├── centered-clock/      # 居中时钟内置插件：本地格式化、独立偏好、设置控件和叶子显示
 │   └── updater/             # 自动更新
 ├── components/              # 与领域无关的通用 UI（countdown/ 绝对截止时间的叶子倒计时，controls/ 开关、数字输入、下拉等控件，插件页和岛上还在用；settings/ 设置窗口的分组列表：组、行、开关行、滑块行、数字行、颜色、输入框、分段选择、下拉、文字链接，设置页都用它；markdown/ 把外部 Markdown 渲染成元素，不插入 HTML）
-├── lib/                     # 有副作用的通用基础设施，例如 localStorage 安全读写、平台能力清单缓存（platformCapabilities / usePlatformCapabilities）
+├── lib/                     # 有副作用的通用基础设施，例如 localStorage 安全读写、项目与记账共享写锁（pluginDataLock）、平台能力清单缓存（platformCapabilities / usePlatformCapabilities）
 ├── shared/storage/          # 入口最早执行的 localStorage 更名迁移
 ├── utils/                   # 无副作用的纯函数（文本测量、颜色、日期、数值、跨平台快捷键显示 shortcutFormat）
 ├── i18n/                    # 类型化多语言字典与 Provider；sections/ 按分区放文案（settings/ 再按设置页分），types.ts 与 locales/ 只做汇总

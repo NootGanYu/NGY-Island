@@ -20,6 +20,7 @@ import { deleteBookkeepingRecord, updateBookkeepingRecord } from "./useBookkeepi
 
 function recordErrorText(error: BookkeepingError, errors: ReturnType<typeof useTranslation>["bookkeeping"]["errors"]): string {
   switch (error) {
+    case "conflict": return errors.conflict;
     case "amountEmpty": return errors.amountEmpty;
     case "amountInvalid": return errors.amountInvalid;
     case "amountNonPositive": return errors.amountNonPositive;
@@ -42,7 +43,8 @@ export function BookkeepingRecordsSection({
   const t = useTranslation().bookkeeping;
   const s = t.settings;
   const groups = groupRecordsByDate(records);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [original, setOriginal] = useState<BookkeepingRecord | null>(null);
+  const editingId = original?.id;
   const [editKind, setEditKind] = useState<RecordKind>("expense");
   const [editAmount, setEditAmount] = useState("");
   const [editCategory, setEditCategory] = useState("");
@@ -56,7 +58,7 @@ export function BookkeepingRecordsSection({
   ] as const satisfies readonly { value: RecordKind; label: string }[];
 
   const startEdit = (record: BookkeepingRecord) => {
-    setEditingId(record.id);
+    setOriginal(record);
     setEditKind(record.kind);
     setEditAmount(centsToInputValue(record.amountCents));
     setEditCategory(resolveCategorySelection(record.category, categories[record.kind]));
@@ -66,7 +68,7 @@ export function BookkeepingRecordsSection({
   };
 
   const cancelEdit = () => {
-    setEditingId(null);
+    setOriginal(null);
     setError(null);
   };
 
@@ -80,18 +82,18 @@ export function BookkeepingRecordsSection({
   const resolvedCategory = resolveCategorySelection(editCategory, editCategories);
   const canSave = editCategories.length > 0;
 
-  const saveEdit = (id: string) => {
+  const saveEdit = async () => {
+    if (!original) return;
     if (!canSave) {
       setError(s.noCategoriesHint);
       return;
     }
-    const original = records.find((record) => record.id === id);
-    const occurredAt = original ? resolveEditedOccurredAt(editDateTime, original.occurredAt) : null;
+    const occurredAt = resolveEditedOccurredAt(editDateTime, original.occurredAt);
     if (occurredAt === null) {
       setError(t.errors.dateInvalid);
       return;
     }
-    const result = updateBookkeepingRecord(id, {
+    const result = await updateBookkeepingRecord(original, {
       kind: editKind,
       amount: editAmount,
       category: resolvedCategory,
@@ -102,17 +104,17 @@ export function BookkeepingRecordsSection({
       setError(recordErrorText(result.error, t.errors));
       return;
     }
-    setEditingId(null);
+    setOriginal(null);
     setError(null);
   };
 
-  const handleDelete = (id: string) => {
-    const result = deleteBookkeepingRecord(id);
+  const handleDelete = async (record: BookkeepingRecord) => {
+    const result = await deleteBookkeepingRecord(record);
     if (!result.ok) {
       setError(recordErrorText(result.error, t.errors));
       return;
     }
-    if (editingId === id) setEditingId(null);
+    if (editingId === record.id) setOriginal(null);
     setError(null);
   };
 
@@ -185,7 +187,7 @@ export function BookkeepingRecordsSection({
                         />
                         {error && <p className="bookkeeping-settings__error" role="alert">{error}</p>}
                         <div className="bookkeeping-settings__actions">
-                          <SettingsLinkButton disabled={!canSave} onClick={() => saveEdit(record.id)}>
+                          <SettingsLinkButton disabled={!canSave} onClick={saveEdit}>
                             {s.save}
                           </SettingsLinkButton>
                           <SettingsLinkButton onClick={cancelEdit}>{s.cancel}</SettingsLinkButton>
@@ -208,7 +210,7 @@ export function BookkeepingRecordsSection({
                           </span>
                           <div className="bookkeeping-settings__actions">
                             <SettingsLinkButton onClick={() => startEdit(record)}>{s.edit}</SettingsLinkButton>
-                            <SettingsLinkButton onClick={() => handleDelete(record.id)}>{s.delete}</SettingsLinkButton>
+                            <SettingsLinkButton onClick={() => handleDelete(record)}>{s.delete}</SettingsLinkButton>
                           </div>
                         </div>
                       </div>

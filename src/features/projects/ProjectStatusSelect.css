@@ -1,0 +1,119 @@
+/* The same marker identifies a status in filters, the trigger and the list. */
+.projects-panel :is([data-status], [data-value]) {
+  --marker-fill: currentColor;
+  --marker-transform: none;
+  --marker-radius: 50%;
+}
+
+.projects-panel :is([data-status="todo"], [data-value="todo"]) {
+  --status-color: var(--projects-brand);
+  --marker-fill: transparent;
+}
+
+.projects-panel :is([data-status="inProgress"], [data-value="inProgress"]) {
+  --status-color: var(--color-accent);
+  --marker-fill: linear-gradient(90deg, currentColor 50%, transparent 50%);
+}
+
+.projects-panel :is([data-status="verify"], [data-value="verify"]) {
+  --status-color: var(--color-warning);
+  --marker-radius: 2px;
+  --marker-transform: rotate(45deg) scale(.9);
+}
+
+.projects-panel :is([data-status="done"], [data-value="done"]) {
+  --status-color: var(--projects-positive);
+}
+
+.projects-status {
+  flex: none;
+  min-width: 0;
+  margin-right: 3px;
+}
+
+.projects-status .select-control__trigger,
+.projects-status .select-control__option[data-value] {
+  font-family: var(--island-font-family);
+  font-size: var(--island-text-size-secondary);
+  font-weight: var(--island-text-weight-secondary);
+  line-height: var(--island-text-line-height);
+  color: var(--status-color);
+  gap: 6px;
+}
+
+.projects-status .select-control__trigger {
+  height: 26px;
+  padding: 0 7px 0 9px;
+  border-radius: var(--radius-pill);
+  corner-shape: round;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.projects-status .select-control__trigger:hover,
+.projects-status .select-control--open .select-control__trigger,
+.projects-status .select-control__trigger:focus-visible {
+  background: color-mix(in srgb, currentColor 17%, transparent);
+  border-color: color-mix(in srgb, currentColor 35%, transparent);
+  box-shadow: none;
+}
+
+.projects-status .select-control__chevron {
+  width: 12px;
+  height: 12px;
+  color: inherit;
+}
+
+/* Anchor the menu to the positioned panel so the scrolling list cannot clip it. */
+.projects-status .select-control {
+  position: static;
+}
+
+.projects-status .select-control__menu {
+  left: auto;
+  right: var(--select-trigger-right);
+  width: max-content;
+  min-width: 128px;
+  max-width: 220px;
+  max-height: none;
+  overflow: visible;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 22%);
+}
+
+.projects-item-editor .projects-status {
+  margin-right: auto;
+}
+
+.projects-item-editor .select-control__menu {
+  right: auto;
+  left: var(--select-trigger-left);
+}
+
+.projects-status .select-control__option {
+  min-height: 30px;
+  padding: 0 9px;
+  gap: 9px;
+}
+
+.projects-status .select-control__option--active {
+  background: color-mix(in srgb, var(--status-color) 13%, transparent);
+}
+
+.projects-status .select-control__option span {
+  flex: 1;
+  text-align: left;
+}
+
+.projects-filter:not([data-status="all"])::before,
+.projects-status .select-control__trigger::before,
+.projects-status .select-control__option::before {
+  content: "";
+  flex: none;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  background: var(--marker-fill);
+  border: 1.5px solid currentColor;
+  transform: var(--marker-transform);
+  border-radius: var(--marker-radius);
+}

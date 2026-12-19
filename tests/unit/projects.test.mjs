@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  ITEM_FILTERS,
   ITEM_STATUSES,
   addItem,
   addProject,
   deleteItem,
   deleteProject,
   groupItemsByStatus,
+  itemsByFilter,
   itemsOfProject,
   projectProgress,
   resolveSelectedProject,
@@ -16,7 +18,6 @@ import {
   sortItems,
   sortProjects,
   summarizeItems,
-  toggleItemDone,
   updateItem,
   updateProject,
 } from "../../src/features/projects/model.ts";
@@ -112,7 +113,21 @@ test("default state is empty and projects are validated, trimmed, sorted and sel
   assert.deepEqual(updateProject(state, "missing", { name: "X" }, T(5)), { ok: false, error: "projectNotFound" });
 });
 
-test("items start as todo, sort by status then creation time, and group in order", () => {
+test("island filters preserve row order and keep completed items in All", () => {
+  const { state, alpha } = seed();
+  const first = addItemTo(state, alpha.id, "first", 10);
+  const second = addItemTo(first.state, alpha.id, "second", 11);
+  const changed = setItemStatus(second.state, second.item.id, "inProgress", T(12)).state;
+  const done = setItemStatus(changed, first.item.id, "done", T(13)).state;
+  const lists = itemsByFilter(done.items);
+  assert.deepEqual(ITEM_FILTERS, ["all", "todo", "inProgress", "verify", "done"]);
+  assert.deepEqual(ITEM_FILTERS.map((status) => lists[status].length), [2, 0, 1, 0, 1]);
+  assert.deepEqual(lists.all.map((item) => item.title), ["first", "second"]);
+  assert.equal(lists.done[0].id, first.item.id);
+  assert.equal(lists.inProgress[0].id, second.item.id);
+});
+
+test("items start as todo and settings group them by status then creation time", () => {
   const { state, alpha } = seed();
   let s = state;
   const first = addItemTo(s, alpha.id, " task one ", 10, " note ");
@@ -140,14 +155,14 @@ test("items start as todo, sort by status then creation time, and group in order
   assert.equal(ITEM_STATUSES.length, 4);
 });
 
-test("completing remembers the previous status and reopening restores it", () => {
+test("the status menu records completion and clears its metadata on a new open status", () => {
   const { state, alpha } = seed();
   const added = addItemTo(state, alpha.id, "task", 10);
   let s = setItemStatus(added.state, added.item.id, "inProgress", T(11)).state;
   let item = s.items.find((entry) => entry.id === added.item.id);
   assert.equal(item.previousStatus, null);
 
-  s = toggleItemDone(s, item.id, T(12)).state;
+  s = setItemStatus(s, item.id, "done", T(12)).state;
   item = s.items.find((entry) => entry.id === added.item.id);
   assert.equal(item.status, "done");
   assert.equal(item.previousStatus, "inProgress");
@@ -158,13 +173,12 @@ test("completing remembers the previous status and reopening restores it", () =>
   assert.equal(noop.ok, true);
   assert.equal(noop.state, s);
 
-  s = toggleItemDone(s, item.id, T(14)).state;
+  s = setItemStatus(s, item.id, "inProgress", T(14)).state;
   item = s.items.find((entry) => entry.id === added.item.id);
   assert.equal(item.status, "inProgress");
   assert.equal(item.previousStatus, null);
   assert.equal(item.completedAt, null);
 
-  // Selecting done from a status dropdown behaves like the checkbox.
   s = setItemStatus(s, item.id, "verify", T(15)).state;
   s = setItemStatus(s, item.id, "done", T(16)).state;
   item = s.items.find((entry) => entry.id === added.item.id);
@@ -222,7 +236,7 @@ test("storage normalization keeps valid projects and items, drops invalid data, 
   const { state, alpha } = seed();
   let s = addItemTo(state, alpha.id, "kept", 10).state;
   const done = addItemTo(s, alpha.id, "done", 11);
-  s = toggleItemDone(done.state, done.item.id, T(15)).state;
+  s = setItemStatus(done.state, done.item.id, "done", T(15)).state;
   const raw = {
     projects: [
       ...s.projects,
@@ -262,7 +276,7 @@ test("export/import round trip is strict about app, version, references and stat
   const { state, alpha } = seed();
   let s = addItemTo(state, alpha.id, "task", 10, "note").state;
   const second = addItemTo(s, alpha.id, "done task", 11);
-  s = toggleItemDone(second.state, second.item.id, T(15)).state;
+  s = setItemStatus(second.state, second.item.id, "done", T(15)).state;
   const { exportedAt, content } = createProjectsExport(s, T(0));
   assert.equal(exportedAt, new Date(T(0)).toISOString());
   const parsed = parseProjectsExport(content);
@@ -327,7 +341,7 @@ test("compact UTF-8 project backups round-trip near the native 5 MiB limit", () 
 test("import rejects noncanonical dates and inverted project and item timelines", () => {
   const { state, alpha } = seed();
   const task = addItemTo(state, alpha.id, "task", 10);
-  const done = toggleItemDone(task.state, task.item.id, T(15)).state;
+  const done = setItemStatus(task.state, task.item.id, "done", T(15)).state;
   const file = JSON.parse(createProjectsExport(done).content);
   for (const change of [
     (f) => { f.exportedAt = "1"; },
@@ -343,7 +357,7 @@ test("import rejects noncanonical dates and inverted project and item timelines"
     const repaired = normalizeProjectsState(bad.data);
     assert.ok(parseProjectsExport(createProjectsExport(repaired).content).ok);
   }
-  const rollback = toggleItemDone(task.state, task.item.id, T(8)).state;
+  const rollback = setItemStatus(task.state, task.item.id, "done", T(8)).state;
   assert.equal(rollback.items[0].completedAt, T(10));
   assert.ok(parseProjectsExport(createProjectsExport(rollback).content).ok);
 });

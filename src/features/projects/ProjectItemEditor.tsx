@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "../../i18n";
-import { ITEM_STATUSES } from "./model.ts";
+import { ProjectStatusSelect } from "./ProjectStatusSelect.tsx";
 import { projectsErrorMessage } from "./errorText.ts";
 import type { ProjectItem, ProjectItemStatus } from "./types.ts";
 import { updateProjectItemMutation } from "./useProjects.ts";
@@ -50,26 +50,17 @@ export function ProjectItemEditor({
           if (error) setError(null);
         }}
       />
-      <input
+      <textarea
         disabled={saving}
         className="projects-input"
-        type="text"
+        rows={2}
         aria-label={t.itemNote}
         placeholder={t.itemNotePlaceholder}
         value={note}
         onChange={(event) => setNote(event.target.value)}
       />
       <div className="projects-item-editor__row">
-        <select
-          className="projects-select"
-          aria-label={t.status}
-          value={status}
-          onChange={(event) => setStatus(event.target.value as ProjectItemStatus)}
-        >
-          {ITEM_STATUSES.map((value) => (
-            <option key={value} value={value}>{t.statuses[value]}</option>
-          ))}
-        </select>
+        <ProjectStatusSelect value={status} title={title} disabled={saving} onChange={setStatus} />
         <button className="projects-button projects-button--primary" type="submit" disabled={saving}>{t.save}</button>
         <button className="projects-button" type="button" onClick={onDone}>{t.cancel}</button>
       </div>

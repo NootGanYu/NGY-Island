@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { useNativePlugins } from "../plugins";
+import { withPluginDataLock } from "../../lib/pluginDataLock.ts";
+import { loadNativePluginStates, useNativePlugins } from "../plugins";
 import {
   addCategory,
   addRecord,
@@ -13,6 +14,7 @@ import {
   BOOKKEEPING_STORAGE_KEY,
   createDefaultBookkeepingState,
   loadBookkeepingState,
+  readBookkeepingForMutation,
   saveBookkeepingState,
 } from "./storage.ts";
 import type {
@@ -122,54 +124,55 @@ export function useBookkeeping() {
   return { installed, state, now };
 }
 
-export function addBookkeepingRecord(draft: RecordDraft): BookkeepingMutationResult<BookkeepingRecord> {
-  const result = addRecord(snapshot(), draft, Date.now());
-  if (!result.ok) return result;
-  if (!persist(result.state)) return { ok: false, error: "saveFailed" };
-  return result;
+async function commitMutation<T = void>(
+  mutate: (state: BookkeepingState) => BookkeepingMutationResult<T>,
+  original?: BookkeepingRecord,
+): Promise<BookkeepingMutationResult<T>> {
+  const failure = { ok: false, error: "saveFailed" } as const;
+  try {
+    return await withPluginDataLock<BookkeepingMutationResult<T>>(() => {
+      if (!loadNativePluginStates().enabled.bookkeeping) return failure;
+      const latest = readBookkeepingForMutation();
+      if (!latest) return failure;
+      if (original) {
+        const record = latest.records.find((row) => row.id === original.id);
+        if (!record || JSON.stringify(record) !== JSON.stringify(original)) {
+          reread();
+          return { ok: false, error: "conflict" };
+        }
+      }
+      const result = mutate(latest);
+      return result.ok && !persist(result.state) ? failure : result;
+    });
+  } catch {
+    return failure;
+  }
 }
 
-export function updateBookkeepingRecord(id: string, draft: RecordDraft): BookkeepingMutationResult<BookkeepingRecord> {
-  const result = updateRecord(snapshot(), id, draft);
-  if (!result.ok) return result;
-  if (!persist(result.state)) return { ok: false, error: "saveFailed" };
-  return result;
+export function addBookkeepingRecord(draft: RecordDraft) {
+  return commitMutation<BookkeepingRecord>((state) => addRecord(state, draft));
 }
 
-export function deleteBookkeepingRecord(id: string): BookkeepingMutationResult {
-  const result = deleteRecord(snapshot(), id);
-  if (!result.ok) return result;
-  if (!persist(result.state)) return { ok: false, error: "saveFailed" };
-  return result;
+export function updateBookkeepingRecord(original: BookkeepingRecord, draft: RecordDraft) {
+  return commitMutation<BookkeepingRecord>((state) => updateRecord(state, original.id, draft), original);
 }
 
-export function addBookkeepingCategory(kind: RecordKind, name: string): BookkeepingMutationResult {
-  const result = addCategory(snapshot(), kind, name);
-  if (!result.ok) return result;
-  if (!persist(result.state)) return { ok: false, error: "saveFailed" };
-  return result;
+export function deleteBookkeepingRecord(original: BookkeepingRecord) {
+  return commitMutation((state) => deleteRecord(state, original.id), original);
 }
 
-export function renameBookkeepingCategory(
-  kind: RecordKind,
-  oldName: string,
-  newName: string,
-): BookkeepingMutationResult {
-  const result = renameCategory(snapshot(), kind, oldName, newName);
-  if (!result.ok) return result;
-  if (!persist(result.state)) return { ok: false, error: "saveFailed" };
-  return result;
+export function addBookkeepingCategory(kind: RecordKind, name: string) {
+  return commitMutation((state) => addCategory(state, kind, name));
 }
 
-export function deleteBookkeepingCategory(kind: RecordKind, name: string): BookkeepingMutationResult {
-  const result = deleteCategory(snapshot(), kind, name);
-  if (!result.ok) return result;
-  if (!persist(result.state)) return { ok: false, error: "saveFailed" };
-  return result;
+export function renameBookkeepingCategory(kind: RecordKind, oldName: string, newName: string) {
+  return commitMutation((state) => renameCategory(state, kind, oldName, newName));
 }
 
-export function setBookkeepingShowInCollapsed(showInCollapsed: boolean): BookkeepingMutationResult {
-  const next: BookkeepingState = { ...snapshot(), showInCollapsed };
-  if (!persist(next)) return { ok: false, error: "saveFailed" };
-  return { ok: true, state: next };
+export function deleteBookkeepingCategory(kind: RecordKind, name: string) {
+  return commitMutation((state) => deleteCategory(state, kind, name));
+}
+
+export function setBookkeepingShowInCollapsed(showInCollapsed: boolean) {
+  return commitMutation((state) => ({ ok: true, state: { ...state, showInCollapsed } }));
 }

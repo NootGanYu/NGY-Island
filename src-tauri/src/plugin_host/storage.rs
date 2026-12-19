@@ -44,8 +44,8 @@ pub fn save(root: &Path, registry: &Registry) -> Result<(), String> {
     std::fs::rename(temporary, path).map_err(|e| e.to_string())
 }
 
-fn entry(id: &str, key: &str) -> Result<keyring::Entry, String> {
-    keyring::Entry::new("com.ngyisland.shell.dev.plugins", &format!("{id}/{key}")).map_err(|e| e.to_string())
+fn entry(id: &str, key: &str) -> Result<crate::platform::credentials::Entry, String> {
+    crate::platform::credentials::Entry::new("com.ngyisland.shell.dev.plugins", &format!("{id}/{key}")).map_err(|e| e.to_string())
 }
 
 pub fn set_secret(id: &str, key: &str, value: &str) -> Result<(), String> {

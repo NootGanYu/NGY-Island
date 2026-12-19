@@ -6,20 +6,21 @@ Windows 下本分支的漫游数据位于 `%APPDATA%\com.ngyisland.shell.dev`，
 
 `fly-island-native-plugins` 中的 `base-*` 标识记录基础插件的安装状态。启用状态以原模块设置和原生服务为准。模块已开启时卡片始终显示已安装，停用卡片保留安装记录，卸载会关闭功能并移除记录。安装和卸载沿用原版开关的行为。
 
-## 跨设备待办同步（2026-12-17）
+## 跨设备同步插件
 
-可选的内置远程同步（设置 → 待办 → 跨设备同步，默认关闭），只同步待办、每日笔记、计划待办和归档历史。详见 [todo-sync.md](../todo-sync.md) 与 [contracts.md](contracts.md)。
+插件 `sync` 默认未安装。启用并登录后，待办、项目、记账、插件开关及选定偏好使用各自原存储，云端文档增加 v2 插件数据。详见 [todo-sync.md](../todo-sync.md) 与 [contracts.md](contracts.md)。
 
 | 数据 | 位置 / 格式 | 负责模块 |
 |---|---|---|
-| 同步开关 | `fly-island-todo-sync`，仅字符串 `"true"` 开启；DOM 事件 `fly-island-todo-sync-changed` 与跨窗口 `storage` 事件 | `features/todo-sync/storage.ts`、`useTodoCloudSync.ts` |
-| 同步状态与时间 | `fly-island-todo-sync-state`：`{ status, lastSyncedAt, errorCode, conflicted? }`；事件 `fly-island-todo-sync-state-changed` | 同上；设置页 `TodoSyncSettingsSection.tsx` 只读展示 |
+| 插件范围 | `fly-island-sync-account` 保存 `serverUrl#userId`，`fly-island-sync-migrated` 为一次性标记，均只留在本机 | `features/sync/storage.ts` |
+| 同步开关 | `fly-island-todo-sync`，仅字符串 `"true"` 开启；DOM 事件 `fly-island-todo-sync-changed` 与跨窗口 `storage` 事件 | `features/todo-sync/storage.ts`、`useCloudSync.ts` |
+| 同步状态与时间 | `fly-island-todo-sync-state`：`{ status, lastSyncedAt, errorCode, conflicted? }`；事件 `fly-island-todo-sync-state-changed` | 同上；设置页 `SyncSettingsPage.tsx` 只读展示 |
 | 合并基线 | `fly-island-todo-sync-baseline`：`{ accountKey: "serverUrl#userId", revision, snapshot }`；按账号隔离，退出登录清理 | `features/todo-sync/storage.ts`、`syncEngine.ts` |
-| 应用远端前恢复日志 | `fly-island-todo-sync-pending`：`{ accountKey, snapshot }`；启动/下次同步先幂等重放再合并，成功后删除 | `syncEngine.ts`、`useTodoCloudSync.ts` |
+| 应用远端前恢复日志 | `fly-island-todo-sync-pending`：`{ accountKey, snapshot }`；启动/下次同步先幂等重放再合并，成功后删除 | `syncEngine.ts`、`useCloudSync.ts` |
 | 未来日期文档 | `fly-island-todo-sync-future`：`{ "YYYY-MM-DD": { todos, dailyNote } }`；晚于本机今天的远端日期暂存于此，不进历史列表，跨天时与结转待办按 id 合并 | `useTodos.ts`、`applySnapshot.ts` |
 | 计划待办墓碑 | `fly-island-todo-sync-tombstones`：本机显式记录的计划待办 id 数组（到期迁移与删除），首次同步也写入 `removed.scheduled` | `useScheduledTodos.ts`、`features/todo-sync/storage.ts`、`snapshot.ts` |
-| 手动同步 / 登录态信号 | `fly-island-todo-sync-request`、`fly-island-todo-sync-session` 的 nonce 字符串；对应 DOM 事件 `fly-island-todo-sync-requested` / `fly-island-todo-sync-session-changed` | `features/todo-sync/storage.ts`、`TodoSyncSettingsSection.tsx` |
-| 登录会话 | 系统凭据库（Windows 凭据管理器 / macOS Keychain），service `com.ngyisland.shell.dev.todo-sync`，account `session`，JSON `{ serverUrl, email, userId, token }`；密码与邀请码不落盘；前端只拿到 `{ serverUrl, email, userId }` | `src-tauri/src/system/todo_cloud_sync/session.rs` |
+| 手动同步 / 登录态信号 | `fly-island-todo-sync-request`、`fly-island-todo-sync-session` 的 nonce 字符串；对应 DOM 事件 `fly-island-todo-sync-requested` / `fly-island-todo-sync-session-changed` | `features/todo-sync/storage.ts`、`SyncSettingsPage.tsx` |
+| 登录会话 | 系统凭据库（Windows 凭据管理器 / macOS Keychain），service `com.ngyisland.shell.dev.todo-sync`，account `session`，JSON `{ serverUrl, email, userId, token }`；密码与邀请码不落盘。Rust 在进程内复用会话，退出登录或会话失效时清除缓存。前端只拿到 `{ serverUrl, email, userId }` | `src-tauri/src/system/todo_cloud_sync/session.rs` |
 | 服务端数据 | 服务端 SQLite（`sync_docs` 每用户一行：revision、updated_at、data JSON；`users` 存 Argon2id 密码哈希；`sessions` 存令牌 SHA-256 与过期时间）；默认容器路径 `/data/ngy-sync.sqlite` | `sync-server/` |
 | 服务端备份 | `/data/backups/ngy-sync-YYYY-MM-DD.sqlite`（SQLite 在线备份，cron 保留 14 天） | `sync-server` 二进制 `backup` 子命令 + `sync-server/deploy/backup.sh` |
 
@@ -142,11 +143,13 @@ WebView2 localStorage 的 `fly-island-native-plugins` 记录安装的内置插�
 
 ## 记账插件（2026-12-17）
 
-`features/bookkeeping/storage.ts` 用安全读写保存 WebView2 localStorage `fly-island-bookkeeping`：`records`、`categories`、`showInCollapsed`。金额按分整数存储、显示最多两位小数，分类保存名称快照；重命名或删除分类不追溯历史记录。读取时丢弃非法记录、清理并去重分类，非空但全部无效的分类列表回退默认分类，空数组保留为空；初始分类与字段详见 [contracts.md](contracts.md)。数据只在插件已安装且启用时读取和监听，跨窗口通过 `storage` 事件及焦点/指针重读同步；无网络请求、无后台轮询，仅在启用时用指向下一个本地零点的单次 timeout 刷新今日/本月边界。停用、卸载保留记录、分类与显示开关，重装恢复；v1 无清空入口。插件 id、设置页、岛内页、收起槽位与布局兼容规则见 [contracts.md](contracts.md)。
+`features/bookkeeping/storage.ts` 用安全读写保存 WebView2 localStorage `fly-island-bookkeeping`：`records`、`categories`、`showInCollapsed`。金额按分整数存储、显示最多两位小数，分类保存名称快照；重命名或删除分类不追溯历史记录。读取时丢弃非法记录、清理并去重分类，非空但全部无效的分类列表回退默认分类，空数组保留为空；初始分类与字段详见 [contracts.md](contracts.md)。插件自身只在安装且启用时读取和监听。开启插件同步后，`sync` 也会读取并合并本机留存的数据。跨窗口通过 `storage` 事件及焦点/指针重读同步；无网络请求、无后台轮询，仅在启用时用指向下一个本地零点的单次 timeout 刷新今日/本月边界。停用、卸载保留记录、分类与显示开关，重装恢复；v1 无清空入口。插件 id、设置页、岛内页、收起槽位与布局兼容规则见 [contracts.md](contracts.md)。
 
 ## 项目插件（2026-12-19）
 
-`features/projects/storage.ts` 用安全读写保存 WebView2 localStorage `fly-island-projects`：`projects`、`items`、`selectedProjectId`。项目描述与事项备注可空；完成事项保留 `previousStatus` 与 `completedAt`，重新打开恢复完成前状态。读取时丢弃非法项目与事项、清理重复 id 和指向不存在项目的事项，选中的项目无效时回退最早创建的项目；字段与排序规则详见 [contracts.md](contracts.md)。数据只在插件已安装且启用时读取和监听，跨窗口通过 `storage` 事件及焦点/指针重读同步。写入在同源 Web Lock 内重读后执行，缺少 Web Locks 时使用 IndexedDB 空对象仓库的独占读写事务串行执行，不向其中写入项目数据。整体导入时本地更新 `importId`，使旧编辑器失效；无网络请求、无后台任务。JS 导出文件包含 `app`、`version`、`exportedAt` 与完整数据；设置页通过 Rust `projects_transfer` 的原生保存/打开对话框读写最大 5 MiB 的 JSON 文本，导入须经严格校验和用户确认后整体覆盖，失败或取消不修改当前数据。停用、卸载保留数据，v1 不提供清空入口。插件 id、设置页、岛内页与布局兼容规则见 [contracts.md](contracts.md)。
+岛内项目页将手动选择的筛选项单独保存在 `fly-island-project-filters`。键 `byProject` 按项目 ID 记录状态，选择「全部」时移除该项目的记录。读取时忽略无效状态和已删除的项目，写入时清理旧记录。按 `importId` 区分整批导入前后的项目，避免相同 ID 继承旧筛选。偏好不随项目 JSON 导出。存储不可用时，当前页面内仍会按项目记住选择。
+
+`features/projects/storage.ts` 用安全读写保存 WebView2 localStorage `fly-island-projects`：`projects`、`items`、`selectedProjectId`。项目描述与事项备注可空；通过下拉菜单完成事项时保留 `previousStatus` 与 `completedAt`，改为任一未完成状态时清除这两个字段。批量删除的勾选只存在于当前界面内存中。读取时丢弃非法项目与事项、清理重复 id 和指向不存在项目的事项，选中的项目无效时回退最早创建的项目；字段与排序规则详见 [contracts.md](contracts.md)。插件自身只在安装且启用时读取和监听。开启插件同步后，`sync` 也会读取并合并本机留存的数据。跨窗口通过 `storage` 事件及焦点/指针重读同步。写入在同源 Web Lock 内重读后执行，缺少 Web Locks 时使用 IndexedDB 空对象仓库的独占读写事务串行执行，不向其中写入项目数据。整体导入时本地更新 `importId`，使旧编辑器失效；无网络请求、无后台任务。JS 导出文件包含 `app`、`version`、`exportedAt` 与完整数据；设置页通过 Rust `projects_transfer` 的原生保存/打开对话框读写最大 5 MiB 的 JSON 文本，导入须经严格校验和用户确认后整体覆盖，失败或取消不修改当前数据。停用、卸载保留数据，v1 不提供清空入口。插件 id、设置页、岛内页与布局兼容规则见 [contracts.md](contracts.md)。
 
 ## 时间与天气（2026-11-19）
 

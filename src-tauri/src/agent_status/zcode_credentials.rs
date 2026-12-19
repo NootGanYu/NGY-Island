@@ -31,7 +31,7 @@ fn system_key(path: &Path) -> Result<Vec<u8>, String> {
         Some(unc) => format!("\\\\{unc}"),
         None => path.strip_prefix("\\\\?\\").unwrap_or(&path).to_string(),
     };
-    let encoded = keyring::Entry::new("ZCode Credential Encryption", &hash(path.as_bytes()))
+    let encoded = crate::platform::credentials::Entry::new("ZCode Credential Encryption", &hash(path.as_bytes()))
         .and_then(|entry| entry.get_password())
         .map_err(|_| "无法读取 Z Code 的安全存储密钥，请用当前 Windows 用户打开 Z Code 后重试")?;
     URL_SAFE_NO_PAD.decode(encoded.trim()).ok().filter(|key| key.len() == 32).ok_or_else(|| CREDENTIAL_ERROR.to_string())

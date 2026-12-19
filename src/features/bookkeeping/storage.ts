@@ -1,4 +1,4 @@
-import { readJson, writeJson } from "../../lib/storage.ts";
+import { readJson, readStoredString, writeJson } from "../../lib/storage.ts";
 import {
   DEFAULT_EXPENSE_CATEGORIES,
   DEFAULT_INCOME_CATEGORIES,
@@ -97,6 +97,17 @@ export function normalizeBookkeepingState(value: unknown): BookkeepingState {
 
 export function loadBookkeepingState(): BookkeepingState {
   return normalizeBookkeepingState(readJson(BOOKKEEPING_STORAGE_KEY));
+}
+
+export function readBookkeepingForMutation(): BookkeepingState | null {
+  const text = readStoredString(BOOKKEEPING_STORAGE_KEY);
+  if (text === null) return createDefaultBookkeepingState();
+  if (text === undefined) return null;
+  const raw = JSON.parse(text);
+  if (!Array.isArray(raw?.records) || !Array.isArray(raw.categories?.expense)
+      || !Array.isArray(raw.categories?.income)) return null;
+  const state = normalizeBookkeepingState(raw);
+  return state.records.length === raw.records.length ? state : null;
 }
 
 export function saveBookkeepingState(state: BookkeepingState): boolean {

@@ -66,6 +66,24 @@ impl ClipboardHistoryService {
         Ok(Self::snapshot_locked(&state))
     }
 
+    pub(super) fn sync_enabled(&self, enabled: Option<bool>) -> Result<bool, String> {
+        let mut state = self.state.lock().map_err(|error| error.to_string())?;
+        let previous = state.settings.enabled;
+        let Some(next) = enabled.filter(|next| *next != previous) else {
+            return Ok(previous);
+        };
+        state.settings.enabled = next;
+        if let Err(error) = self.persist_locked(&state) {
+            state.settings.enabled = previous;
+            return Err(error);
+        }
+        drop(state);
+        self.emit_changed();
+        request_hotkey_refresh();
+        super::listener::wake_polling();
+        Ok(next)
+    }
+
     pub(super) fn set_settings(
         &self,
         settings: ClipboardHistorySettings,

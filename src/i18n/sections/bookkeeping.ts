@@ -10,11 +10,19 @@ export type BookkeepingText = {
   amount: string;
   amountPlaceholder: string;
   category: string;
+  manageCategories: string;
+  back: string;
   kind: string;
   note: string;
   notePlaceholder: string;
   occurredAt: string;
+  entryTime: string;
+  newEntry: string;
+  confirmDelete: string;
   addRecord: string;
+  description: string;
+  emptyDay: string;
+  calendarHint: string;
   recentRecords: string;
   noRecords: string;
   noCategoriesHint: string;
@@ -29,6 +37,7 @@ export type BookkeepingText = {
     dateInvalid: string;
     categoryEmpty: string;
     categoryDuplicate: string;
+    conflict: string;
     saveFailed: string;
   };
   settings: {
@@ -70,11 +79,19 @@ export const zhCN: BookkeepingText = {
   amount: "金额",
   amountPlaceholder: "0.00",
   category: "分类",
+  manageCategories: "管理分类",
+  back: "返回",
   kind: "类型",
   note: "备注",
   notePlaceholder: "选填备注",
   occurredAt: "时间",
+  entryTime: "时间",
+  newEntry: "新增",
+  confirmDelete: "确认删除",
   addRecord: "记一笔",
+  description: "描述（选填）",
+  emptyDay: "当天暂无记录",
+  calendarHint: "悬停查看，点击固定日期",
   recentRecords: "最近记录",
   noRecords: "还没有记账记录",
   noCategoriesHint: "当前类型暂无分类，请先到设置页添加分类",
@@ -89,6 +106,7 @@ export const zhCN: BookkeepingText = {
     dateInvalid: "请输入有效的日期和时间",
     categoryEmpty: "分类名称不能为空",
     categoryDuplicate: "该类型下已存在同名分类",
+    conflict: "该记录已更改，请重新打开后再操作",
     saveFailed: "保存失败，请检查本地存储空间后重试",
   },
   settings: {
@@ -130,11 +148,19 @@ export const en: BookkeepingText = {
   amount: "Amount",
   amountPlaceholder: "0.00",
   category: "Category",
+  manageCategories: "Manage categories",
+  back: "Back",
   kind: "Type",
   note: "Note",
   notePlaceholder: "Optional note",
   occurredAt: "Date & time",
+  entryTime: "Time",
+  newEntry: "Add",
+  confirmDelete: "Confirm delete",
   addRecord: "Record",
+  description: "Description (optional)",
+  emptyDay: "No records for this day",
+  calendarHint: "Hover to preview, click to pin",
   recentRecords: "Recent records",
   noRecords: "No records yet",
   noCategoriesHint: "No categories for this type. Add one in Settings first.",
@@ -149,6 +175,7 @@ export const en: BookkeepingText = {
     dateInvalid: "Enter a valid date and time",
     categoryEmpty: "Category name cannot be empty",
     categoryDuplicate: "Category already exists in this type",
+    conflict: "This entry changed. Reopen it and try again.",
     saveFailed: "Could not save. Check local storage and try again.",
   },
   settings: {
@@ -190,11 +217,19 @@ export const es: BookkeepingText = {
   amount: "Importe",
   amountPlaceholder: "0.00",
   category: "Categoría",
+  manageCategories: "Gestionar categorías",
+  back: "Volver",
   kind: "Tipo",
   note: "Nota",
   notePlaceholder: "Nota opcional",
   occurredAt: "Fecha y hora",
+  entryTime: "Hora",
+  newEntry: "Añadir",
+  confirmDelete: "Confirmar",
   addRecord: "Registrar",
+  description: "Descripción (opcional)",
+  emptyDay: "Sin registros este día",
+  calendarHint: "Pasa el cursor para ver y haz clic para fijar",
   recentRecords: "Registros recientes",
   noRecords: "Aún no hay registros",
   noCategoriesHint: "No hay categorías para este tipo. Añade una en Ajustes.",
@@ -209,6 +244,7 @@ export const es: BookkeepingText = {
     dateInvalid: "Introduce una fecha y hora válidas",
     categoryEmpty: "El nombre de la categoría no puede estar vacío",
     categoryDuplicate: "Ya existe esa categoría en este tipo",
+    conflict: "El registro cambió. Vuelve a abrirlo.",
     saveFailed: "No se pudo guardar. Comprueba el almacenamiento local e inténtalo de nuevo.",
   },
   settings: {
@@ -250,11 +286,19 @@ export const ja: BookkeepingText = {
   amount: "金額",
   amountPlaceholder: "0.00",
   category: "カテゴリ",
+  manageCategories: "カテゴリ管理",
+  back: "戻る",
   kind: "種別",
   note: "メモ",
   notePlaceholder: "任意のメモ",
   occurredAt: "日時",
+  entryTime: "時刻",
+  newEntry: "追加",
+  confirmDelete: "削除する",
   addRecord: "記録する",
+  description: "説明（任意）",
+  emptyDay: "この日の記録はありません",
+  calendarHint: "カーソルを合わせて確認、クリックで固定",
   recentRecords: "最近の記録",
   noRecords: "まだ記録がありません",
   noCategoriesHint: "この種別にカテゴリがありません。設定画面で追加してください。",
@@ -269,6 +313,7 @@ export const ja: BookkeepingText = {
     dateInvalid: "有効な日時を入力してください",
     categoryEmpty: "カテゴリ名を入力してください",
     categoryDuplicate: "同じ種別に同名のカテゴリがあります",
+    conflict: "記録が変更されました。開き直してください。",
     saveFailed: "保存に失敗しました。ローカルストレージを確認して再試行してください。",
   },
   settings: {
@@ -310,11 +355,19 @@ export const ko: BookkeepingText = {
   amount: "금액",
   amountPlaceholder: "0.00",
   category: "카테고리",
+  manageCategories: "카테고리 관리",
+  back: "뒤로",
   kind: "유형",
   note: "메모",
   notePlaceholder: "선택 메모",
   occurredAt: "날짜 및 시간",
+  entryTime: "시간",
+  newEntry: "추가",
+  confirmDelete: "삭제 확인",
   addRecord: "기록하기",
+  description: "설명 (선택)",
+  emptyDay: "이 날의 기록이 없습니다",
+  calendarHint: "마우스를 올려 확인하고 클릭해 고정하세요",
   recentRecords: "최근 기록",
   noRecords: "아직 기록이 없습니다",
   noCategoriesHint: "이 유형에 카테고리가 없습니다. 설정에서 먼저 추가하세요.",
@@ -329,6 +382,7 @@ export const ko: BookkeepingText = {
     dateInvalid: "올바른 날짜와 시간을 입력하세요",
     categoryEmpty: "카테고리 이름을 입력하세요",
     categoryDuplicate: "이 유형에 같은 이름의 카테고리가 이미 있습니다",
+    conflict: "기록이 변경되었습니다. 다시 열어 주세요.",
     saveFailed: "저장에 실패했습니다. 로컬 저장소를 확인한 뒤 다시 시도하세요.",
   },
   settings: {
