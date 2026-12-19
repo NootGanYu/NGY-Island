@@ -95,8 +95,7 @@
   font-weight: var(--island-text-weight);
 }
 
-.bookkeeping-panel__input,
-.bookkeeping-panel__select {
+.bookkeeping-panel__input {
   min-width: 0;
   height: 28px;
   padding: 0 8px;
@@ -112,8 +111,24 @@
   font-variant-numeric: tabular-nums;
 }
 
-.bookkeeping-panel__select {
+.bookkeeping-panel__category {
   flex: 1 1 88px;
+  min-width: 0;
+}
+
+/* The shared SelectControl at the form's 28px density (SelectControl.css keeps the focus ring). */
+.bookkeeping-panel__category .select-control__trigger {
+  height: 28px;
+  padding: 0 8px;
+  background: var(--color-white-a6, rgba(255, 255, 255, 0.06));
+  border-radius: var(--radius-sm, 6px);
+  font-size: var(--island-text-size);
+  font-weight: var(--island-text-weight-secondary);
+}
+
+.bookkeeping-panel__category .select-control__trigger:hover,
+.bookkeeping-panel__category .select-control--open .select-control__trigger {
+  background: var(--color-white-a12);
 }
 
 .bookkeeping-panel__note-input {
@@ -141,7 +156,6 @@
 
 .bookkeeping-panel__kind-btn:focus-visible,
 .bookkeeping-panel__input:focus-visible,
-.bookkeeping-panel__select:focus-visible,
 .bookkeeping-panel__submit:focus-visible {
   outline: 1.5px solid var(--color-accent);
   outline-offset: 1px;

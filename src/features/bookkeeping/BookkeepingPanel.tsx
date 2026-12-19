@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { SelectControl } from "../../components/controls/SelectControl";
 import { useTranslation } from "../../i18n";
 import {
   formatCents,
@@ -37,6 +38,7 @@ export function BookkeepingPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
 
   const categories = state.categories[kind];
   const selectedCategory = resolveCategorySelection(category, categories);
+  const categoryOptions = categories.map((item) => ({ value: item, label: item }));
   const summary = summarizeTodayAndMonth(state.records, now);
   const latest = recentRecords(state.records, 5);
   const hasCategories = categories.length > 0;
@@ -70,7 +72,7 @@ export function BookkeepingPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
   };
 
   return (
-    <section className="bookkeeping-panel" aria-label={t.title} data-open={isOpen || undefined}>
+    <section className="bookkeeping-panel" aria-label={t.title} data-open={isOpen || undefined} data-select-viewport>
       <div className="bookkeeping-panel__card bookkeeping-panel__summary">
         <div className="bookkeeping-panel__stat">
           <span className="bookkeeping-panel__stat-label">{t.todayExpense}</span>
@@ -126,20 +128,18 @@ export function BookkeepingPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
               if (error) setError(null);
             }}
           />
-          <select
-            className="bookkeeping-panel__select"
-            aria-label={t.category}
-            value={selectedCategory}
-            disabled={!hasCategories}
-            onChange={(event) => {
-              setCategory(event.target.value);
-              if (error) setError(null);
-            }}
-          >
-            {categories.map((item) => (
-              <option key={item} value={item}>{item}</option>
-            ))}
-          </select>
+          <div className="bookkeeping-panel__category">
+            <SelectControl
+              value={selectedCategory}
+              options={categoryOptions}
+              ariaLabel={t.category}
+              disabled={!hasCategories}
+              onChange={(value) => {
+                setCategory(value);
+                if (error) setError(null);
+              }}
+            />
+          </div>
         </div>
         <div className="bookkeeping-panel__form-row">
           <input

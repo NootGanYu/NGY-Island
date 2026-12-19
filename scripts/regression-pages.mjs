@@ -8,6 +8,7 @@ export const PAGES = [
   "gold-alerts.html?lang=en",
   "gold-price.html",
   "gold-price.html?lang=en",
+  "bookkeeping-panel.html",
   "wireless-battery-alerts.html",
   "wireless-battery-alerts.html?lang=en",
   "wireless-battery-dashboard.html",
