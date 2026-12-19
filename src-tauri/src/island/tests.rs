@@ -2,7 +2,7 @@ use tauri::PhysicalPosition;
 
 use super::geometry::*;
 use super::glass::parse_hex_color;
-use super::passthrough::{point_in_hover_bounds, point_in_island, point_in_notch};
+use super::passthrough::{point_in_hover_bounds, point_in_island, point_in_notch, should_apply_cursor_ignore};
 use super::state::*;
 
 fn state(mode: IslandMode, scale: f64, expanded_height: f64) -> IslandWindowState {
@@ -564,6 +564,32 @@ fn only_the_current_generations_slide_counts_as_animating() {
     assert!(!slide_in_progress(None, 3));
     assert!(slide_in_progress(Some((3, (10, 0))), 3));
     assert!(!slide_in_progress(Some((2, (10, 0))), 3));
+}
+
+#[test]
+fn cursor_pass_through_is_reapplied_after_a_timed_out_main_thread_dispatch() {
+    // Idle: cursor outside the island, window ignoring mouse events, last apply confirmed.
+    assert!(!should_apply_cursor_ignore(true, true, true));
+    // Cursor enters: the change must be applied before clicks can reach the island.
+    assert!(should_apply_cursor_ignore(true, true, false));
+    // The main-thread dispatch timed out: the desired state is kept, but it is not confirmed.
+    assert!(should_apply_cursor_ignore(false, false, false));
+    // Even if the desired state flips back before the retry, AppKit may still hold the
+    // unconfirmed value and the new state must be sent.
+    assert!(should_apply_cursor_ignore(false, false, true));
+}
+
+#[test]
+fn main_window_accepts_the_first_mouse_click_on_macos() {
+    let config: serde_json::Value =
+        serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
+    let main = config["app"]["windows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|window| window["label"] == "main")
+        .unwrap();
+    assert_eq!(main["acceptFirstMouse"], serde_json::Value::Bool(true));
 }
 
 mod corridor_tests {

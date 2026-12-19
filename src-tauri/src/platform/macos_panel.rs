@@ -259,16 +259,34 @@ pub(crate) fn cursor_position_logical() -> Option<(f64, f64)> {
     Some((point.x, point.y))
 }
 
-/// Sets `NSWindow.ignoresMouseEvents` asynchronously on the AppKit main thread.
-pub(crate) fn set_ignores_mouse_events(window: &WebviewWindow, ignore: bool) {
+fn apply_ignores_mouse_events(window: &WebviewWindow, ignore: bool) -> bool {
+    let Ok(raw) = window.ns_window() else {
+        return false;
+    };
+    // SAFETY: `raw` is a valid `NSWindow *` on the AppKit main thread.
+    let ns_window = unsafe { &*(raw as *const NSWindow) };
+    ns_window.setIgnoresMouseEvents(ignore);
+    true
+}
+
+/// Applies `NSWindow.ignoresMouseEvents` on the AppKit main thread and reports whether
+/// it was applied before the short wait timed out. Callers retry on `false` so a click
+/// cannot land while the window still has a stale pass-through state.
+pub(crate) fn set_ignores_mouse_events(window: &WebviewWindow, ignore: bool) -> bool {
+    if MainThreadMarker::new().is_some() {
+        return apply_ignores_mouse_events(window, ignore);
+    }
     let clone = window.clone();
-    let _ = window.run_on_main_thread(move || {
-        if let Ok(raw) = clone.ns_window() {
-            // SAFETY: `raw` is a valid `NSWindow *` on the AppKit main thread.
-            let ns_window = unsafe { &*(raw as *const NSWindow) };
-            ns_window.setIgnoresMouseEvents(ignore);
-        }
-    });
+    let (tx, rx) = mpsc::channel();
+    if window
+        .run_on_main_thread(move || {
+            let _ = tx.send(apply_ignores_mouse_events(&clone, ignore));
+        })
+        .is_err()
+    {
+        return false;
+    }
+    rx.recv_timeout(Duration::from_millis(100)).unwrap_or(false)
 }
 
 /// Returns whether the given Tauri monitor has a physical display notch.

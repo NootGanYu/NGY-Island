@@ -114,6 +114,7 @@ pub(crate) fn start_cursor_passthrough_loop(window: WebviewWindow) {
 pub(crate) fn start_cursor_passthrough_loop(window: WebviewWindow) {
     thread::spawn(move || {
         let mut ignoring_cursor = false;
+        let mut ignoring_synced = true;
         let mut was_inside = false;
         let mut corridor = PeekCorridor::default();
         let mut previous_size = None;
@@ -126,15 +127,16 @@ pub(crate) fn start_cursor_passthrough_loop(window: WebviewWindow) {
             let visible = window.is_visible().unwrap_or(false);
 
             if !visible {
-                if !ignoring_cursor {
+                if should_apply_cursor_ignore(ignoring_cursor, ignoring_synced, true) {
                     #[cfg(target_os = "macos")]
                     {
-                        crate::platform::macos_panel::set_ignores_mouse_events(&window, true);
                         ignoring_cursor = true;
+                        ignoring_synced = crate::platform::macos_panel::set_ignores_mouse_events(&window, true);
                     }
                     #[cfg(not(target_os = "macos"))]
                     if window.set_ignore_cursor_events(true).is_ok() {
                         ignoring_cursor = true;
+                        ignoring_synced = true;
                     }
                 }
                 if was_inside {
@@ -238,15 +240,19 @@ pub(crate) fn start_cursor_passthrough_loop(window: WebviewWindow) {
             let is_inside = in_shape || in_corridor || in_hover_band;
             let should_ignore = !in_shape;
 
-            if should_ignore != ignoring_cursor {
+            if should_apply_cursor_ignore(ignoring_cursor, ignoring_synced, should_ignore) {
                 #[cfg(target_os = "macos")]
                 {
-                    crate::platform::macos_panel::set_ignores_mouse_events(&window, should_ignore);
                     ignoring_cursor = should_ignore;
+                    ignoring_synced = crate::platform::macos_panel::set_ignores_mouse_events(
+                        &window,
+                        should_ignore,
+                    );
                 }
                 #[cfg(not(target_os = "macos"))]
                 if window.set_ignore_cursor_events(should_ignore).is_ok() {
                     ignoring_cursor = should_ignore;
+                    ignoring_synced = true;
                 }
             }
             if is_inside != was_inside {
@@ -266,6 +272,16 @@ pub(crate) fn start_cursor_passthrough_loop(window: WebviewWindow) {
             thread::sleep(Duration::from_millis(sleep_ms));
         }
     });
+}
+
+/// Whether the pass-through state must be applied again: either the desired state changed,
+/// or the previous main-thread dispatch timed out before the window applied it.
+pub(super) fn should_apply_cursor_ignore(
+    ignoring_cursor: bool,
+    ignoring_synced: bool,
+    should_ignore: bool,
+) -> bool {
+    !ignoring_synced || should_ignore != ignoring_cursor
 }
 
 pub(super) fn point_in_hover_bounds((width, height): (f64, f64), scale: f64, x: f64, y: f64) -> bool {
