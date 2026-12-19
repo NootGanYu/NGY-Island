@@ -30,6 +30,8 @@ test("existing installs are enabled unless a known installed id is disabled", ()
   assert.equal(state.enabled.dingtalk, true);
   assert.equal(state.enabled.zcode, false);
   assert.equal(Object.hasOwn(state.enabled, "unknown"), false);
+  assert.equal(state.installed.bookkeeping, false);
+  assert.equal(state.enabled.bookkeeping, false);
   assert.ok(Object.values(normalizeNativePluginStates({}, []).enabled).every((value) => value === false));
 });
 

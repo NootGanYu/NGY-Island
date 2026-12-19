@@ -23,7 +23,9 @@ test("built-in plugins go by their kind of feature", () => {
   assert.equal(page(placed, "calendarMarks"), undefined);
   assert.equal(page(placed, "appleMusicLyrics").category, "music");
   assert.equal(page(placed, "relay").category, "agents");
-  assert.deepEqual(standalonePages(placed).map((item) => item.id), ["centeredClock", "window-topmost", "screenshot", "clockWeather", "battery", "offWorkCountdown", "externalStorage"]);
+  assert.equal(page(placed, "bookkeeping").category, "plugin:bookkeeping");
+  assert.equal(page(placed, "bookkeeping").standalone, true);
+  assert.deepEqual(standalonePages(placed).map((item) => item.id), ["centeredClock", "window-topmost", "screenshot", "clockWeather", "battery", "offWorkCountdown", "externalStorage", "bookkeeping"]);
 });
 
 test("packaged plugins get their own page or an Agent group", () => {

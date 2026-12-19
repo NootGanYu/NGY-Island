@@ -1,0 +1,173 @@
+.bookkeeping-settings__month-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bookkeeping-settings__month-label {
+  color: var(--text-1);
+  font-size: 12.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bookkeeping-settings__amount {
+  color: var(--text-1);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bookkeeping-settings__amount--income {
+  color: var(--color-success);
+}
+
+.bookkeeping-settings__category-stats,
+.bookkeeping-settings__cat-list,
+.bookkeeping-settings__record-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.bookkeeping-settings__category-stat,
+.bookkeeping-settings__cat-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.bookkeeping-settings__category-name {
+  color: var(--text-1);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.bookkeeping-settings__cat-add,
+.bookkeeping-settings__cat-edit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.bookkeeping-settings__cat-add .settings-input,
+.bookkeeping-settings__cat-edit .settings-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.bookkeeping-settings__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.bookkeeping-settings__record-item {
+  padding: 6px 0;
+  border-top: 1px solid var(--color-white-a08);
+}
+
+.bookkeeping-settings__record-item:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.bookkeeping-settings__record-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.bookkeeping-settings__record-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.bookkeeping-settings__record-tail {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.bookkeeping-settings__badge {
+  flex: 0 0 auto;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--color-white-a8, rgba(255, 255, 255, 0.08));
+  color: var(--text-2);
+}
+
+.bookkeeping-settings__badge--income {
+  color: var(--color-success, #3ec27f);
+}
+
+.bookkeeping-settings__record-note {
+  color: var(--text-2);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.bookkeeping-settings__record-time {
+  color: var(--text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.bookkeeping-settings__record-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.bookkeeping-settings__editor-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bookkeeping-settings__editor-row .settings-input {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.bookkeeping-settings__muted {
+  margin: 6px 0 0;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.bookkeeping-settings__error {
+  margin: 4px 0 0;
+  color: var(--color-danger, #f26c6c);
+  font-size: 12px;
+}

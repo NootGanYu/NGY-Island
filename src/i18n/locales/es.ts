@@ -1,4 +1,5 @@
 import * as goldPrice from "../sections/goldPrice.ts";
+import * as bookkeeping from "../sections/bookkeeping.ts";
 import { es as screenshotScroll } from "../sections/screenshotScroll.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
 import { aiTools } from "../sections/settings/aiTools.ts";
@@ -293,6 +294,7 @@ const es: Translations = {
       battery: "Batería del portátil",
       offWorkCountdown: "Fin de jornada",
       goldPrice: "Oro",
+      bookkeeping: "Contabilidad",
       history: "Historial de notificaciones",
       forecast: "Clima",
     },
@@ -958,6 +960,7 @@ const es: Translations = {
   },
   externalStorage: externalStorage.es,
   goldPrice: goldPrice.es,
+  bookkeeping: bookkeeping.es,
   offWorkCountdown: {
     title: "Aguanta ahí, fuera del trabajo",
     collapsed: "fuera del trabajo en",
@@ -1514,6 +1517,7 @@ const es: Translations = {
             description: "Muestra la carga del portátil en la isla colapsada; ábrela para ver el tiempo restante, la salud de la batería y el historial.",
           },
           goldPrice: { name: "Precio del oro", description: "Consulta Au99.99 de Shanghái en CNY por gramo, su variación, máximo y mínimo." },
+          bookkeeping: { name: "Contabilidad", description: "Registra gastos e ingresos rápidamente en la isla, consulta el gasto de hoy en la barra contraída y gestiona registros, categorías y resúmenes mensuales en Ajustes." },
           offWorkCountdown: {
             name: "Cuenta regresiva fuera del trabajo",
             description: "Consulta la cuenta atrás para faltar al trabajo, fin de semana, día de pago y festivos en la isla, con días laborables y salario configurables.",
@@ -1899,6 +1903,7 @@ const es: Translations = {
             centeredClock: "Reloj centrado",
             offWorkCountdown: "Cuenta atrás de la jornada",
             goldPrice: "Oro",
+            bookkeeping: "Gasto de hoy",
           },
           textSample: "Tarea de muestra",
           moveLabel: (name) => `Mover "${name}": arrastre o presione las teclas de flecha izquierda y derecha; la flecha hacia abajo lo saca de la isla`,
