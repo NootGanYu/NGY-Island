@@ -69,6 +69,7 @@ function blockWrites(view: Window & typeof globalThis) {
 const delayed = new AbortController();
 async function run(peer: Document) {
   const tab = (name: string) => `.projects-switcher__tab[aria-label^="${name} ·"]`;
+  const activeName = ".projects-switcher__tab[aria-pressed=true] .projects-switcher__name";
   const rows = ".projects-settings__item";
   const actions = ".projects-settings__actions";
   const group = ".settings-group:nth-child(2)";
@@ -91,8 +92,8 @@ async function run(peer: Document) {
   await click(tab("A"));
   check(state().items.some((item) => item.title === "Added"), "Switching after peer creation preserves new item");
   await click(tab("B"));
-  check(fixture.querySelectorAll(".projects-header__name").length === 1 &&
-    get(".projects-header__name").textContent === "B", "A-B-A-B renders only B");
+  check(fixture.querySelectorAll(activeName).length === 1 && !fixture.querySelector(".projects-header__name") &&
+    get(activeName).textContent === "B", "A-B-A-B renders only B");
   delayed.abort();
 
   const reset = () => {
@@ -136,6 +137,17 @@ async function run(peer: Document) {
     "An older editor cannot overwrite a concurrent rename");
   await click(".projects-form button[type=button]");
   const add = ".projects-add-item";
+  const addTrigger = ".projects-add-trigger";
+  check(!fixture.querySelector(add) && !!fixture.querySelector(".projects-panel__list-head [role=progressbar]"),
+    "Progress belongs to the items toolbar and the form is initially closed");
+  await click(addTrigger);
+  check(document.activeElement === get(add + " input") && get(add).getAttribute("role") === "dialog",
+    "New item dialog focuses the title");
+  type(get(add + " input"), "Unsaved");
+  get(add + " input").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await tick();
+  check(!fixture.querySelector(add) && !state().items.some((item) => item.title === "Unsaved"),
+    "Escape closes the dialog without adding an item");
   for (const fallback of [false, true]) {
     const views = [window, peer.defaultView!];
     if (fallback) {
@@ -143,12 +155,14 @@ async function run(peer: Document) {
     }
     try {
       const prefix = fallback ? "fallback" : "locks";
+      await click(addTrigger);
       type(get(add + " input"), prefix + "1");
       type(get(itemForm + " input", peer), prefix + "2");
       await tick();
-      get(add + " button").click();
+      get(add + " button[type=submit]").click();
       get(itemForm + " button", peer).click();
       await until(() => state().items.filter((item) => item.title.startsWith(prefix)).length === 2, prefix + " concurrent writes");
+      await until(() => !fixture.querySelector(add), "Dialog closes after a successful write");
       check(true, prefix + " serializes concurrent additions");
     } finally {
       if (fallback) for (const view of views) Reflect.deleteProperty(view.navigator, "locks");
@@ -196,12 +210,12 @@ async function run(peer: Document) {
   long.items[0].title = "长事项".repeat(80);
   localStorage.setItem(key, JSON.stringify(long));
   window.dispatchEvent(new StorageEvent("storage", { key }));
-  await until(() => get(".projects-header__name").textContent === long.projects[0].name, "Long project name");
+  await until(() => get(activeName).textContent === long.projects[0].name, "Long project name");
   const panel = get(".projects-panel");
   check(panel.scrollWidth <= panel.clientWidth && get(".projects-switcher__count").offsetHeight <=
     get(".projects-switcher__tab").offsetHeight, "Long titles and scaled badge fit a narrow island");
   reset();
-  await until(() => !!fixture.querySelector(tab("B")) && get(".projects-header__name").textContent === "A", "Reset after layout");
+  await until(() => !!fixture.querySelector(tab("B")) && get(activeName).textContent === "A", "Reset after layout");
   delete html.dataset.theme;
   delete peer.documentElement.dataset.theme;
   html.style.removeProperty("--island-font-scale");
@@ -234,6 +248,14 @@ async function run(peer: Document) {
     "Failed deletion is visible while the confirmation is open");
   await click(".projects-settings__confirm button:last-child", peer);
   check(!peer.querySelector(rows + " .projects-settings__error"), "Cancel clears deletion error");
+  const statusButton = ".projects-item .projects-status [role=combobox]";
+  await click(statusButton);
+  const choices = [...fixture.querySelectorAll(".projects-status [role=option]")];
+  check(choices.length === 4 && new Set(choices.map((choice) => getComputedStyle(choice).color)).size === 4,
+    "The four status menu choices have distinct colors");
+  await click('.projects-status [data-value="verify"]');
+  check(state().items[0].status === "verify" && get(statusButton).textContent === t.statuses.verify,
+    "Status menu updates the item and moves it to the selected group");
   await click(".projects-item__check");
   check(!fixture.textContent?.includes(t.noItemsHint) && !!fixture.querySelector(".projects-toggle") &&
     fixture.querySelector(".projects-panel__empty-title")?.textContent === t.allComplete, "All completed is different from empty");
@@ -263,9 +285,10 @@ async function run(peer: Document) {
   }
   bar.unmount();
   buttons.remove();
+  await click(addTrigger);
+  type(get(add + " input"), "Draft");
   root.render(<I18nProvider><ProjectsPanel isOpen={false} /></I18nProvider>);
   await tick();
-  type(get(".projects-add-item input"), "Draft");
   reset();
   await tick();
   check(!!fixture.querySelector(".projects-item--done"), "Collapsed island ignores changes while hidden");

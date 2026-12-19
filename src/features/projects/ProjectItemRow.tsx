@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import { projectsErrorMessage } from "./errorText.ts";
-import { ITEM_STATUSES } from "./model.ts";
+import { ProjectStatusSelect } from "./ProjectStatusSelect.tsx";
 import { ProjectItemEditor } from "./ProjectItemEditor.tsx";
 import type { ProjectItem, ProjectItemStatus } from "./types.ts";
 import {
@@ -79,16 +79,7 @@ export function ProjectItemRow({ item }: { item: ProjectItem }) {
         <span className="projects-item__title" title={item.title}>{item.title}</span>
         {item.note && <span className="projects-item__note" title={item.note}>{item.note}</span>}
       </div>
-      <select
-        className="projects-select projects-item__status"
-        aria-label={`${t.status} - ${item.title}`}
-        value={item.status}
-        onChange={(event) => changeStatus(event.target.value as ProjectItemStatus)}
-      >
-        {ITEM_STATUSES.map((value) => (
-          <option key={value} value={value}>{t.statuses[value]}</option>
-        ))}
-      </select>
+      <ProjectStatusSelect value={item.status} title={item.title} onChange={changeStatus} />
       <button
         type="button"
         className="projects-icon-btn"
