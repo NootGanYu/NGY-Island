@@ -17,6 +17,7 @@ localStorage.removeItem(NATIVE_PLUGINS_KEY);
 localStorage.removeItem(DISABLED_NATIVE_PLUGINS_KEY);
 setNativePluginInstalled("bookkeeping", true);
 const t = TRANSLATIONS[locale].bookkeeping;
+const s = t.settings;
 const fixture = document.getElementById("fixture")!;
 const root = createRoot(fixture);
 const log: string[] = [];
@@ -36,6 +37,15 @@ async function click(element: HTMLElement | null) {
   await act(async () => { element.click(); });
 }
 
+async function fill(input: HTMLInputElement | null, value: string) {
+  if (!input) throw new Error("Missing input to fill");
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    setter?.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
 async function clickText(selector: string, text: string) {
   const element = [...fixture.querySelectorAll<HTMLElement>(selector)]
     .find((item) => item.textContent?.trim() === text);
@@ -47,6 +57,39 @@ async function pick(label: string) {
   const option = [...fixture.querySelectorAll<HTMLElement>(".select-control__menu [role=option]")]
     .find((item) => item.textContent?.trim() === label);
   await click(option ?? null);
+}
+
+function managerRow(name: string) {
+  return [...fixture.querySelectorAll<HTMLElement>(".bookkeeping-category-manager__item")]
+    .find((item) => item.querySelector(".bookkeeping-category-manager__name")?.textContent?.trim() === name) ?? null;
+}
+
+async function clickRowAction(name: string, label: string) {
+  const row = managerRow(name);
+  if (!row) throw new Error(`Missing category row: ${name}`);
+  const button = [...row.querySelectorAll<HTMLElement>("button")]
+    .find((item) => item.textContent?.trim() === label);
+  await click(button ?? null);
+}
+
+function editingRow() {
+  return [...fixture.querySelectorAll<HTMLElement>(".bookkeeping-category-manager__item")]
+    .find((item) => item.querySelector(".bookkeeping-category-manager__edit-input") !== null) ?? null;
+}
+
+async function clickEditingAction(label: string) {
+  const row = editingRow();
+  if (!row) throw new Error("No category row is being renamed");
+  const button = [...row.querySelectorAll<HTMLElement>("button")]
+    .find((item) => item.textContent?.trim() === label);
+  await click(button ?? null);
+}
+
+function storedCategories(kind: "expense" | "income"): string[] {
+  const raw = JSON.parse(localStorage.getItem(BOOKKEEPING_STORAGE_KEY) ?? "{}") as {
+    categories?: Record<string, string[]>;
+  };
+  return raw.categories?.[kind] ?? [];
 }
 
 function isDark(color: string) {
@@ -85,17 +128,35 @@ async function run() {
   check(optionLabels().join(",") === DEFAULT_INCOME_CATEGORIES.join(","), `Income menu lists all ${DEFAULT_INCOME_CATEGORIES.length} income categories`);
 
   await pick(DEFAULT_INCOME_CATEGORIES[1]);
-  const amountInput = fixture.querySelector<HTMLInputElement>(".bookkeeping-panel__amount-input")!;
-  await act(async () => {
-    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-    setter?.call(amountInput, "12.34");
-    amountInput.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await fill(fixture.querySelector<HTMLInputElement>(".bookkeeping-panel__amount-input"), "12.34");
   await act(async () => {
     fixture.querySelector<HTMLFormElement>(".bookkeeping-panel__form")!.requestSubmit();
   });
   const item = fixture.querySelector<HTMLElement>(".bookkeeping-panel__item");
   check(item?.textContent?.includes(DEFAULT_INCOME_CATEGORIES[1]) && item.textContent.includes("+¥12.34"), "Submitting records the picked category and amount");
+
+  const manage = fixture.querySelector<HTMLButtonElement>(".bookkeeping-panel__manage");
+  check(manage?.getAttribute("aria-label") === t.manageCategories, "A manage-categories button sits beside the dropdown");
+  const panel = fixture.querySelector<HTMLElement>(".bookkeeping-panel")!;
+  check(panel.scrollWidth <= panel.clientWidth, "The record form fits the panel width");
+  check(fixture.querySelector<HTMLElement>(".bookkeeping-panel__category")!.getBoundingClientRect().width <= 136, "The dropdown keeps a compact width beside the button");
+  await click(manage);
+  check(fixture.querySelector(".bookkeeping-category-manager__title")?.textContent === s.categoriesTitle, "The button opens the category manager page");
+
+  await fill(fixture.querySelector<HTMLInputElement>(".bookkeeping-category-manager__add input"), "旅行");
+  await clickText(".bookkeeping-category-manager__add button", s.addCategory);
+  check(managerRow("旅行") !== null && storedCategories("income").includes("旅行"), "Adding a category persists it to the income list");
+
+  await clickRowAction("旅行", s.rename);
+  await fill(editingRow()?.querySelector<HTMLInputElement>(".bookkeeping-category-manager__edit-input") ?? null, "旅行基金");
+  await clickEditingAction(s.save);
+  check(managerRow("旅行基金") !== null && storedCategories("income").includes("旅行基金") && !storedCategories("income").includes("旅行"), "Renaming a category replaces the old name");
+
+  await clickRowAction("旅行基金", s.delete);
+  check(managerRow("旅行基金") === null && !storedCategories("income").includes("旅行基金"), "Deleting a category removes it");
+
+  await clickText(".bookkeeping-category-manager__back", t.back);
+  check(fixture.querySelector(".bookkeeping-category-manager") === null && fixture.querySelector(".bookkeeping-panel__form") !== null, "Back returns to the record form");
 
   document.getElementById("results")!.textContent = log.join("\n");
   document.documentElement.dataset.testResult = "passed";
