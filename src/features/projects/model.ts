@@ -11,6 +11,7 @@ import type {
 } from "./types.ts";
 
 export const ITEM_STATUSES: readonly ProjectItemStatus[] = ["todo", "inProgress", "verify", "done"];
+export const ITEM_FILTERS = ["all", ...ITEM_STATUSES] as const;
 export const OPEN_ITEM_STATUSES: readonly OpenProjectItemStatus[] = ["todo", "inProgress", "verify"];
 
 const STATUS_ORDER: Readonly<Record<ProjectItemStatus, number>> = {
@@ -75,6 +76,13 @@ export function indexProjectItems(items: readonly ProjectItem[]) {
     if (item.status !== "done") group.remaining++;
   }
   return groups;
+}
+
+/** Keep the project's original order when a row changes status on the island. */
+export function itemsByFilter(items: readonly ProjectItem[]) {
+  const byStatus: Record<ProjectItemStatus, ProjectItem[]> = { todo: [], inProgress: [], verify: [], done: [] };
+  for (const item of items) byStatus[item.status].push(item);
+  return { all: items, ...byStatus };
 }
 
 export type ProjectItemGroup = {

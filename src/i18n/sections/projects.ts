@@ -34,15 +34,15 @@ export type ProjectsText = {
   editItem: string;
   deleteItem: string;
   deleteItemWarning: (title: string) => string;
-  showCompleted: (count: number) => string;
-  hideCompleted: (count: number) => string;
+  filterLabel: string;
+  all: string;
   progressLabel: string;
   progress: (completed: number, total: number) => string;
   remaining: (count: number) => string;
   noProjects: string;
   noProjectsHint: string;
   noItems: string;
-  allComplete: string;
+  noMatchingItems: (status: string) => string;
   noItemsHint: string;
   errors: {
     projectNameEmpty: string;
@@ -107,15 +107,15 @@ export const zhCN: ProjectsText = {
   editItem: "编辑事项",
   deleteItem: "删除事项",
   deleteItemWarning: (title) => `删除事项「${title}」？`,
-  showCompleted: (count) => `显示已完成 (${count})`,
-  hideCompleted: (count) => `隐藏已完成 (${count})`,
+  filterLabel: "按状态筛选事项",
+  all: "全部",
   progressLabel: "进度",
   progress: (completed, total) => `已完成 ${completed} / ${total}`,
   remaining: (count) => `${count} 项未完成`,
   noProjects: "还没有项目",
   noProjectsHint: "新增一个项目，开始管理它的事项。",
   noItems: "该项目还没有事项",
-  allComplete: "全部事项已完成",
+  noMatchingItems: (status) => `暂无「${status}」事项`,
   noItemsHint: "在上方添加第一条事项。",
   errors: {
     projectNameEmpty: "请输入项目名称",
@@ -180,15 +180,15 @@ export const en: ProjectsText = {
   editItem: "Edit item",
   deleteItem: "Delete item",
   deleteItemWarning: (title) => `Delete item "${title}"?`,
-  showCompleted: (count) => `Show completed (${count})`,
-  hideCompleted: (count) => `Hide completed (${count})`,
+  filterLabel: "Filter items by status",
+  all: "All",
   progressLabel: "Progress",
   progress: (completed, total) => `${completed} of ${total} done`,
   remaining: (count) => (count === 1 ? "1 item left" : `${count} items left`),
   noProjects: "No projects yet",
   noProjectsHint: "Create a project to start managing its items.",
   noItems: "No items in this project",
-  allComplete: "All items completed",
+  noMatchingItems: (status) => `No items with status “${status}”`,
   noItemsHint: "Add the first item above.",
   errors: {
     projectNameEmpty: "Enter a project name",
@@ -253,15 +253,15 @@ export const es: ProjectsText = {
   editItem: "Editar tarea",
   deleteItem: "Eliminar tarea",
   deleteItemWarning: (title) => `¿Eliminar la tarea «${title}»?`,
-  showCompleted: (count) => `Mostrar completadas (${count})`,
-  hideCompleted: (count) => `Ocultar completadas (${count})`,
+  filterLabel: "Filtrar tareas por estado",
+  all: "Todas",
   progressLabel: "Progreso",
   progress: (completed, total) => `${completed} de ${total} hechas`,
   remaining: (count) => (count === 1 ? "1 tarea pendiente" : `${count} tareas pendientes`),
   noProjects: "Aún no hay proyectos",
   noProjectsHint: "Crea un proyecto para empezar a gestionar sus tareas.",
   noItems: "Este proyecto no tiene tareas",
-  allComplete: "Todas las tareas están completadas",
+  noMatchingItems: (status) => `No hay tareas con el estado «${status}»`,
   noItemsHint: "Añade la primera tarea arriba.",
   errors: {
     projectNameEmpty: "Introduce un nombre de proyecto",
@@ -326,15 +326,15 @@ export const ja: ProjectsText = {
   editItem: "項目を編集",
   deleteItem: "項目を削除",
   deleteItemWarning: (title) => `項目「${title}」を削除しますか？`,
-  showCompleted: (count) => `完了を表示 (${count})`,
-  hideCompleted: (count) => `完了を隠す (${count})`,
+  filterLabel: "状態で絞り込む",
+  all: "すべて",
   progressLabel: "進捗",
   progress: (completed, total) => `完了 ${completed} / ${total}`,
   remaining: (count) => `未完了 ${count} 件`,
   noProjects: "プロジェクトはまだありません",
   noProjectsHint: "プロジェクトを作成して項目の管理を始めましょう。",
   noItems: "このプロジェクトには項目がありません",
-  allComplete: "すべての項目が完了しました",
+  noMatchingItems: (status) => `「${status}」の項目はありません`,
   noItemsHint: "上に最初の項目を追加してください。",
   errors: {
     projectNameEmpty: "プロジェクト名を入力してください",
@@ -399,15 +399,15 @@ export const ko: ProjectsText = {
   editItem: "항목 편집",
   deleteItem: "항목 삭제",
   deleteItemWarning: (title) => `항목 "${title}"을 삭제할까요?`,
-  showCompleted: (count) => `완료 항목 보기 (${count})`,
-  hideCompleted: (count) => `완료 항목 숨기기 (${count})`,
+  filterLabel: "상태별 항목 필터",
+  all: "전체",
   progressLabel: "진행률",
   progress: (completed, total) => `완료 ${completed} / ${total}`,
   remaining: (count) => `미완료 ${count}개`,
   noProjects: "아직 프로젝트가 없습니다",
   noProjectsHint: "프로젝트를 만들어 항목 관리를 시작하세요.",
   noItems: "이 프로젝트에는 항목이 없습니다",
-  allComplete: "모든 항목을 완료했습니다",
+  noMatchingItems: (status) => `‘${status}’ 상태의 항목이 없습니다`,
   noItemsHint: "위에서 첫 항목을 추가하세요.",
   errors: {
     projectNameEmpty: "프로젝트 이름을 입력하세요",

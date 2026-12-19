@@ -138,6 +138,12 @@ async function run(peer: Document) {
   await click(".projects-form button[type=button]");
   const add = ".projects-add-item";
   const addTrigger = ".projects-add-trigger";
+  const filter = (status: string) => `.projects-filter[data-status="${status}"]`;
+  const filters = [...fixture.querySelectorAll<HTMLElement>(".projects-filter")];
+  check(filters.map((button) => button.dataset.status).join() === "all,todo,inProgress,verify,done" &&
+    new Set(filters.map((button) => button.offsetTop)).size === 1 &&
+    get(filter("all")).getAttribute("aria-pressed") === "true", "The horizontal workflow filters default to All");
+  await click(filter("inProgress"));
   check(!fixture.querySelector(add) && !!fixture.querySelector(".projects-panel__list-head [role=progressbar]"),
     "Progress belongs to the items toolbar and the form is initially closed");
   await click(addTrigger);
@@ -146,8 +152,8 @@ async function run(peer: Document) {
   type(get(add + " input"), "Unsaved");
   get(add + " input").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   await tick();
-  check(!fixture.querySelector(add) && !state().items.some((item) => item.title === "Unsaved"),
-    "Escape closes the dialog without adding an item");
+  check(!fixture.querySelector(add) && !state().items.some((item) => item.title === "Unsaved") &&
+    get(filter("inProgress")).getAttribute("aria-pressed") === "true", "Escape preserves the active filter");
   for (const fallback of [false, true]) {
     const views = [window, peer.defaultView!];
     if (fallback) {
@@ -163,6 +169,8 @@ async function run(peer: Document) {
       get(itemForm + " button", peer).click();
       await until(() => state().items.filter((item) => item.title.startsWith(prefix)).length === 2, prefix + " concurrent writes");
       await until(() => !fixture.querySelector(add), "Dialog closes after a successful write");
+      check(get(filter("all")).getAttribute("aria-pressed") === "true" && fixture.textContent?.includes(prefix + "1") === true,
+        "Adding a to-do under another status reveals the new item in All");
       check(true, prefix + " serializes concurrent additions");
     } finally {
       if (fallback) for (const view of views) Reflect.deleteProperty(view.navigator, "locks");
@@ -277,13 +285,18 @@ async function run(peer: Document) {
   get(verifyLabel).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
   await tick();
   await click(verifyLabel);
-  check(state().items[0].status === "verify" && get(statusButton).textContent === t.statuses.verify,
-    "Status menu updates the item and moves it to the selected group");
+  check(state().items[0].status === "verify" && get(statusButton).textContent === t.statuses.verify &&
+    get(filter("verify") + " span").textContent === "1", "The row menu updates the item and filter count");
+  await click(filter("verify"));
   await click(".projects-item__check");
-  check(!fixture.textContent?.includes(t.noItemsHint) && !!fixture.querySelector(".projects-toggle") &&
-    fixture.querySelector(".projects-panel__empty-title")?.textContent === t.allComplete, "All completed is different from empty");
-  await click(".projects-toggle");
-  check(!!fixture.querySelector(".projects-item--done"), "Show completed still works");
+  check(!fixture.querySelector(".projects-item") && get(".projects-panel__empty-title").textContent ===
+    t.noMatchingItems(t.statuses.verify) && get('[role="progressbar"]').getAttribute("aria-valuenow") === "1",
+    "Completing the last matching item clears the filtered list while keeping project progress");
+  await click(filter("done"));
+  check(!!fixture.querySelector(".projects-item--done"), "Done shows completed items");
+  await click(filter("all"));
+  check(!!fixture.querySelector(".projects-item--done") && !fixture.querySelector(".projects-group"),
+    "All includes completed items in one flat list");
   check(label(".projects-item__check") === t.reopen + " - Original" &&
     label(".projects-settings__check", peer) === t.reopen + " - Original", "Reopen labels also identify the item");
   peer.body.dataset.large = "true";

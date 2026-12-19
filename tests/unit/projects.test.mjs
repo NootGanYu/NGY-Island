@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  ITEM_FILTERS,
   ITEM_STATUSES,
   addItem,
   addProject,
   deleteItem,
   deleteProject,
   groupItemsByStatus,
+  itemsByFilter,
   itemsOfProject,
   projectProgress,
   resolveSelectedProject,
@@ -112,7 +114,21 @@ test("default state is empty and projects are validated, trimmed, sorted and sel
   assert.deepEqual(updateProject(state, "missing", { name: "X" }, T(5)), { ok: false, error: "projectNotFound" });
 });
 
-test("items start as todo, sort by status then creation time, and group in order", () => {
+test("island filters preserve row order and keep completed items in All", () => {
+  const { state, alpha } = seed();
+  const first = addItemTo(state, alpha.id, "first", 10);
+  const second = addItemTo(first.state, alpha.id, "second", 11);
+  const changed = setItemStatus(second.state, second.item.id, "inProgress", T(12)).state;
+  const done = toggleItemDone(changed, first.item.id, T(13)).state;
+  const lists = itemsByFilter(done.items);
+  assert.deepEqual(ITEM_FILTERS, ["all", "todo", "inProgress", "verify", "done"]);
+  assert.deepEqual(ITEM_FILTERS.map((status) => lists[status].length), [2, 0, 1, 0, 1]);
+  assert.deepEqual(lists.all.map((item) => item.title), ["first", "second"]);
+  assert.equal(lists.done[0].id, first.item.id);
+  assert.equal(lists.inProgress[0].id, second.item.id);
+});
+
+test("items start as todo and settings group them by status then creation time", () => {
   const { state, alpha } = seed();
   let s = state;
   const first = addItemTo(s, alpha.id, " task one ", 10, " note ");

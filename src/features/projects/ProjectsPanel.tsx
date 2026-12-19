@@ -1,10 +1,10 @@
-import { memo, useMemo, useRef, useState } from "react";
-import { CheckCheck, Eye, EyeOff, FolderKanban, ListTodo, Plus } from "lucide-react";
+import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { FolderKanban, ListTodo, Plus } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import { AddItemForm } from "./AddItemForm.tsx";
 import { ProjectHeader } from "./ProjectHeader.tsx";
 import { ProjectItemRow } from "./ProjectItemRow.tsx";
-import { groupItemsByStatus, indexProjectItems, resolveSelectedProject, sortProjects } from "./model.ts";
+import { ITEM_FILTERS, indexProjectItems, itemsByFilter, resolveSelectedProject, sortProjects } from "./model.ts";
 import { useProjects } from "./useProjects.ts";
 import type { Project, ProjectItem, ProjectsState } from "./types.ts";
 import "./ProjectsPanel.css";
@@ -41,18 +41,30 @@ function ProjectView({ projects, selected, counts, items, isOpen }: {
 }) {
   const t = useTranslation().projects;
   const [adding, setAdding] = useState(false);
-  const [showCompleted, setShowCompleted] = useState(false);
+  const [filter, setFilter] = useState<(typeof ITEM_FILTERS)[number]>("all");
   const opener = useRef<HTMLButtonElement>(null);
-  const total = items?.length ?? 0;
-  const completed = selected ? total - counts[selected.id] : 0;
+  const viewport = useRef<HTMLDivElement>(null);
+  const revealAdded = useRef(false);
+  const lists = useMemo(() => itemsByFilter(items ?? []), [items]);
+  const visible = lists[filter];
+  const total = lists.all.length;
+  const completed = lists.done.length;
   const progress = t.progress(completed, total);
-  const toggle = showCompleted ? t.hideCompleted(completed) : t.showCompleted(completed);
-  const Visibility = showCompleted ? EyeOff : Eye;
-  const EmptyIcon = !selected ? FolderKanban : completed ? CheckCheck : ListTodo;
-  const visible = useMemo(() => {
-    const current = items ?? [];
-    return groupItemsByStatus(showCompleted ? current : current.filter((item) => item.status !== "done"));
-  }, [items, showCompleted]);
+  const EmptyIcon = selected ? ListTodo : FolderKanban;
+  const emptyTitle = !selected ? t.noProjects : !total || filter === "all" ? t.noItems : t.noMatchingItems(t.statuses[filter]);
+
+  useLayoutEffect(() => {
+    const list = viewport.current;
+    if (!list || !revealAdded.current) return;
+    revealAdded.current = false;
+    list.scrollTop = list.scrollHeight;
+  }, [adding, visible]);
+
+  const handleAdded = () => {
+    revealAdded.current = true;
+    if (filter !== "todo") setFilter("all");
+    setAdding(false);
+  };
 
   return (
     <>
@@ -68,13 +80,6 @@ function ProjectView({ projects, selected, counts, items, isOpen }: {
               </span>
               <span>{completed} / {total}</span>
             </div>
-            {completed > 0 && (
-              <button className="projects-toggle" type="button" title={toggle} aria-label={toggle}
-                aria-pressed={showCompleted} onClick={() => setShowCompleted((value) => !value)}>
-                <Visibility size={14} aria-hidden="true" />
-                <span>{t.statuses.done} {completed}</span>
-              </button>
-            )}
             <button type="button" ref={opener} className="projects-button projects-button--primary projects-add-trigger"
               aria-haspopup="dialog" aria-label={t.addItem} title={t.addItem} onClick={() => setAdding(true)}>
               <Plus size={15} strokeWidth={2.3} aria-hidden="true" />
@@ -82,27 +87,37 @@ function ProjectView({ projects, selected, counts, items, isOpen }: {
             </button>
           </div>
         )}
-        <div className="projects-panel__groups" data-select-viewport>
+        {selected && (
+          <div className="projects-filters" role="group" aria-label={t.filterLabel}>
+            {ITEM_FILTERS.map((status) => (
+              <button key={status} type="button" className="projects-filter" data-status={status}
+                aria-pressed={filter === status} onClick={() => {
+                  if (filter === status) return;
+                  if (viewport.current) viewport.current.scrollTop = 0;
+                  setFilter(status);
+                }}>
+                {status === "all" ? t.all : t.statuses[status]}
+                <span>{lists[status].length}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <div ref={viewport} className="projects-panel__items" data-select-viewport>
           {!visible.length ? (
             <div className="projects-panel__empty">
               <EmptyIcon size={26} strokeWidth={1.6} aria-hidden="true" />
-              <p className="projects-panel__empty-title">{!selected ? t.noProjects : completed ? t.allComplete : t.noItems}</p>
-              {!completed && <p className="projects-panel__empty-hint">{selected ? t.noItemsHint : t.noProjectsHint}</p>}
+              <p className="projects-panel__empty-title">{emptyTitle}</p>
+              {!total && <p className="projects-panel__empty-hint">{selected ? t.noItemsHint : t.noProjectsHint}</p>}
             </div>
-          ) : visible.map((group) => (
-            <section key={group.status} className="projects-group" data-status={group.status}>
-              <h4 className="projects-group__title">
-                {t.statuses[group.status]} <span>{group.items.length}</span>
-              </h4>
-              <ul className="projects-group__list">
-                {group.items.map((item) => <ProjectItemRow key={item.id} item={item} />)}
-              </ul>
-            </section>
-          ))}
+          ) : (
+            <ul className="projects-item-list">
+              {visible.map((item) => <ProjectItemRow key={item.id} item={item} />)}
+            </ul>
+          )}
         </div>
       </div>
       {adding && selected && (
-        <AddItemForm project={selected} active={isOpen} opener={opener} onClose={() => setAdding(false)} />
+        <AddItemForm project={selected} active={isOpen} opener={opener} onClose={() => setAdding(false)} onAdded={handleAdded} />
       )}
     </>
   );

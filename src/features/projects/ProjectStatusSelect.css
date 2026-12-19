@@ -1,4 +1,4 @@
-/* The same marker identifies a status in the group heading, the trigger and the list. */
+/* The same marker identifies a status in filters, the trigger and the list. */
 .projects-panel :is([data-status], [data-value]) {
   --marker-fill: currentColor;
   --marker-transform: none;
@@ -104,7 +104,7 @@
   text-align: left;
 }
 
-.projects-group__title::before,
+.projects-filter:not([data-status="all"])::before,
 .projects-status .select-control__trigger::before,
 .projects-status .select-control__option::before {
   content: "";

@@ -8,11 +8,12 @@ import { addProjectItemMutation } from "./useProjects.ts";
 import "./AddItemForm.css";
 
 /** Keep the modal inside the island's visible panel, not the full transparent webview. */
-export function AddItemForm({ project, active, opener, onClose }: {
+export function AddItemForm({ project, active, opener, onClose, onAdded }: {
   project: Project;
   active: boolean;
   opener: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
+  onAdded: () => void;
 }) {
   const t = useTranslation().projects;
   const heading = useId();
@@ -48,7 +49,7 @@ export function AddItemForm({ project, active, opener, onClose }: {
       setError(projectsErrorMessage(result.error, t.errors));
       return;
     }
-    onClose();
+    onAdded();
   };
 
   const handleKeys = (event: KeyboardEvent<HTMLFormElement>) => {

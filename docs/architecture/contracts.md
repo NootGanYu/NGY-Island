@@ -405,7 +405,7 @@ wireless-battery 清单新增非秘密 text 偏好 speaker-output / headset-outp
 
 - 可选内置插件 `projects`（项目 / Projects）：默认未安装，从插件市场安装即启用；侧栏「功能」组末尾设置页 `plugin:projects`，展开岛页面 `projects`，市场条目 `projects`，无收起岛槽位；作者沿用项目署名。未安装或停用时前端不读取 `fly-island-projects`、不挂监听；停用、卸载保留数据。
 - 岛内页 `projects` 属于 `fly-island-settings` 的 `pageOrder` / `pageDrawer` 合法取值；旧布局保留既有顺序，未安装时移除该页，新装页由既有布局算法追加到既有页面之后。
-- 项目字段：`name` 必填、`description` 可空；事项默认状态 `todo`，状态取值 `todo` / `inProgress` / `verify` / `done`。复选框与状态下拉均可在未完成与完成之间切换：完成时把完成前状态记入 `previousStatus` 与 `completedAt`，取消勾选恢复 `previousStatus`（缺失时为 `todo`）；直接选择另一个未完成状态会清除 `previousStatus` 与 `completedAt`。项目按创建时间正序；事项按状态分组 `inProgress` → `verify` → `todo` → `done`，同状态按创建时间正序；展开岛默认隐藏已完成。新增项目会成为当前选中项目；删除项目会连带删除其下全部事项并回退选中到最早项目；首次使用为空状态。
+- 项目字段：`name` 必填、`description` 可空；事项默认状态 `todo`，状态取值 `todo` / `inProgress` / `verify` / `done`。复选框与状态下拉均可在未完成与完成之间切换：完成时把完成前状态记入 `previousStatus` 与 `completedAt`，取消勾选恢复 `previousStatus`（缺失时为 `todo`）；直接选择另一个未完成状态会清除 `previousStatus` 与 `completedAt`。项目按创建时间正序。展开岛按原有事项顺序显示，顶部筛选依次为全部、待办、进行中、验证、已完成。切换项目默认显示全部，筛选状态只保留在界面中。设置页仍按 `inProgress` → `verify` → `todo` → `done` 分组，同状态按创建时间正序。新增项目会成为当前选中项目；删除项目会连带删除其下全部事项并回退选中到最早项目；首次使用为空状态。
 - 设置独立页包含全部项目与事项管理，以及 JSON 导出/导入。导出文件结构为 `{ app: "fly-island-projects", version: 1, exportedAt, data: { projects, items, selectedProjectId } }`，包含已完成事项与状态字段。导出使用紧凑 JSON，导入和导出均按 UTF-8 字节限制在 5 MiB 以内。导入先严格校验 app、版本、字段类型、ISO UTC 毫秒格式的 `exportedAt`、创建时间 ≤ 完成时间（如有）≤ 更新时间、项目引用、唯一 id 与状态一致性，确认后整体覆盖当前数据；失败或取消不修改。宿主命令 `export_projects_json({ title, exportedAt, content })` 与 `import_projects_json({ title })` 仅做原生文件对话框与最大 5 MiB 的 JSON 文本读写；无网络请求、无后台任务。
 
 ## Windows 聊天待办（可选）
