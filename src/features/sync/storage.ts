@@ -9,7 +9,7 @@ import {
 import {
   QQ_KEY, WECHAT_KEY, OFFICE_IM_ENABLED_KEY, TELEGRAM_ENABLED_KEY, isTelegramEnabled, loadOfficeImEnabled,
 } from "../messages";
-import { withProjectsWriteLock } from "../projects";
+import { withPluginDataLock } from "../../lib/pluginDataLock.ts";
 import { PROJECTS_STORAGE_KEY, normalizeProjectsState } from "../projects/data/index.ts";
 import { TODO_SYNC_SETTING_KEY } from "../todo-sync";
 import { isObject, parsePluginSnapshot, stable, type PluginSnapshot } from "./data/index.ts";
@@ -200,7 +200,7 @@ export async function pluginStore(cancelled: () => boolean) {
     },
     async apply(target: PluginSnapshot, expected: PluginSnapshot): Promise<"saved" | "retry"> {
       const current = await readSystemPlugins();
-      const written = await withProjectsWriteLock(() => {
+      const written = await withPluginDataLock(() => {
         if (cancelled() || stable(localPlugins(baseline, current)) !== stable(expected)) return false;
         commit(prepareWrites(target));
         return true;

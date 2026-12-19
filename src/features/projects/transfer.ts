@@ -36,6 +36,41 @@ export function createProjectsExport(
   return { exportedAt, content };
 }
 
+/** A confirmed import can restore deleted rows. New identities keep the old
+ * deletion markers effective for stale copies on other devices. */
+export function restoreProjectIds(
+  state: ProjectsState,
+  removed: { projects: string[]; items: string[] } | undefined,
+  importId: string,
+): ProjectsState {
+  if (!removed?.projects.length && !removed?.items.length) return state;
+  const replacements = (rows: { id: string }[], deleted: string[]) => {
+    const dead = new Set(deleted);
+    const taken = new Set([...deleted, ...rows.map(({ id }) => id)]);
+    const mapping = new Map<string, string>();
+    let index = 0;
+    for (const { id } of rows) {
+      if (!dead.has(id)) continue;
+      let next = importId + "-" + index++;
+      while (taken.has(next)) next = importId + "-" + index++;
+      mapping.set(id, next);
+      taken.add(next);
+    }
+    return mapping;
+  };
+  const projects = replacements(state.projects, removed.projects);
+  const items = replacements(state.items, removed.items);
+  const restored = {
+    projects: state.projects.map((p) => ({ ...p, id: projects.get(p.id) ?? p.id })),
+    items: state.items.map((item) => ({
+      ...item, id: items.get(item.id) ?? item.id, projectId: projects.get(item.projectId) ?? item.projectId,
+    })),
+    selectedProjectId: state.selectedProjectId && (projects.get(state.selectedProjectId) ?? state.selectedProjectId),
+  };
+  createProjectsExport(restored);
+  return restored;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }

@@ -37,6 +37,7 @@ export type BookkeepingError =
   | "dateInvalid"
   | "categoryEmpty"
   | "categoryDuplicate"
+  | "conflict"
   | "recordNotFound"
   | "categoryNotFound"
   | "saveFailed";

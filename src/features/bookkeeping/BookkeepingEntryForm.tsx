@@ -16,6 +16,7 @@ type Props = {
 
 function errorMessage(error: BookkeepingError, errors: ReturnType<typeof useTranslation>["bookkeeping"]["errors"]): string {
   switch (error) {
+    case "conflict": return errors.conflict;
     case "amountEmpty": return errors.amountEmpty;
     case "amountInvalid": return errors.amountInvalid;
     case "amountNonPositive": return errors.amountNonPositive;
@@ -34,6 +35,7 @@ export function BookkeepingEntryForm({ categories, draft, onChange, calendar }: 
   const original = calendar?.original;
   const [time, setTime] = useState(() => localTimeLabel(original?.occurredAt ?? Date.now()));
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const available = categories[draft.kind];
   const options = original?.kind === draft.kind && !available.includes(original.category)
     ? [original.category, ...available] : available;
@@ -45,9 +47,9 @@ export function BookkeepingEntryForm({ categories, draft, onChange, calendar }: 
     onChange({ ...draft, ...patch });
   }
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!hasCategories) return;
+    if (!hasCategories || saving) return;
     // Combine the chosen local day and wall time without passing through UTC.
     let occurredAt: number | null | undefined;
     if (calendar) {
@@ -59,7 +61,9 @@ export function BookkeepingEntryForm({ categories, draft, onChange, calendar }: 
       return;
     }
     const record = { ...draft, category, occurredAt };
-    const result = original ? updateBookkeepingRecord(original.id, record) : addBookkeepingRecord(record);
+    setSaving(true);
+    const result = await (original ? updateBookkeepingRecord(original, record) : addBookkeepingRecord(record));
+    setSaving(false);
     if (!result.ok) {
       setError(errorMessage(result.error, t.errors));
       return;
@@ -72,6 +76,7 @@ export function BookkeepingEntryForm({ categories, draft, onChange, calendar }: 
     <form
       className={calendar ? "bookkeeping-entry--dated" : "bookkeeping-panel__card bookkeeping-panel__form"}
       onSubmit={submit}
+      inert={saving}
       noValidate
       onKeyDown={(event) => {
         if (calendar && event.key === "Escape" && !event.nativeEvent.isComposing) {

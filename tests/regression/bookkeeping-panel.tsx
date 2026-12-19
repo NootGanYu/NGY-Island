@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { I18nProvider, LOCALE_STORAGE_KEY, TRANSLATIONS } from "../../src/i18n";
 import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
+import { withPluginDataLock } from "../../src/lib/pluginDataLock";
 import { BookkeepingPanel } from "../../src/features/bookkeeping/BookkeepingPanel";
 import { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES } from "../../src/features/bookkeeping/model";
 import { BOOKKEEPING_STORAGE_KEY } from "../../src/features/bookkeeping/storage";
@@ -34,7 +35,10 @@ const optionLabels = () => [...fixture.querySelectorAll<HTMLElement>(".select-co
 
 async function click(element: HTMLElement | null) {
   if (!element) throw new Error("Missing element to click");
-  await act(async () => { element.click(); });
+  await act(async () => {
+    element.click();
+    await withPluginDataLock(() => {});
+  });
 }
 
 async function fill(input: HTMLInputElement | null, value: string) {
@@ -222,6 +226,17 @@ async function run() {
     && edited.amountCents === 3180 && details().includes("午餐") && details().includes("-¥31.80")
     && fixture.querySelector(".bookkeeping-calendar__totals strong")?.textContent === "¥31.80",
     "Editing updates the same record and refreshes its daily total");
+  await click(fixture.querySelector(".bookkeeping-calendar__edit"));
+  await fill(fixture.querySelector(".bookkeeping-panel__note-input"), "旧草稿");
+  const changed = JSON.parse(localStorage.getItem(BOOKKEEPING_STORAGE_KEY)!);
+  changed.records[0].amountCents = 6200;
+  // A second window committed, but its storage notification has not arrived yet.
+  localStorage.setItem(BOOKKEEPING_STORAGE_KEY, JSON.stringify(changed));
+  await submit();
+  check(details().includes(t.errors.conflict) && records()[0].amountCents === 6200 && records()[0].note === "午餐",
+    "An outdated calendar draft cannot overwrite newer changes from another window");
+  await clickText(".bookkeeping-entry__actions button", s.cancel);
+  check(details().includes("-¥62.00"), "Cancelling a stale edit shows the latest value");
   await click(fixture.querySelector(".bookkeeping-calendar__delete"));
   await clickText(".bookkeeping-calendar__actions button", s.cancel);
   check(records().length === originalCount && details().includes("午餐"), "Cancelling deletion keeps the entry");

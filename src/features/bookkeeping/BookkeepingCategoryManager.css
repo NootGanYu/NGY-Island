@@ -14,7 +14,7 @@
   padding: 0 8px 0 6px;
   border: 0;
   border-radius: var(--radius-sm, 6px);
-  background: var(--color-white-a8, rgba(255, 255, 255, 0.08));
+  background: var(--color-white-a08, rgba(255, 255, 255, 0.08));
   color: var(--text-2);
   font-size: var(--island-text-size-secondary);
   font-weight: var(--island-text-weight-secondary);

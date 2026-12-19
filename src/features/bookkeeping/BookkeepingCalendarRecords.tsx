@@ -15,8 +15,8 @@ export function BookkeepingCalendarRecords({ records, onEdit }: Props) {
   const [pending, setPending] = useState<BookkeepingRecord | null>(null);
   const [failed, setFailed] = useState(false);
 
-  function confirmDelete(record: BookkeepingRecord) {
-    const result = deleteBookkeepingRecord(record.id);
+  async function confirmDelete(record: BookkeepingRecord) {
+    const result = await deleteBookkeepingRecord(record);
     if (result.ok) setPending(null);
     setFailed(!result.ok);
   }

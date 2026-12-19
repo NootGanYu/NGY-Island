@@ -18,7 +18,9 @@ import {
   readProjectsForMutation,
   saveProjectsState,
 } from "./storage.ts";
-import { withProjectsWriteLock } from "./writeLock.ts";
+import { withPluginDataLock } from "../../lib/pluginDataLock.ts";
+import { loadSyncBaseline } from "../todo-sync";
+import { restoreProjectIds } from "./transfer.ts";
 import type {
   Project,
   ProjectDraft,
@@ -80,7 +82,7 @@ async function commitMutation<T = void>(
   const importId = current?.importId;
   const failure = { ok: false, error: "saveFailed" } as const;
   try {
-    return await withProjectsWriteLock<ProjectsMutationResult<T>>(() => {
+    return await withPluginDataLock<ProjectsMutationResult<T>>(() => {
       if (!loadNativePluginStates().enabled.projects) return failure;
       const latest = readProjectsForMutation();
       if (!latest) return failure;
@@ -156,8 +158,9 @@ export function deleteSelectedProjectItemsMutation(projectId: string, selected: 
 }
 
 export function replaceProjectsStateMutation(next: ProjectsState) {
-  return commitMutation(() => ({
-    ok: true,
-    state: { ...next, importId: crypto.randomUUID?.() ?? Date.now() + "-" + Math.random() },
-  }));
+  return commitMutation(() => {
+    const importId = crypto.randomUUID?.() ?? Date.now() + "-" + Math.random();
+    const restored = restoreProjectIds(next, loadSyncBaseline()?.snapshot.plugins?.removed, importId);
+    return { ok: true, state: { ...restored, importId } };
+  });
 }

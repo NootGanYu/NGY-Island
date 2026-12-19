@@ -15,8 +15,8 @@ export function BookkeepingSettingsGroup({ onPreview }: { onPreview: (mode: "col
   const { state, now } = useBookkeeping();
   const [toggleError, setToggleError] = useState<string | null>(null);
 
-  const handleToggleCollapsed = (checked: boolean) => {
-    const result = setBookkeepingShowInCollapsed(checked);
+  const handleToggleCollapsed = async (checked: boolean) => {
+    const result = await setBookkeepingShowInCollapsed(checked);
     if (!result.ok) {
       setToggleError(t.errors.saveFailed);
       return;

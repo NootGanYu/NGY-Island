@@ -38,8 +38,8 @@ export function BookkeepingCategoryManager({
   const [editValue, setEditValue] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const handleAdd = () => {
-    const result = addBookkeepingCategory(kind, newName);
+  const handleAdd = async () => {
+    const result = await addBookkeepingCategory(kind, newName);
     if (!result.ok) {
       setError(categoryErrorText(result.error, t.errors));
       return;
@@ -48,8 +48,8 @@ export function BookkeepingCategoryManager({
     setError(null);
   };
 
-  const handleRename = (oldName: string) => {
-    const result = renameBookkeepingCategory(kind, oldName, editValue);
+  const handleRename = async (oldName: string) => {
+    const result = await renameBookkeepingCategory(kind, oldName, editValue);
     if (!result.ok) {
       setError(categoryErrorText(result.error, t.errors));
       return;
@@ -59,8 +59,8 @@ export function BookkeepingCategoryManager({
     setError(null);
   };
 
-  const handleDelete = (name: string) => {
-    const result = deleteBookkeepingCategory(kind, name);
+  const handleDelete = async (name: string) => {
+    const result = await deleteBookkeepingCategory(kind, name);
     if (!result.ok) {
       setError(categoryErrorText(result.error, t.errors));
       return;

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createDefaultBookkeepingState } from "../../src/features/bookkeeping/data/index.ts";
+import { restoreProjectIds } from "../../src/features/projects/transfer.ts";
 import { parsePluginSnapshot, mergePluginSnapshots } from "../../src/features/sync/data/index.ts";
 import { canonicalSnapshot, emptySnapshot, parseRemoteSnapshot } from "../../src/features/todo-sync/types.ts";
 import { mergeSnapshots } from "../../src/features/todo-sync/merge.ts";
@@ -111,4 +112,64 @@ test("invalid rows, broken references and a remote sync switch fail closed", () 
   assert.throws(() => parsePluginSnapshot({ ...data, projects: [] }));
   assert.throws(() => parsePluginSnapshot({ ...data, items: [task, task] }));
   assert.throws(() => parsePluginSnapshot({ ...data, bookkeeping: { ...data.bookkeeping, records: [{}] } }));
+});
+
+test("explicit project restore survives prior deletion without resurrecting stale device copies", () => {
+  const original = populated();
+  const deleted = mergePluginSnapshots(original, fresh(), original).data;
+  const restored = restoreProjectIds({ ...original, selectedProjectId: "store" }, deleted.removed, "backup");
+  const local = { ...deleted, projects: restored.projects, items: restored.items };
+  const synced = mergePluginSnapshots(deleted, local, deleted).data;
+  const afterOffline = mergePluginSnapshots(undefined, original, synced).data;
+  assert.equal(afterOffline.projects.length, 1);
+  assert.notEqual(afterOffline.projects[0].id, "store");
+  assert.equal(afterOffline.projects[0].id, restored.selectedProjectId);
+  assert.equal(afterOffline.items.length, 1);
+  assert.notEqual(afterOffline.items[0].id, "item");
+  assert.equal(afterOffline.items[0].projectId, restored.selectedProjectId);
+  assert.deepEqual(afterOffline.removed, deleted.removed);
+});
+
+test("independent changes to the same plugin's settings survive a three-way merge", () => {
+  const base = fresh();
+  base.preferences.clockWeather = { rainAlerts: false, location: { name: "A", latitude: 1, longitude: 1 } };
+  const here = structuredClone(base);
+  const there = structuredClone(base);
+  here.preferences.clockWeather.rainAlerts = true;
+  there.preferences.clockWeather.location = { name: "B", latitude: 2, longitude: 2 };
+  const merged = mergePluginSnapshots(base, here, there);
+  assert.equal(merged.conflicted, false);
+  assert.deepEqual(merged.data.preferences.clockWeather, { ...there.preferences.clockWeather, rainAlerts: true });
+});
+
+test("deleting an entry during upload while editing todos is preserved across the next sync", async () => {
+  let local = fresh();
+  local.bookkeeping.records.push(cost);
+  let baseline = null;
+  let cloud = document(fresh());
+  let revision = 0;
+  const deps = {
+    accountKey: "server#1", loadBaseline: () => baseline, loadPending: () => null,
+    saveBaseline(value) { baseline = value; return true; },
+    clearPending() {}, savePending() { assert.fail("no todo edits to persist"); },
+    isEditing: () => true,
+    buildLocal: () => document(structuredClone(local)),
+    transport: {
+      async fetch() { return { changed: true, revision, data: cloud }; },
+      async push(_, data) {
+        cloud = data;
+        if (!revision) local.bookkeeping.records = [];
+        return { status: "saved", revision: ++revision };
+      },
+    },
+    async apply() { assert.fail("no todo edits"); },
+    async applyPlugins(target) {
+      local = structuredClone(target);
+      return "saved";
+    },
+  };
+  assert.equal((await runTodoSync(deps)).status, "synced");
+  assert.equal((await runTodoSync(deps)).status, "synced");
+  assert.deepEqual(cloud.plugins.bookkeeping.records, []);
+  assert.deepEqual(cloud.plugins.removed.records, ["fee"]);
 });

@@ -25,6 +25,15 @@ export async function checkTodoSync(openPage: (category: string) => Promise<void
   check(row("服务器地址")?.querySelector<HTMLInputElement>("input")?.value === "https://fbkjsj.cn/ngy-sync",
     "sync: the server URL defaults to the self-hosted endpoint");
   check(Boolean(row("邮箱") && row("密码") && row("邀请码")), "sync: signed out shows email, password and invite code rows");
+  setMockTodoSyncSession({ serverUrl: "https://fbkjsj.cn/ngy-sync", userId: 7, email: "saved@example.com" });
+  const sessionKey = "fly-island-todo-sync-session";
+  const nonce = localStorage.getItem(sessionKey);
+  await act(async () => button("读取账号")!.click());
+  await flush();
+  check(row("当前账号")?.textContent?.includes("saved@example.com") && localStorage.getItem(sessionKey) === nonce,
+    "sync: manually reading a paused account keeps it visible without announcing a session change");
+  await act(async () => button("退出登录")!.click());
+  await flush();
   await setInput("邮箱", "user@example.com");
   await setInput("密码", "password-123");
   await act(async () => button("注册")!.click());

@@ -67,6 +67,19 @@ export function mergePluginSnapshots(base: PluginSnapshot | undefined, local: Pl
     const keys = [...new Set([...Object.keys(here), ...Object.keys(there)])].sort();
     return Object.fromEntries(keys.map((key) => [key, pick(before?.[key], here[key], there[key])])) as Record<string, T>;
   }
+  function mergePreferences(there: PluginSnapshot["preferences"]) {
+    const result: Record<string, unknown> = {};
+    const here = local.preferences;
+    for (const key of [...new Set([...Object.keys(here), ...Object.keys(there)])].sort()) {
+      const previous = base?.preferences[key];
+      const a = here[key];
+      const b = there[key];
+      // Merge independent settings, but keep composite values such as a city and its coordinates together.
+      result[key] = isObject(previous) && isObject(a) && isObject(b)
+        ? fields(previous, a, b) : pick(previous, a, b);
+    }
+    return result;
+  }
   const cloudRemoved = remote.removed;
   const removed: PluginSnapshot["removed"] = { projects: [], items: [], records: [] };
   function rows<T extends Row>(key: keyof typeof removed, old: T[], here: T[], there: T[]): T[] {
@@ -114,7 +127,7 @@ export function mergePluginSnapshots(base: PluginSnapshot | undefined, local: Pl
   }
   const data: PluginSnapshot = {
     switches: fields(base?.switches, local.switches, remote.switches),
-    preferences: fields(base?.preferences, local.preferences, remote.preferences),
+    preferences: mergePreferences(remote.preferences),
     projects, items,
     bookkeeping: {
       records: rows("records", old?.records ?? [], ledger.records, cloud.records),

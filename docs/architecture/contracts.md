@@ -399,13 +399,13 @@ wireless-battery 清单新增非秘密 text 偏好 speaker-output / headset-outp
 
 ## 记账内置原生插件（2026-12-17）
 
-- 可选内置插件 `bookkeeping`（记账 / Bookkeeping）：默认未安装，从插件市场安装即启用；侧栏「功能」组末尾设置页 `plugin:bookkeeping`，展开岛页面 `bookkeeping`，收起岛槽位 `bookkeeping`，市场条目 `bookkeeping`；作者沿用项目署名。未安装或停用时前端不读取 `fly-island-bookkeeping`、不挂监听；停用、卸载保留数据，v1 不提供清空入口。
+- 可选内置插件 `bookkeeping`（记账 / Bookkeeping）：默认未安装，从插件市场安装即启用；侧栏「功能」组末尾设置页 `plugin:bookkeeping`，展开岛页面 `bookkeeping`，收起岛槽位 `bookkeeping`，市场条目 `bookkeeping`；作者沿用项目署名。未安装或停用时该插件自身不读取 `fly-island-bookkeeping`、不挂监听，已获同意的插件同步仍处理留存数据；停用、卸载保留数据，v1 不提供清空入口。
 - 岛内页 `bookkeeping` 与收起槽位 `bookkeeping` 属于 `fly-island-settings` 的 `pageOrder` / `pageDrawer` / `collapsedLayout` / `collapsedHidden` 合法取值；旧布局保留既有顺序，未安装时保留已保存位置，新装页由既有布局算法追加到既有页面之后。
 - 新增 localStorage key `fly-island-bookkeeping`：`{ records: [{ id, kind, amountCents, category, note, occurredAt }], categories: { expense: string[], income: string[] }, showInCollapsed: boolean }`。`kind` 为 `expense` / `income`，`amountCents` 为正整数分（上限 `99_999_999_99`），`category` 为分类名快照，`occurredAt` 为有效 Unix 毫秒，`note` 可空；默认分类支出「餐饮、交通、购物、娱乐、居住、医疗、其他」、收入「工资、奖金、理财、其他」，`showInCollapsed` 默认 true。读取时丢弃无效记录、清理并去重分类；非空但全部无效的分类列表回退默认分类，空数组按用户主动清空保留。保存失败返回失败并保留原状态。同窗口通过 store 通知、跨窗口通过 `storage` 事件与聚焦/指针重读刷新；无新增命令或事件。
 
 ## 项目内置原生插件（2026-12-19）
 
-- 可选内置插件 `projects`（项目 / Projects）：默认未安装，从插件市场安装即启用；侧栏「功能」组末尾设置页 `plugin:projects`，展开岛页面 `projects`，市场条目 `projects`，无收起岛槽位；作者沿用项目署名。未安装或停用时前端不读取 `fly-island-projects`、不挂监听；停用、卸载保留数据。
+- 可选内置插件 `projects`（项目 / Projects）：默认未安装，从插件市场安装即启用；侧栏「功能」组末尾设置页 `plugin:projects`，展开岛页面 `projects`，市场条目 `projects`，无收起岛槽位；作者沿用项目署名。未安装或停用时该插件自身不读取 `fly-island-projects`、不挂监听，已获同意的插件同步仍处理留存数据；停用、卸载保留数据。
 - 岛内页 `projects` 属于 `fly-island-settings` 的 `pageOrder` / `pageDrawer` 合法取值；旧布局保留既有顺序，未安装时移除该页，新装页由既有布局算法追加到既有页面之后。
 - 项目字段：`name` 必填、`description` 可空；事项默认状态 `todo`，状态取值 `todo` / `inProgress` / `verify` / `done`。状态只通过下拉菜单修改。选择已完成时记录 `previousStatus` 和 `completedAt`，选择任一未完成状态时清除这两个字段。岛内和设置页的复选框只控制各自列表的多选删除，不写入事项。批量删除需确认数量，在同一写锁下校验同项目的全部选中记录并一次保存。任一选中记录已修改或丢失时整批取消。项目按创建时间正序。展开岛按原有事项顺序显示，顶部筛选依次为全部、待办、进行中、验证、已完成。每个项目独立记住上次手动选择的筛选项，未选择过的项目默认显示全部。筛选偏好保存在本地，不进入项目 JSON 导出文件。设置页仍按 `inProgress` → `verify` → `todo` → `done` 分组，同状态按创建时间正序。新增项目会成为当前选中项目；删除项目会连带删除其下全部事项并回退选中到最早项目；首次使用为空状态。
 - 设置独立页包含全部项目与事项管理，以及 JSON 导出/导入。导出文件结构为 `{ app: "fly-island-projects", version: 1, exportedAt, data: { projects, items, selectedProjectId } }`，包含已完成事项与状态字段。导出使用紧凑 JSON，导入和导出均按 UTF-8 字节限制在 5 MiB 以内。导入先严格校验 app、版本、字段类型、ISO UTC 毫秒格式的 `exportedAt`、创建时间 ≤ 完成时间（如有）≤ 更新时间、项目引用、唯一 id 与状态一致性，确认后整体覆盖当前数据；失败或取消不修改。宿主命令 `export_projects_json({ title, exportedAt, content })` 与 `import_projects_json({ title })` 仅做原生文件对话框与最大 5 MiB 的 JSON 文本读写；无网络请求、无后台任务。

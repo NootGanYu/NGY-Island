@@ -37,6 +37,7 @@ export type BookkeepingText = {
     dateInvalid: string;
     categoryEmpty: string;
     categoryDuplicate: string;
+    conflict: string;
     saveFailed: string;
   };
   settings: {
@@ -105,6 +106,7 @@ export const zhCN: BookkeepingText = {
     dateInvalid: "请输入有效的日期和时间",
     categoryEmpty: "分类名称不能为空",
     categoryDuplicate: "该类型下已存在同名分类",
+    conflict: "该记录已更改，请重新打开后再操作",
     saveFailed: "保存失败，请检查本地存储空间后重试",
   },
   settings: {
@@ -173,6 +175,7 @@ export const en: BookkeepingText = {
     dateInvalid: "Enter a valid date and time",
     categoryEmpty: "Category name cannot be empty",
     categoryDuplicate: "Category already exists in this type",
+    conflict: "This entry changed. Reopen it and try again.",
     saveFailed: "Could not save. Check local storage and try again.",
   },
   settings: {
@@ -241,6 +244,7 @@ export const es: BookkeepingText = {
     dateInvalid: "Introduce una fecha y hora válidas",
     categoryEmpty: "El nombre de la categoría no puede estar vacío",
     categoryDuplicate: "Ya existe esa categoría en este tipo",
+    conflict: "El registro cambió. Vuelve a abrirlo.",
     saveFailed: "No se pudo guardar. Comprueba el almacenamiento local e inténtalo de nuevo.",
   },
   settings: {
@@ -309,6 +313,7 @@ export const ja: BookkeepingText = {
     dateInvalid: "有効な日時を入力してください",
     categoryEmpty: "カテゴリ名を入力してください",
     categoryDuplicate: "同じ種別に同名のカテゴリがあります",
+    conflict: "記録が変更されました。開き直してください。",
     saveFailed: "保存に失敗しました。ローカルストレージを確認して再試行してください。",
   },
   settings: {
@@ -377,6 +382,7 @@ export const ko: BookkeepingText = {
     dateInvalid: "올바른 날짜와 시간을 입력하세요",
     categoryEmpty: "카테고리 이름을 입력하세요",
     categoryDuplicate: "이 유형에 같은 이름의 카테고리가 이미 있습니다",
+    conflict: "기록이 변경되었습니다. 다시 열어 주세요.",
     saveFailed: "저장에 실패했습니다. 로컬 저장소를 확인한 뒤 다시 시도하세요.",
   },
   settings: {

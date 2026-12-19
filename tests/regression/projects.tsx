@@ -1,3 +1,4 @@
+import { withPluginDataLock } from "../../src/lib/pluginDataLock";
 import { checkProjectSelection } from "./projectItemSelection";
 import { barPageClass, PAGE_ICONS } from "../../src/features/appearance/pageIcons";
 import { IslandPageButton } from "../../src/windows/island/IslandPageButton";
@@ -12,7 +13,6 @@ import { createProjectsExport } from "../../src/features/projects/transfer";
 import type { ProjectsState } from "../../src/features/projects/types";
 import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
-
 const key = PROJECTS_STORAGE_KEY;
 const t = TRANSLATIONS["zh-CN"].projects;
 const fixture = document.getElementById("fixture")!;
@@ -50,7 +50,7 @@ function get(selector: string, scope: ParentNode = fixture) {
 async function click(selector: string, scope: ParentNode = fixture) {
   get(selector, scope).click();
   await tick();
-  await navigator.locks.request(key, () => {});
+  await withPluginDataLock(() => {});
   await tick();
 }
 function type(input: HTMLElement, value: string) {
@@ -211,7 +211,7 @@ async function run(peer: Document) {
     const enter = async (isComposing: boolean, keyCode: number) => {
       input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode, bubbles: true, isComposing }));
       await tick();
-      await navigator.locks.request(key, () => {});
+      await withPluginDataLock(() => {});
       await tick();
     };
     const before = state()[field].length;
@@ -233,9 +233,9 @@ async function run(peer: Document) {
   peer.documentElement.dataset.theme = "light";
   html.style.setProperty("--island-font-scale", "1.2");
   await click(importFile, peer);
+  await until(() => getComputedStyle(get(".projects-item")).backgroundColor === "rgba(24, 24, 32, 0.04)", "Item theme transition");
   check(getComputedStyle(get(".projects-panel__card")).backgroundColor === "rgba(24, 24, 32, 0.06)" &&
     getComputedStyle(get(".projects-switcher__count")).backgroundColor === "rgba(24, 24, 32, 0.08)" &&
-    getComputedStyle(get(".projects-item")).backgroundColor === "rgba(24, 24, 32, 0.04)" &&
     getComputedStyle(get(prompt, peer)).backgroundColor === "rgba(24, 24, 32, 0.06)", "Light surfaces follow host overlay tokens");
   check(getComputedStyle(get(".projects-switcher__count")).fontSize === "13.2px", "Badges follow 120% island type");
   await click(prompt + " button:last-child", peer);
@@ -261,7 +261,7 @@ async function run(peer: Document) {
     check(state().selectedProjectId === "A", "Queued selection waits for the origin lock");
     localStorage.setItem(DISABLED_NATIVE_PLUGINS_KEY, '["projects"]');
   });
-  await navigator.locks.request(key, () => {});
+  await withPluginDataLock(() => {});
   check(state().selectedProjectId === "A", "Queued writes are dropped when plugin is disabled");
   localStorage.removeItem(DISABLED_NATIVE_PLUGINS_KEY);
   await until(() => !!peer.querySelector(rows), "Settings re-enabled");

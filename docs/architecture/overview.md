@@ -119,11 +119,11 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 
 ## 记账
 
-可选内置原生插件 `bookkeeping` 默认未安装，经插件市场安装后启用。`features/bookkeeping/` 负责纯逻辑与存储：整数分金额、记录与分类名快照、本地日期/月度统计、按需归一化 `fly-island-bookkeeping`；未安装或停用时不读取、不挂监听。展开岛「记账」页显示今日/本月汇总、单行录入与最近 5 条，`BookkeepingCalendar` 复用月份网格并按本地日期汇总全部记录，支持悬停预览和固定日期。日历明细 `BookkeepingCalendarRecords` 提供逐笔编辑与行内确认删除。日历补记、编辑与首页复用 `BookkeepingEntryForm`，补记按选中的本地日期和填写的时间生成 `occurredAt`，编辑按原 ID 更新记录。收起岛「今日支出」槽位服从插件显示开关和「外观 → 岛上的排列」，点击打开记账页；设置窗口独立「记账」页管理记录、分类、可切换月份的统计与显示开关。日历不另存数据，账目在开启插件同步后由 `sync` 处理。
+可选内置原生插件 `bookkeeping` 默认未安装，经插件市场安装后启用。`features/bookkeeping/` 负责纯逻辑与存储：整数分金额、记录与分类名快照、本地日期/月度统计、按需归一化 `fly-island-bookkeeping`；未安装或停用时记账界面不读取、不挂监听。展开岛「记账」页显示今日/本月汇总、单行录入与最近 5 条，`BookkeepingCalendar` 复用月份网格并按本地日期汇总全部记录，支持悬停预览和固定日期。日历明细 `BookkeepingCalendarRecords` 提供逐笔编辑与行内确认删除。日历补记、编辑与首页复用 `BookkeepingEntryForm`，补记按选中的本地日期和填写的时间生成 `occurredAt`，编辑按原 ID 更新记录。收起岛「今日支出」槽位服从插件显示开关和「外观 → 岛上的排列」，点击打开记账页；设置窗口独立「记账」页管理记录、分类、可切换月份的统计与显示开关。日历不另存数据，账目在开启插件同步后由 `sync` 处理。
 
 ## 项目
 
-可选内置原生插件 `projects` 默认未安装，经插件市场安装后启用。`features/projects/` 负责纯逻辑、存储与导入导出格式：项目与事项的增删改、待办/进行中/验证/已完成四态与完成前状态记忆、固定排序与进度统计、按需归一化 `fly-island-projects`。展开岛「项目」页包含项目切换条、事项进度、添加事项弹窗和横向状态筛选。列表按项目恢复上次手动选择的筛选项，初次显示全部。状态下拉菜单负责切换状态，行内保留编辑按钮。岛内事项统一勾选后从筛选栏删除。岛内和设置页通过 `useProjectItemSelection.ts` 管理临时选择，`ProjectSelectionActions` 提供清空选择和确认删除入口。确认后 `deleteSelectedItems` 在写锁内比对记录并整批删除。设置窗口独立「项目」页按状态分组管理全部事项，并提供 JSON 导出与确认覆盖导入。`src-tauri/src/system/projects_transfer.rs` 只封装原生 `.json` 文件对话框读写。数据仅保存在本机，不联网、不参与同步，与现有每日待办独立。
+可选内置原生插件 `projects` 默认未安装，经插件市场安装后启用。`features/projects/` 负责纯逻辑、存储与导入导出格式：项目与事项的增删改、待办/进行中/验证/已完成四态与完成前状态记忆、固定排序与进度统计、按需归一化 `fly-island-projects`。展开岛「项目」页包含项目切换条、事项进度、添加事项弹窗和横向状态筛选。列表按项目恢复上次手动选择的筛选项，初次显示全部。状态下拉菜单负责切换状态，行内保留编辑按钮。岛内事项统一勾选后从筛选栏删除。岛内和设置页通过 `useProjectItemSelection.ts` 管理临时选择，`ProjectSelectionActions` 提供清空选择和确认删除入口。确认后 `deleteSelectedItems` 在写锁内比对记录并整批删除。设置窗口独立「项目」页按状态分组管理全部事项，并提供 JSON 导出与确认覆盖导入。`src-tauri/src/system/projects_transfer.rs` 只封装原生 `.json` 文件对话框读写。项目与每日待办独立。开启插件同步后，`sync` 也会同步停用时保留的项目、事项和账本。项目、记账与同步共用 `lib/pluginDataLock.ts` 的写锁，保存编辑前检查原记录是否已更改。
 
 ## 时间与天气及排列预览（2026-11-19）
 

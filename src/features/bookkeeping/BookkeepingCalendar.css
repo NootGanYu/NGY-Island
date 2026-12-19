@@ -31,7 +31,7 @@
   border: 0;
   border-radius: var(--radius-sm, 6px);
   color: var(--text-2);
-  background: var(--color-white-a6);
+  background: var(--color-white-a06);
   font: inherit;
   cursor: pointer;
 }
@@ -107,7 +107,7 @@
 
 .bookkeeping-calendar__day[data-records] {
   color: var(--text-1);
-  background: var(--color-white-a6);
+  background: var(--color-white-a06);
   font-weight: var(--island-text-weight);
 }
 
@@ -222,7 +222,7 @@
 .bookkeeping-calendar__records li + li {
   margin-top: 7px;
   padding-top: 7px;
-  border-top: 1px solid var(--color-white-a6);
+  border-top: 1px solid var(--color-white-a06);
 }
 
 .bookkeeping-calendar__line {

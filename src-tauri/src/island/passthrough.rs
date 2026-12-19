@@ -276,6 +276,7 @@ pub(crate) fn start_cursor_passthrough_loop(window: WebviewWindow) {
 
 /// Whether the pass-through state must be applied again: either the desired state changed,
 /// or the previous main-thread dispatch timed out before the window applied it.
+#[cfg(any(not(windows), test))]
 pub(super) fn should_apply_cursor_ignore(
     ignoring_cursor: bool,
     ignoring_synced: bool,

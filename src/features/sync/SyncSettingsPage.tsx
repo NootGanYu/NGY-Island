@@ -106,7 +106,7 @@ export function SyncSettingsPage() {
       const next = await todoSyncStatus(interactive);
       if (request !== sessionRequest.current) return;
       setSession(next);
-      if (interactive && next) signalTodoSyncSessionChanged();
+      if (interactive && next && loadTodoSyncEnabled()) signalTodoSyncSessionChanged();
       if (interactive && !next) setActionError("todo-sync:no_saved_account");
     } catch {
       if (request !== sessionRequest.current) return;

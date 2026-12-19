@@ -104,14 +104,13 @@ async function finalizeLocal(
   }
   let applied = false;
   if (!snapshotsEqual(target, latestLocal)) {
-    if (deps.isEditing?.()) return { kind: "deferred" };
     if (deps.isCancelled?.()) return cancelledResult();
     if (target.plugins) {
       if (!deps.applyPlugins || !latestLocal.plugins) throw new Error("todo-sync:version");
       if (JSON.stringify(target.plugins) !== JSON.stringify(latestLocal.plugins)) {
         const outcome = await deps.applyPlugins(target.plugins, latestLocal.plugins);
         if (deps.isCancelled?.()) return cancelledResult();
-        if (outcome === "retry" || deps.isEditing?.()) return { kind: "deferred" };
+        if (outcome === "retry") return { kind: "deferred" };
         applied = true;
       }
     }
@@ -122,6 +121,7 @@ async function finalizeLocal(
       return { kind: "deferred" };
     }
     if (!snapshotsEqual(todoOnly(target), todoOnly(latestLocal))) {
+      if (deps.isEditing?.()) return { kind: "deferred" };
       if (!deps.savePending({ accountKey: deps.accountKey, snapshot: todoOnly(target) })) {
         return { kind: "error", errorCode: "todo-sync:storage" };
       }
