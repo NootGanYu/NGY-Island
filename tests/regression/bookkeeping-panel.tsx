@@ -182,6 +182,31 @@ async function run() {
   const current = month();
   await click(fixture.querySelector(`.bookkeeping-calendar__header button[aria-label="${s.prevMonth}"]`));
   check(month() !== current, "Previous month opens history");
+  const chosen = month() + "-15";
+  const day = fixture.querySelector<HTMLButtonElement>('.bookkeeping-calendar__day[data-date="' + chosen + '"]')!;
+  await click(day);
+  await click(fixture.querySelector(".bookkeeping-calendar__add"));
+  check(fixture.querySelector(".bookkeeping-calendar__grid")?.hasAttribute("inert"),
+    "The chosen date stays fixed while entering a record");
+  const submit = () => click(fixture.querySelector(".bookkeeping-entry--dated button[type=submit]"));
+  await submit();
+  check(details().includes(t.errors.amountEmpty), "An invalid amount keeps the form open");
+  await fill(fixture.querySelector(".bookkeeping-panel__amount-input"), "28.50");
+  await fill(fixture.querySelector(".bookkeeping-panel__note-input"), "午饭");
+  await fill(fixture.querySelector('input[type="time"]'), "12:35");
+  await submit();
+  const saved = localStorage.getItem(BOOKKEEPING_STORAGE_KEY);
+  const added = JSON.parse(saved ?? "{}").records[0];
+  check(added.occurredAt === new Date(chosen + "T12:35:00").getTime() && added.amountCents === 2850,
+    "Backdated entries use the selected local date and entered time");
+  check(day.getAttribute("aria-pressed") === "true" && day.hasAttribute("data-records")
+    && details().includes("-¥28.50") && details().includes("午饭") && details().includes("12:35"),
+    "Saving refreshes the selected cell and its details without switching months");
+  await click(fixture.querySelector(".bookkeeping-calendar__add"));
+  await clickText(".bookkeeping-panel__kind-btn", t.income);
+  await fill(fixture.querySelector(".bookkeeping-panel__amount-input"), "90");
+  await clickText(".bookkeeping-entry__actions button", s.cancel);
+  check(localStorage.getItem(BOOKKEEPING_STORAGE_KEY) === saved, "Cancelling an additional entry leaves history unchanged");
   await click(fixture.querySelector(`.bookkeeping-calendar__header button[aria-label="${s.nextMonth}"]`));
   check(month() === current, "Next month returns to this month");
   await click(fixture.querySelector(".bookkeeping-calendar__back"));

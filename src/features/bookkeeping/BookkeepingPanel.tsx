@@ -1,65 +1,30 @@
-import { useState, type FormEvent } from "react";
-import { CalendarDays, Check, SquarePen } from "lucide-react";
-import { SelectControl } from "../../components/controls/SelectControl";
+import { useState } from "react";
+import { CalendarDays, SquarePen } from "lucide-react";
 import { useTranslation } from "../../i18n";
-import {
-  formatCents,
-  recentRecords,
-  resolveCategorySelection,
-  summarizeTodayAndMonth,
-} from "./model.ts";
-import type { BookkeepingError, RecordKind } from "./types.ts";
-import { addBookkeepingRecord, useBookkeeping } from "./useBookkeeping.ts";
+import { formatCents, recentRecords, summarizeTodayAndMonth } from "./model.ts";
+import type { RecordDraft } from "./types.ts";
+import { useBookkeeping } from "./useBookkeeping.ts";
 import { BookkeepingCalendar } from "./BookkeepingCalendar.tsx";
+import { BookkeepingEntryForm } from "./BookkeepingEntryForm.tsx";
 import { BookkeepingCategoryManager } from "./BookkeepingCategoryManager.tsx";
 import "./BookkeepingPanel.css";
-
-function errorMessage(error: BookkeepingError, errors: ReturnType<typeof useTranslation>["bookkeeping"]["errors"]): string {
-  switch (error) {
-    case "amountEmpty": return errors.amountEmpty;
-    case "amountInvalid": return errors.amountInvalid;
-    case "amountNonPositive": return errors.amountNonPositive;
-    case "amountTooManyDecimals": return errors.amountTooManyDecimals;
-    case "amountTooLarge": return errors.amountTooLarge;
-    case "categoryRequired": return errors.categoryRequired;
-    case "dateInvalid": return errors.dateInvalid;
-    case "categoryEmpty": return errors.categoryEmpty;
-    case "categoryDuplicate": return errors.categoryDuplicate;
-    default: return errors.saveFailed;
-  }
-}
 
 /** Expanded island page: today/month summary, quick record form and latest 5 records. */
 export function BookkeepingPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
   const { bookkeeping: t, notebook } = useTranslation();
   const { state, now } = useBookkeeping();
-  const [kind, setKind] = useState<RecordKind>("expense");
-  const [amount, setAmount] = useState("");
-  const [category, setCategory] = useState("");
-  const [note, setNote] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [draft, setDraft] = useState<RecordDraft>({ kind: "expense", amount: "", category: "", note: "" });
   const [view, setView] = useState<"form" | "categories" | "calendar">("form");
 
-  const categories = state.categories[kind];
-  const selectedCategory = resolveCategorySelection(category, categories);
-  const categoryOptions = categories.map((item) => ({ value: item, label: item }));
-  const hasCategories = categories.length > 0;
-
-  const switchKind = (next: RecordKind) => {
-    setKind(next);
-    setCategory(state.categories[next][0] ?? "");
-    setError(null);
-  };
-
   if (view === "calendar") {
-    return <BookkeepingCalendar records={state.records} now={now} onBack={() => setView("form")} />;
+    return <BookkeepingCalendar state={state} now={now} onBack={() => setView("form")} />;
   }
 
   if (view === "categories") {
     return (
       <BookkeepingCategoryManager
-        kind={kind}
-        onChangeKind={switchKind}
+        kind={draft.kind}
+        onChangeKind={(kind) => setDraft({ ...draft, kind, category: state.categories[kind][0] ?? "" })}
         onBack={() => setView("form")}
       />
     );
@@ -67,28 +32,6 @@ export function BookkeepingPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
 
   const summary = summarizeTodayAndMonth(state.records, now);
   const latest = recentRecords(state.records, 5);
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    if (!hasCategories) {
-      setError(t.noCategoriesHint);
-      return;
-    }
-    const result = addBookkeepingRecord({
-      kind,
-      amount,
-      category: selectedCategory,
-      note,
-    });
-    if (!result.ok) {
-      setError(errorMessage(result.error, t.errors));
-      return;
-    }
-    setAmount("");
-    setNote("");
-    setCategory(selectedCategory);
-    setError(null);
-  };
-
   return (
     <section className="bookkeeping-panel" aria-label={t.title} data-open={isOpen || undefined} data-select-viewport>
       <div className="bookkeeping-panel__card bookkeeping-panel__summary">
@@ -114,75 +57,7 @@ export function BookkeepingPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
         </div>
       </div>
 
-      <form className="bookkeeping-panel__card bookkeeping-panel__form" onSubmit={handleSubmit} noValidate>
-        <div className="bookkeeping-panel__form-row">
-          <div className="bookkeeping-panel__kind" role="group" aria-label={t.kind}>
-            <button
-              type="button"
-              className={`bookkeeping-panel__kind-btn${kind === "expense" ? " bookkeeping-panel__kind-btn--active" : ""}`}
-              aria-pressed={kind === "expense"}
-              onClick={() => switchKind("expense")}
-            >
-              {t.expense}
-            </button>
-            <button
-              type="button"
-              className={`bookkeeping-panel__kind-btn${kind === "income" ? " bookkeeping-panel__kind-btn--active" : ""}`}
-              aria-pressed={kind === "income"}
-              onClick={() => switchKind("income")}
-            >
-              {t.income}
-            </button>
-          </div>
-          <input
-            className="bookkeeping-panel__input bookkeeping-panel__amount-input"
-            type="text"
-            inputMode="decimal"
-            aria-label={t.amount}
-            placeholder={t.amountPlaceholder}
-            value={amount}
-            onChange={(event) => {
-              setAmount(event.target.value);
-              if (error) setError(null);
-            }}
-          />
-          <div className="bookkeeping-panel__category">
-            <SelectControl
-              value={selectedCategory}
-              options={categoryOptions}
-              ariaLabel={t.category}
-              disabled={!hasCategories}
-              onChange={(value) => {
-                setCategory(value);
-                if (error) setError(null);
-              }}
-            />
-          </div>
-          <input
-            className="bookkeeping-panel__input bookkeeping-panel__note-input"
-            type="text"
-            aria-label={t.description}
-            placeholder={t.description}
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-          />
-          <button
-            className="bookkeeping-panel__submit"
-            type="submit"
-            aria-label={t.addRecord}
-            title={t.addRecord}
-            disabled={!hasCategories}
-          >
-            <Check size={17} strokeWidth={2.6} aria-hidden="true" />
-          </button>
-        </div>
-        {!hasCategories && (
-          <p className="bookkeeping-panel__hint" role="status">{t.noCategoriesHint}</p>
-        )}
-        {error && (
-          <p className="bookkeeping-panel__error" role="alert">{error}</p>
-        )}
-      </form>
+      <BookkeepingEntryForm categories={state.categories} draft={draft} onChange={setDraft} />
 
       <div className="bookkeeping-panel__card bookkeeping-panel__recent">
         <div className="bookkeeping-panel__recent-head">

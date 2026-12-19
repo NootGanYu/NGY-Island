@@ -20,7 +20,9 @@
   font-weight: var(--island-text-weight);
 }
 
-.bookkeeping-calendar button {
+.bookkeeping-calendar__header button,
+.bookkeeping-calendar__day,
+.bookkeeping-calendar__add {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -150,7 +152,37 @@
   gap: 7px;
 }
 
+.bookkeeping-calendar__detail:has(.bookkeeping-entry--dated) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.bookkeeping-calendar__detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 24px;
+}
+
+.bookkeeping-calendar__add {
+  flex: none;
+  gap: 2px;
+  padding: 0 6px;
+  height: 24px;
+  color: var(--bookkeeping-accent);
+  background: color-mix(in srgb, var(--bookkeeping-accent) 14%, transparent);
+  font-weight: var(--island-text-weight);
+}
+
+.bookkeeping-calendar__add:hover {
+  background: color-mix(in srgb, var(--bookkeeping-accent) 25%, transparent);
+}
+
 .bookkeeping-calendar__date {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--text-1);
   font-size: var(--island-text-size);
   font-weight: var(--island-text-weight);

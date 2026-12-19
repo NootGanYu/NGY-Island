@@ -1,0 +1,60 @@
+.bookkeeping-entry--dated {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bookkeeping-entry--dated .bookkeeping-panel__form-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.bookkeeping-entry--dated .bookkeeping-panel__kind-btn {
+  flex: 1;
+  padding-inline: 4px;
+}
+
+.bookkeeping-entry__time {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+}
+
+.bookkeeping-entry__time input {
+  font-variant-numeric: tabular-nums;
+  color-scheme: inherit;
+}
+
+.bookkeeping-entry__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: auto;
+}
+
+.bookkeeping-entry__actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-sm, 6px);
+  background: var(--color-white-a8);
+  color: var(--text-2);
+  font-size: var(--island-text-size-secondary);
+  font-weight: var(--island-text-weight);
+  cursor: pointer;
+}
+
+.bookkeeping-entry__actions .bookkeeping-panel__submit {
+  background: var(--bookkeeping-accent);
+  color: var(--color-inverse-ink);
+}
+
+.bookkeeping-entry__actions button:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--color-white-a16);
+}

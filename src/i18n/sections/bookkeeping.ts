@@ -16,6 +16,8 @@ export type BookkeepingText = {
   note: string;
   notePlaceholder: string;
   occurredAt: string;
+  entryTime: string;
+  newEntry: string;
   addRecord: string;
   description: string;
   emptyDay: string;
@@ -81,6 +83,8 @@ export const zhCN: BookkeepingText = {
   note: "备注",
   notePlaceholder: "选填备注",
   occurredAt: "时间",
+  entryTime: "时间",
+  newEntry: "新增",
   addRecord: "记一笔",
   description: "描述（选填）",
   emptyDay: "当天暂无记录",
@@ -146,6 +150,8 @@ export const en: BookkeepingText = {
   note: "Note",
   notePlaceholder: "Optional note",
   occurredAt: "Date & time",
+  entryTime: "Time",
+  newEntry: "Add",
   addRecord: "Record",
   description: "Description (optional)",
   emptyDay: "No records for this day",
@@ -211,6 +217,8 @@ export const es: BookkeepingText = {
   note: "Nota",
   notePlaceholder: "Nota opcional",
   occurredAt: "Fecha y hora",
+  entryTime: "Hora",
+  newEntry: "Añadir",
   addRecord: "Registrar",
   description: "Descripción (opcional)",
   emptyDay: "Sin registros este día",
@@ -276,6 +284,8 @@ export const ja: BookkeepingText = {
   note: "メモ",
   notePlaceholder: "任意のメモ",
   occurredAt: "日時",
+  entryTime: "時刻",
+  newEntry: "追加",
   addRecord: "記録する",
   description: "説明（任意）",
   emptyDay: "この日の記録はありません",
@@ -341,6 +351,8 @@ export const ko: BookkeepingText = {
   note: "메모",
   notePlaceholder: "선택 메모",
   occurredAt: "날짜 및 시간",
+  entryTime: "시간",
+  newEntry: "추가",
   addRecord: "기록하기",
   description: "설명 (선택)",
   emptyDay: "이 날의 기록이 없습니다",
