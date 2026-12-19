@@ -15,7 +15,8 @@ export type PageBarControls = Pick<PageBarLayout, "bar" | "drawer" | "hasDrawer"
 
 function isPageDot(value: unknown): value is PageDot {
   if (typeof value !== "string") return false;
-  if (value === "qq" || value === "plugin:externalStorage" || PAGE_DOTS.some((page) => page === value)) return true;
+  if (value === "qq" || value === "plugin:externalStorage" || PAGE_DOTS.some((page) => page === value)
+    || NATIVE_BAR_PLUGINS.some((id) => id === value)) return true;
   // Plugin ids use the manifest's namespaced, lowercase id grammar.
   if (!isPluginBarPage(value)) return false;
   const id = value.slice("plugin:".length);

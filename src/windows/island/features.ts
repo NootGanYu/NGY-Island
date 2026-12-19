@@ -58,6 +58,7 @@ export type IslandFeatures = {
   offWorkCountdown?: boolean;
   goldPrice?: boolean;
   bookkeeping?: boolean;
+  projects?: boolean;
   /** The time and weather plugin is installed; its page opens from the weather on the collapsed island. */
   forecast?: boolean;
   /** Notification capture is on; shows the history page. */
@@ -66,7 +67,7 @@ export type IslandFeatures = {
   pluginPages?: readonly PluginPageInfo[];
 };
 
-const PAGE_ORDER: BuiltinPage[] = ["todo", "music", "clipboard", "shelf", "qq", "agents", "translation", "battery", "offWorkCountdown", "goldPrice", "bookkeeping", "forecast", "history"];
+const PAGE_ORDER: BuiltinPage[] = ["todo", "music", "clipboard", "shelf", "qq", "agents", "translation", "battery", "offWorkCountdown", "goldPrice", "bookkeeping", "projects", "forecast", "history"];
 
 /**
  * A plugin's name in the reader's language, falling back to English when the
@@ -137,7 +138,9 @@ export function resolveIslandPage(page: IslandPage, features: IslandFeatures): I
  * window again and the island could never reach another page.
  */
 export function islandPageFor(page: IslandPage, features: IslandFeatures, clipboardDetached: boolean): IslandPage | null {
-  return resolveIslandPage(page, clipboardDetached ? { ...features, clipboard: false } : features);
+  const next = resolveIslandPage(page, clipboardDetached ? { ...features, clipboard: false } : features);
+  if (!next && (page === "battery" || page === "forecast" || page === "projects")) return "settings";
+  return next;
 }
 
 /** `source` when it is on, otherwise the first message source that is (or `source` if none). */

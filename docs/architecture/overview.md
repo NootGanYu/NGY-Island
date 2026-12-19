@@ -121,6 +121,10 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 
 可选内置原生插件 `bookkeeping` 默认未安装，经插件市场安装后启用。`features/bookkeeping/` 负责纯逻辑与存储：整数分金额、记录与分类名快照、本地日期/月度统计、按需归一化 `fly-island-bookkeeping`；未安装或停用时不读取、不挂监听。展开岛「记账」页显示今日/本月汇总、快速记一笔与最近 5 条；收起岛「今日支出」槽位服从插件显示开关和「外观 → 岛上的排列」，点击打开记账页；设置窗口独立「记账」页管理记录、分类、可切换月份的统计与显示开关。数据仅保存在本机，不联网、不参与同步。
 
+## 项目
+
+可选内置原生插件 `projects` 默认未安装，经插件市场安装后启用。`features/projects/` 负责纯逻辑、存储与导入导出格式：项目与事项的增删改、待办/进行中/验证/已完成四态与完成前状态记忆、固定排序与进度统计、按需归一化 `fly-island-projects`。展开岛「项目」页包含顶部项目切换条（未完成数）、当前项目标题与进度、行内新增/编辑/删除确认及按状态分组的事项列表，已完成默认收起可切换查看；设置窗口独立「项目」页管理全部项目与事项（含已完成），并提供 JSON 导出与确认覆盖导入；`src-tauri/src/system/projects_transfer.rs` 只封装原生 `.json` 文件对话框读写。数据仅保存在本机，不联网、不参与同步，与现有每日待办独立。
+
 ## 时间与天气及排列预览（2026-11-19）
 
 插件设置放在哪一页由插件目录（`features/plugins/native/catalog.ts` 的 `settings`）声明，`features/plugins/placement.ts` 算出已启用插件的栏目与分组（已安装停用的 AI 工具仍留卡），设置面板、侧栏和插件卡片只读这份结果。内置插件 `clockWeather` 通过 `features/plugins/native` 的安装态启用，并声明独立的时间与天气设置页。`features/weather/` 收口城市与缓存存储、IPC、WMO 纯映射及时间/天气叶子组件；`src-tauri/src/weather/` 封装 Open-Meteo 请求。主窗口 `useCollapsedTodo` 低频预留状态位宽度，自动长度时 `useCollapsedChrome` 测量收起栏里文字以外的部分（状态位、留白、间距），`collapsedTextMeasure` 用画布按收起栏字体量文字，宽度本身由纯函数 `collapsedWidth.ts` 计算。时间的分钟状态留在叶子中，不驱动窗口重渲染。数据与契约见对应文档。

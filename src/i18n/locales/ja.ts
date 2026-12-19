@@ -1,5 +1,6 @@
 import * as goldPrice from "../sections/goldPrice.ts";
 import * as bookkeeping from "../sections/bookkeeping.ts";
+import * as projects from "../sections/projects.ts";
 import { ja as screenshotScroll } from "../sections/screenshotScroll.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
 import { aiTools } from "../sections/settings/aiTools.ts";
@@ -295,6 +296,7 @@ const ja: Translations = {
       offWorkCountdown: "退勤まで",
       goldPrice: "金価格",
       bookkeeping: "家計簿",
+      projects: "プロジェクト",
       history: "通知履歴",
       forecast: "天気",
     },
@@ -961,6 +963,7 @@ const ja: Translations = {
   externalStorage: externalStorage.ja,
   goldPrice: goldPrice.ja,
   bookkeeping: bookkeeping.ja,
+  projects: projects.ja,
   offWorkCountdown: {
     title: "ちょっと待ってください、仕事はお休みしてください",
     collapsed: "勤務はお休みです",
@@ -1518,6 +1521,7 @@ const ja: Translations = {
           },
           goldPrice: { name: "金価格", description: "上海 Au99.99 のグラム単価（人民元）、騰落率、高値と安値を表示します。" },
           bookkeeping: { name: "家計簿", description: "展開アイランドで日々の収支をすばやく記録し、折りたたみアイランドで今日の支出を確認。設定画面で記録・カテゴリ・月次集計を管理できます。" },
+          projects: { name: "プロジェクト", description: "展開アイランドでプロジェクトごとの項目を未着手・進行中・検証・完了の状態で管理し、設定画面で一括管理やデータの入出力ができます。" },
           offWorkCountdown: {
             name: "オフワークカウントダウン",
             description: "設定可能な勤務日と給与を使用して、島の休日、週末、給料日、休日へのカウントダウンを確認します。",

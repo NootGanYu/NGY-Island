@@ -144,6 +144,10 @@ WebView2 localStorage 的 `fly-island-native-plugins` 记录安装的内置插�
 
 `features/bookkeeping/storage.ts` 用安全读写保存 WebView2 localStorage `fly-island-bookkeeping`：`records`、`categories`、`showInCollapsed`。金额按分整数存储、显示最多两位小数，分类保存名称快照；重命名或删除分类不追溯历史记录。读取时丢弃非法记录、清理并去重分类，非空但全部无效的分类列表回退默认分类，空数组保留为空；初始分类与字段详见 [contracts.md](contracts.md)。数据只在插件已安装且启用时读取和监听，跨窗口通过 `storage` 事件及焦点/指针重读同步；无网络请求、无后台轮询，仅在启用时用指向下一个本地零点的单次 timeout 刷新今日/本月边界。停用、卸载保留记录、分类与显示开关，重装恢复；v1 无清空入口。插件 id、设置页、岛内页、收起槽位与布局兼容规则见 [contracts.md](contracts.md)。
 
+## 项目插件（2026-12-19）
+
+`features/projects/storage.ts` 用安全读写保存 WebView2 localStorage `fly-island-projects`：`projects`、`items`、`selectedProjectId`。项目描述与事项备注可空；完成事项保留 `previousStatus` 与 `completedAt`，重新打开恢复完成前状态。读取时丢弃非法项目与事项、清理重复 id 和指向不存在项目的事项，选中的项目无效时回退最早创建的项目；字段与排序规则详见 [contracts.md](contracts.md)。数据只在插件已安装且启用时读取和监听，跨窗口通过 `storage` 事件及焦点/指针重读同步。写入在同源 Web Lock 内重读后执行，缺少 Web Locks 时使用 IndexedDB 空对象仓库的独占读写事务串行执行，不向其中写入项目数据。整体导入时本地更新 `importId`，使旧编辑器失效；无网络请求、无后台任务。JS 导出文件包含 `app`、`version`、`exportedAt` 与完整数据；设置页通过 Rust `projects_transfer` 的原生保存/打开对话框读写最大 5 MiB 的 JSON 文本，导入须经严格校验和用户确认后整体覆盖，失败或取消不修改当前数据。停用、卸载保留数据，v1 不提供清空入口。插件 id、设置页、岛内页与布局兼容规则见 [contracts.md](contracts.md)。
+
 ## 时间与天气（2026-11-19）
 
 前端 `features/weather/storage.ts` 通过安全读写保存 WebView2 localStorage。`fly-island-clock-weather` 存显示与降雨提醒开关和用户选择的城市名、经纬度。`fly-island-weather-cache` 存当前观测，超过三小时不显示。`fly-island-weather-forecast` 存所选城市最近一份预报和获取时间。安装记录沿用 `fly-island-native-plugins` 的 `clockWeather` id。卸载保留城市、偏好和缓存。重装打开两个显示开关，降雨提醒沿用用户选择。

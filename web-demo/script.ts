@@ -19,6 +19,7 @@ export const PAGE_BUTTONS: Record<IslandPage, string> = {
   battery: ".dot-button--battery",
   goldPrice: ".dot-button--goldPrice",
   bookkeeping: ".dot-button--bookkeeping",
+  projects: ".dot-button--projects",
   offWorkCountdown: ".dot-button--offWorkCountdown",
   forecast: ".dot-button--forecast",
   history: ".dot-button--history",

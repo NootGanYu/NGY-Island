@@ -20,6 +20,7 @@ import * as fileShelf from "../sections/fileShelf.ts";
 import * as eyeCare from "../sections/eyeCare.ts";
 import * as offWorkCountdown from "../sections/offWorkCountdown.ts";
 import * as bookkeeping from "../sections/bookkeeping.ts";
+import * as projects from "../sections/projects.ts";
 import * as forecast from "../sections/forecast.ts";
 import * as pluginPanel from "../sections/pluginPanel.ts";
 import * as screenshot from "../sections/screenshot.ts";
@@ -63,6 +64,7 @@ const zhCN: Translations = {
   externalStorage: externalStorage.zhCN,
   goldPrice: goldPrice.zhCN,
   bookkeeping: bookkeeping.zhCN,
+  projects: projects.zhCN,
   offWorkCountdown: offWorkCountdown.zhCN,
 
   screenshot: screenshot.zhCN,

@@ -44,6 +44,7 @@ const EyeCareIslandPanel = lazy(() => import("../../features/eye-care/EyeCareIsl
 const ExternalStorageIslandPanel = lazy(() => import("../../features/external-storage/ExternalStorageIslandPanel").then(({ ExternalStorageIslandPanel }) => ({ default: ExternalStorageIslandPanel })));
 const OffWorkCountdownPanel = lazy(() => import("../../features/off-work-countdown/OffWorkCountdownPanel").then(({ OffWorkCountdownPanel }) => ({ default: OffWorkCountdownPanel })));
 const BookkeepingPanel = lazy(() => import("../../features/bookkeeping/BookkeepingPanel").then(({ BookkeepingPanel }) => ({ default: BookkeepingPanel })));
+const ProjectsPanel = lazy(() => import("../../features/projects/ProjectsPanel").then(({ ProjectsPanel }) => ({ default: ProjectsPanel })));
 const PluginPanel = lazy(() => import("../../features/plugins/PluginPanel").then(({ PluginPanel }) => ({ default: PluginPanel })));
 
 type MessageView = ReturnType<typeof useMessageView>;
@@ -211,6 +212,7 @@ export function IslandPages({
       {page === "goldPrice" && features.goldPrice && <GoldPricePanel active={mode === "expanded"} />}
       {page === "offWorkCountdown" && <OffWorkCountdownPanel isOpen={mode === "expanded"} />}
       {page === "bookkeeping" && features.bookkeeping && <BookkeepingPanel isOpen={mode === "expanded"} />}
+      {page === "projects" && features.projects && <ProjectsPanel isOpen={mode === "expanded"} />}
       {page === "todo" && (
         <TodoNotebook
           {...notebookProps}

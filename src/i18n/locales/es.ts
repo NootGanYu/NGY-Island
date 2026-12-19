@@ -1,5 +1,6 @@
 import * as goldPrice from "../sections/goldPrice.ts";
 import * as bookkeeping from "../sections/bookkeeping.ts";
+import * as projects from "../sections/projects.ts";
 import { es as screenshotScroll } from "../sections/screenshotScroll.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
 import { aiTools } from "../sections/settings/aiTools.ts";
@@ -295,6 +296,7 @@ const es: Translations = {
       offWorkCountdown: "Fin de jornada",
       goldPrice: "Oro",
       bookkeeping: "Contabilidad",
+      projects: "Proyectos",
       history: "Historial de notificaciones",
       forecast: "Clima",
     },
@@ -961,6 +963,7 @@ const es: Translations = {
   externalStorage: externalStorage.es,
   goldPrice: goldPrice.es,
   bookkeeping: bookkeeping.es,
+  projects: projects.es,
   offWorkCountdown: {
     title: "Aguanta ahí, fuera del trabajo",
     collapsed: "fuera del trabajo en",
@@ -1518,6 +1521,7 @@ const es: Translations = {
           },
           goldPrice: { name: "Precio del oro", description: "Consulta Au99.99 de Shanghái en CNY por gramo, su variación, máximo y mínimo." },
           bookkeeping: { name: "Contabilidad", description: "Registra gastos e ingresos rápidamente en la isla, consulta el gasto de hoy en la barra contraída y gestiona registros, categorías y resúmenes mensuales en Ajustes." },
+          projects: { name: "Proyectos", description: "Gestiona las tareas de cada proyecto en la isla con estados Por hacer, En curso, Verificar y Hecho, y administra o exporta/importa los datos en Ajustes." },
           offWorkCountdown: {
             name: "Cuenta regresiva fuera del trabajo",
             description: "Consulta la cuenta atrás para faltar al trabajo, fin de semana, día de pago y festivos en la isla, con días laborables y salario configurables.",

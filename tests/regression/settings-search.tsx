@@ -7,12 +7,23 @@ import "../../src/styles/fonts.css";
 import "../../src/styles/base.css";
 import { SettingsWindow } from "../../src/windows/settings/SettingsWindow";
 import { I18nProvider, LOCALE_STORAGE_KEY } from "../../src/i18n";
+import { PROJECTS_STORAGE_KEY } from "../../src/features/projects";
+import { NATIVE_PLUGINS_KEY, DISABLED_NATIVE_PLUGINS_KEY } from "../../src/features/plugins";
 import "./settingsMocks";
 
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: true });
 localStorage.setItem(LOCALE_STORAGE_KEY, "zh-CN");
 localStorage.removeItem("fly-island-settings");
 localStorage.removeItem("fly-island-detached-settings");
+
+const pluginKeys = [PROJECTS_STORAGE_KEY, NATIVE_PLUGINS_KEY, DISABLED_NATIVE_PLUGINS_KEY];
+const previous = pluginKeys.map((key) => localStorage.getItem(key));
+localStorage.setItem(NATIVE_PLUGINS_KEY, '["projects"]');
+localStorage.removeItem(DISABLED_NATIVE_PLUGINS_KEY);
+localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify({
+  projects: [{ id: "a", name: "旧项目甲", description: "说明甲", createdAt: 1, updatedAt: 1 }],
+  items: [], selectedProjectId: "a",
+}));
 
 const messages: string[] = [];
 const consoleErrors: string[] = [];
@@ -102,11 +113,50 @@ try {
   });
   check(input().value === "" && !document.querySelector(".settings-search__list"), "Esc clears the query and returns to the page");
 
+  const findProject = (text: string) => [...document.querySelectorAll<HTMLElement>(".settings-search__item")]
+    .find((item) => item.textContent?.includes(text));
+  const click = async (selector: string) => {
+    await act(async () => {
+      element(selector).click();
+      await navigator.locks.request(PROJECTS_STORAGE_KEY, () => {});
+    });
+    await settle();
+  };
+  await typeInto(input(), "旧项目甲");
+  await waitFor(() => findProject("旧项目甲"), "project before rename");
+  await act(async () => findProject("旧项目甲")!.click());
+  await waitFor(() => document.querySelector(".settings-row--found .settings-group__title"), "project search target");
+  check(element(".settings-row--found .settings-group__title").textContent === "旧项目甲", "Project search lands on the group");
+  await click(".settings-group:has(.projects-settings__description) .settings-group__header button");
+  await typeInto(element<HTMLInputElement>(".projects-settings__form input"), "新项目乙");
+  await typeInto(element<HTMLInputElement>(".projects-settings__form input:nth-child(2)"), "说明乙");
+  await click(".projects-settings__form button");
+  check(document.querySelector(".settings-group:has(.projects-settings__description) .settings-group__title")?.textContent === "新项目乙", "Rename saved");
+  await typeInto(input(), "旧项目甲");
+  await settle();
+  check(!findProject("旧项目甲"), "Old project name disappears from cached search");
+  await typeInto(input(), "说明甲");
+  check(!findProject("说明甲"), "Old description disappears from cached search");
+  await typeInto(input(), "说明乙");
+  await waitFor(() => findProject("说明乙"), "new description");
+  await typeInto(input(), "新项目乙");
+  await waitFor(() => findProject("新项目乙"), "project after rename");
+  await act(async () => findProject("新项目乙")!.click());
+  await settle();
+  await click(".settings-group:has(.projects-settings__description) .settings-group__header button:last-child");
+  await click(".settings-group:has(.projects-settings__description) .settings-group__card .projects-settings__actions button");
+  check(!document.querySelector(".projects-settings__description"), "Deletion saved");
+  await typeInto(input(), "新项目乙");
+  await waitFor(() => document.querySelector(".settings-search__empty") || findProject("新项目乙"), "after deletion");
+  check(!findProject("新项目乙"), "Deleted project disappears from cached search");
+
   document.documentElement.dataset.testResult = "passed";
 } catch (error) {
   document.documentElement.dataset.testResult = "failed";
   messages.push(`FAIL ${String(error)}`);
   console.error(error);
 } finally {
+  await act(async () => root.unmount());
+  pluginKeys.forEach((key, i) => previous[i] === null ? localStorage.removeItem(key) : localStorage.setItem(key, previous[i]!));
   document.getElementById("results")!.textContent = messages.join("\n");
 }

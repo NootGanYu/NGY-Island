@@ -132,13 +132,13 @@ export function useIslandFeatures({
     offWorkCountdown: nativePlugins.offWorkCountdown,
     goldPrice: nativePlugins.goldPrice,
     bookkeeping: nativePlugins.bookkeeping,
+    projects: nativePlugins.projects,
     forecast: forecastEnabled,
-  }), [capabilities, clipboardEnabled, qqEnabled, settings.agentStatusEnabled, settings.mailEnabled, settings.musicEnabled, settings.shelfEnabled, settings.todoEnabled, settings.translationEnabled, settings.translationTarget, wechatEnabled, hasBattery, telegramEnabled, hasPluginMessages, pluginPages, office.dingtalk, office.feishu, office.wecom, nativePlugins.offWorkCountdown, nativePlugins.goldPrice, nativePlugins.bookkeeping, forecastEnabled, captureEnabled]);
+  }), [capabilities, clipboardEnabled, qqEnabled, settings.agentStatusEnabled, settings.mailEnabled, settings.musicEnabled, settings.shelfEnabled, settings.todoEnabled, settings.translationEnabled, settings.translationTarget, wechatEnabled, hasBattery, telegramEnabled, hasPluginMessages, pluginPages, office.dingtalk, office.feishu, office.wecom, nativePlugins.offWorkCountdown, nativePlugins.goldPrice, nativePlugins.bookkeeping, nativePlugins.projects, forecastEnabled, captureEnabled]);
 
   useEffect(() => {
     const next = islandPageFor(page, features, settings.clipboardDetached);
     if (next && next !== page) setPage(next);
-    else if (!next && (page === "battery" || page === "forecast")) setPage("settings");
   }, [features, page, setPage, settings.clipboardDetached]);
 
   useEffect(() => {

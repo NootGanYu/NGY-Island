@@ -3,10 +3,15 @@
 
 /** 读取字符串；不存在或存储不可用时返回 null。 */
 export function readString(key: string): string | null {
+  return readStoredString(key) ?? null;
+}
+
+/** 读改写时区分键不存在（null）和读取失败（undefined），避免把不可读的数据当空值覆盖。 */
+export function readStoredString(key: string): string | null | undefined {
   try {
     return window.localStorage.getItem(key);
   } catch {
-    return null;
+    return undefined;
   }
 }
 
