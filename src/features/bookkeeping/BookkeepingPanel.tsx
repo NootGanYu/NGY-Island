@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { SquarePen } from "lucide-react";
 import { SelectControl } from "../../components/controls/SelectControl";
 import { useTranslation } from "../../i18n";
 import {
@@ -9,6 +10,7 @@ import {
 } from "./model.ts";
 import type { BookkeepingError, RecordKind } from "./types.ts";
 import { addBookkeepingRecord, useBookkeeping } from "./useBookkeeping.ts";
+import { BookkeepingCategoryManager } from "./BookkeepingCategoryManager.tsx";
 import "./BookkeepingPanel.css";
 
 function errorMessage(error: BookkeepingError, errors: ReturnType<typeof useTranslation>["bookkeeping"]["errors"]): string {
@@ -35,6 +37,7 @@ export function BookkeepingPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
   const [category, setCategory] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [managing, setManaging] = useState(false);
 
   const categories = state.categories[kind];
   const selectedCategory = resolveCategorySelection(category, categories);
@@ -48,6 +51,16 @@ export function BookkeepingPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
     setCategory(state.categories[next][0] ?? "");
     setError(null);
   };
+
+  if (managing) {
+    return (
+      <BookkeepingCategoryManager
+        kind={kind}
+        onChangeKind={switchKind}
+        onBack={() => setManaging(false)}
+      />
+    );
+  }
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -140,6 +153,15 @@ export function BookkeepingPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
               }}
             />
           </div>
+          <button
+            type="button"
+            className="bookkeeping-panel__manage"
+            aria-label={t.manageCategories}
+            title={t.manageCategories}
+            onClick={() => setManaging(true)}
+          >
+            <SquarePen size={14} strokeWidth={2.2} aria-hidden="true" />
+          </button>
         </div>
         <div className="bookkeeping-panel__form-row">
           <input

@@ -10,6 +10,8 @@ export type BookkeepingText = {
   amount: string;
   amountPlaceholder: string;
   category: string;
+  manageCategories: string;
+  back: string;
   kind: string;
   note: string;
   notePlaceholder: string;
@@ -70,6 +72,8 @@ export const zhCN: BookkeepingText = {
   amount: "金额",
   amountPlaceholder: "0.00",
   category: "分类",
+  manageCategories: "管理分类",
+  back: "返回",
   kind: "类型",
   note: "备注",
   notePlaceholder: "选填备注",
@@ -130,6 +134,8 @@ export const en: BookkeepingText = {
   amount: "Amount",
   amountPlaceholder: "0.00",
   category: "Category",
+  manageCategories: "Manage categories",
+  back: "Back",
   kind: "Type",
   note: "Note",
   notePlaceholder: "Optional note",
@@ -190,6 +196,8 @@ export const es: BookkeepingText = {
   amount: "Importe",
   amountPlaceholder: "0.00",
   category: "Categoría",
+  manageCategories: "Gestionar categorías",
+  back: "Volver",
   kind: "Tipo",
   note: "Nota",
   notePlaceholder: "Nota opcional",
@@ -250,6 +258,8 @@ export const ja: BookkeepingText = {
   amount: "金額",
   amountPlaceholder: "0.00",
   category: "カテゴリ",
+  manageCategories: "カテゴリ管理",
+  back: "戻る",
   kind: "種別",
   note: "メモ",
   notePlaceholder: "任意のメモ",
@@ -310,6 +320,8 @@ export const ko: BookkeepingText = {
   amount: "금액",
   amountPlaceholder: "0.00",
   category: "카테고리",
+  manageCategories: "카테고리 관리",
+  back: "뒤로",
   kind: "유형",
   note: "메모",
   notePlaceholder: "선택 메모",

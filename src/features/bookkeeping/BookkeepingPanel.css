@@ -112,14 +112,15 @@
 }
 
 .bookkeeping-panel__category {
-  flex: 1 1 88px;
+  flex: 1 1 84px;
+  max-width: 132px;
   min-width: 0;
 }
 
 /* The shared SelectControl at the form's 28px density (SelectControl.css keeps the focus ring). */
 .bookkeeping-panel__category .select-control__trigger {
   height: 28px;
-  padding: 0 8px;
+  padding: 0 6px;
   background: var(--color-white-a6, rgba(255, 255, 255, 0.06));
   border-radius: var(--radius-sm, 6px);
   font-size: var(--island-text-size);
@@ -129,6 +130,30 @@
 .bookkeeping-panel__category .select-control__trigger:hover,
 .bookkeeping-panel__category .select-control--open .select-control__trigger {
   background: var(--color-white-a12);
+}
+
+.bookkeeping-panel__manage {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--color-white-a12);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--color-white-a6);
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.bookkeeping-panel__manage:hover {
+  background: var(--color-white-a12);
+  color: var(--text-1);
+}
+
+.bookkeeping-panel__manage:focus-visible {
+  outline: 1.5px solid var(--color-accent);
+  outline-offset: 1px;
 }
 
 .bookkeeping-panel__note-input {
