@@ -259,6 +259,20 @@ async function run(peer: Document) {
   const choices = [...fixture.querySelectorAll(".projects-status [role=option]")];
   check(choices.length === 4 && new Set(choices.map((choice) => getComputedStyle(choice).color)).size === 4,
     "The four status menu choices have distinct colors");
+  const menu = get(".projects-status [role=listbox]");
+  const fullHeight = menu.offsetHeight;
+  const originalHeight = fixture.style.height;
+  fixture.style.height = "240px";
+  await until(() => menu.getBoundingClientRect().bottom <= get(statusButton).getBoundingClientRect().top,
+    "The status menu moves above the trigger when space below runs out");
+  check(menu.offsetHeight === fullHeight && menu.scrollHeight === menu.clientHeight &&
+    choices.every((choice) => {
+      const rect = choice.getBoundingClientRect();
+      return choice.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+    }), "All four choices stay visible and clickable above the list boundary at full height");
+  fixture.style.height = originalHeight;
+  await until(() => menu.getBoundingClientRect().top >= get(statusButton).getBoundingClientRect().bottom,
+    "The status menu moves back below the trigger when space returns");
   const verifyLabel = '.projects-status [data-value="verify"] span';
   get(verifyLabel).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
   await tick();

@@ -64,11 +64,19 @@
   color: inherit;
 }
 
+/* Anchor the menu to the positioned panel so the scrolling list cannot clip it. */
+.projects-status .select-control {
+  position: static;
+}
+
 .projects-status .select-control__menu {
   left: auto;
+  right: var(--select-trigger-right);
   width: max-content;
-  min-width: max(100%, 128px);
+  min-width: 128px;
   max-width: 220px;
+  max-height: none;
+  overflow: visible;
   box-shadow: 0 8px 24px rgb(0 0 0 / 22%);
 }
 
@@ -78,7 +86,7 @@
 
 .projects-item-editor .select-control__menu {
   right: auto;
-  left: 0;
+  left: var(--select-trigger-left);
 }
 
 .projects-status .select-control__option {

@@ -4,6 +4,23 @@ import "./SelectControl.css";
 
 export type SelectOption<T extends string> = { value: T; label: string };
 
+/** A short menu can extend beyond its scroll viewport into the enclosing panel. */
+function placePanelMenu(menu: HTMLElement, button: DOMRect, panel: HTMLElement, scale: number) {
+  const bounds = panel.getBoundingClientRect();
+  const gap = 6;
+  const top = (Math.max(0, bounds.top) - bounds.top) / scale;
+  const bottom = (Math.min(window.innerHeight, bounds.bottom) - bounds.top) / scale;
+  const height = menu.offsetHeight;
+  const below = (button.bottom - bounds.top) / scale + gap;
+  const above = (button.top - bounds.top) / scale - gap - height;
+  const opensAbove = below + height > bottom;
+  const y = Math.max(top, Math.min(opensAbove ? above : below, bottom - height));
+  menu.style.top = `${y}px`;
+  menu.style.setProperty("--select-menu-enter", opensAbove ? "4px" : "-4px");
+  menu.style.setProperty("--select-trigger-left", `${(button.left - bounds.left) / scale}px`);
+  menu.style.setProperty("--select-trigger-right", `${(bounds.right - button.right) / scale}px`);
+}
+
 /**
  * Dark dropdown in place of a native <select>, whose option list WebView2 draws in the
  * light system style. Keyboard: arrows/Home/End move, Enter or Space picks, Esc closes.
@@ -55,6 +72,7 @@ export function SelectControl<T extends string>({
     const menu = menuRef.current;
     if (!isOpen || !trigger || !menu) return;
     const viewport = trigger.closest("[data-select-viewport]");
+    const panel = trigger.closest<HTMLElement>("[data-select-overlay]");
     const place = () => {
       const button = trigger.getBoundingClientRect();
       const bounds = viewport?.getBoundingClientRect();
@@ -64,8 +82,12 @@ export function SelectControl<T extends string>({
         setIsOpen(false);
         return;
       }
-      const anchor = menu.offsetParent?.getBoundingClientRect() ?? button;
       const scale = button.height / trigger.offsetHeight || 1;
+      if (panel) {
+        placePanelMenu(menu, button, panel, scale);
+        return;
+      }
+      const anchor = menu.offsetParent?.getBoundingClientRect() ?? button;
       const above = (anchor.top - top) / scale - 8;
       const below = (bottom - anchor.bottom) / scale - 8;
       const opensAbove = below < Math.min(232, menu.scrollHeight + 2) && above > below;
@@ -76,6 +98,10 @@ export function SelectControl<T extends string>({
     const resize = new ResizeObserver(place);
     resize.observe(trigger);
     if (viewport) resize.observe(viewport);
+    if (panel) {
+      resize.observe(panel);
+      resize.observe(menu);
+    }
     viewport?.addEventListener("scroll", place);
     window.addEventListener("resize", place);
     return () => {

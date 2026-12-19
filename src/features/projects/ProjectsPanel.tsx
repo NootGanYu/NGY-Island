@@ -13,7 +13,7 @@ export function ProjectsPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
   const t = useTranslation().projects;
   const { state } = useProjects(isOpen);
   return (
-    <section className="projects-panel" aria-label={t.title} data-open={isOpen || undefined}>
+    <section className="projects-panel" aria-label={t.title} data-open={isOpen || undefined} data-select-overlay>
       <ProjectContent key={state.importId} state={state} isOpen={isOpen} />
     </section>
   );
