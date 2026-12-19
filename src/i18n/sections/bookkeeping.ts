@@ -18,6 +18,7 @@ export type BookkeepingText = {
   occurredAt: string;
   entryTime: string;
   newEntry: string;
+  confirmDelete: string;
   addRecord: string;
   description: string;
   emptyDay: string;
@@ -85,6 +86,7 @@ export const zhCN: BookkeepingText = {
   occurredAt: "时间",
   entryTime: "时间",
   newEntry: "新增",
+  confirmDelete: "确认删除",
   addRecord: "记一笔",
   description: "描述（选填）",
   emptyDay: "当天暂无记录",
@@ -152,6 +154,7 @@ export const en: BookkeepingText = {
   occurredAt: "Date & time",
   entryTime: "Time",
   newEntry: "Add",
+  confirmDelete: "Confirm delete",
   addRecord: "Record",
   description: "Description (optional)",
   emptyDay: "No records for this day",
@@ -219,6 +222,7 @@ export const es: BookkeepingText = {
   occurredAt: "Fecha y hora",
   entryTime: "Hora",
   newEntry: "Añadir",
+  confirmDelete: "Confirmar",
   addRecord: "Registrar",
   description: "Descripción (opcional)",
   emptyDay: "Sin registros este día",
@@ -286,6 +290,7 @@ export const ja: BookkeepingText = {
   occurredAt: "日時",
   entryTime: "時刻",
   newEntry: "追加",
+  confirmDelete: "削除する",
   addRecord: "記録する",
   description: "説明（任意）",
   emptyDay: "この日の記録はありません",
@@ -353,6 +358,7 @@ export const ko: BookkeepingText = {
   occurredAt: "날짜 및 시간",
   entryTime: "시간",
   newEntry: "추가",
+  confirmDelete: "삭제 확인",
   addRecord: "기록하기",
   description: "설명 (선택)",
   emptyDay: "이 날의 기록이 없습니다",

@@ -2,8 +2,9 @@ import { useMemo, useState } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import { getMonthGrid, shiftCalendarMonth } from "../todos";
-import { formatCents, groupRecordsByDate, localDateKey, localTimeLabel } from "./model.ts";
+import { centsToInputValue, formatCents, groupRecordsByDate, localDateKey } from "./model.ts";
 import type { BookkeepingRecord, BookkeepingState, RecordDraft } from "./types.ts";
+import { BookkeepingCalendarRecords } from "./BookkeepingCalendarRecords.tsx";
 import { BookkeepingEntryForm } from "./BookkeepingEntryForm.tsx";
 import "./BookkeepingCalendar.css";
 
@@ -27,7 +28,7 @@ export function BookkeepingCalendar({ state, now, onBack }: Props) {
   const today = localDateKey(now.getTime());
   const [pinned, setPinned] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
-  const [entry, setEntry] = useState<{ date: string; draft: RecordDraft } | null>(null);
+  const [entry, setEntry] = useState<{ date: string; draft: RecordDraft; original?: BookkeepingRecord } | null>(null);
   const selected = entry?.date ?? pinned ?? today;
   const month = selected.slice(0, 7);
   const days = useMemo(() => indexDays(records), [records]);
@@ -45,9 +46,16 @@ export function BookkeepingCalendar({ state, now, onBack }: Props) {
     setPreview(null);
   }
 
-  function startEntry() {
-    pin(selected);
-    setEntry({ date: selected, draft: { kind: "expense", amount: "", category: "", note: "" } });
+  function startEntry(original?: BookkeepingRecord) {
+    const date = original ? localDateKey(original.occurredAt) : selected;
+    pin(date);
+    const draft: RecordDraft = original ? {
+      kind: original.kind,
+      amount: centsToInputValue(original.amountCents),
+      category: original.category,
+      note: original.note,
+    } : { kind: "expense", amount: "", category: "", note: "" };
+    setEntry({ date, draft, original });
   }
 
   function closeEntry() {
@@ -130,7 +138,7 @@ export function BookkeepingCalendar({ state, now, onBack }: Props) {
           <div className="bookkeeping-calendar__detail-head">
             <time className="bookkeeping-calendar__date" dateTime={active}>{notebook.formatDay(asDate(active))}</time>
             {!entry && (
-              <button type="button" className="bookkeeping-calendar__add" onClick={startEntry}>
+              <button type="button" className="bookkeeping-calendar__add" onClick={() => startEntry()}>
                 <Plus size={13} strokeWidth={2.4} aria-hidden="true" />
                 {t.newEntry}
               </button>
@@ -141,7 +149,7 @@ export function BookkeepingCalendar({ state, now, onBack }: Props) {
               categories={categories}
               draft={entry.draft}
               onChange={(draft) => setEntry({ ...entry, draft })}
-              calendar={{ date: entry.date, onClose: closeEntry }}
+              calendar={{ date: entry.date, original: entry.original, onClose: closeEntry }}
             />
           ) : (
             <>
@@ -150,21 +158,7 @@ export function BookkeepingCalendar({ state, now, onBack }: Props) {
                 <span>{t.income}</span><strong className="bookkeeping-calendar__income">{formatCents(detail?.income ?? 0)}</strong>
               </div>
               {detail ? (
-                <ul key={active} className="bookkeeping-calendar__records">
-                  {detail.entries.map((record) => (
-                    <li key={record.id}>
-                      <div className="bookkeeping-calendar__line">
-                        <span title={record.category}>{record.category}</span>
-                        <strong className={record.kind === "income" ? "bookkeeping-calendar__income" : undefined}>
-                          {record.kind === "expense" ? "-" : "+"}{formatCents(record.amountCents)}
-                        </strong>
-                      </div>
-                      <div className="bookkeeping-calendar__note">
-                        <time>{localTimeLabel(record.occurredAt)}</time>{record.note}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                <BookkeepingCalendarRecords key={active} records={detail.entries} onEdit={startEntry} />
               ) : <p className="bookkeeping-panel__empty">{t.emptyDay}</p>}
             </>
           )}

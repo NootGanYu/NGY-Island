@@ -22,6 +22,7 @@
 
 .bookkeeping-calendar__header button,
 .bookkeeping-calendar__day,
+.bookkeeping-calendar__actions button,
 .bookkeeping-calendar__add {
   display: flex;
   align-items: center;
@@ -242,12 +243,64 @@
 }
 
 .bookkeeping-calendar__note {
-  margin-top: 3px;
-  line-height: 1.4;
+  display: flow-root;
+  margin-top: 2px;
+  line-height: max(1.4em, 22px);
   overflow-wrap: anywhere;
   color: var(--text-3);
 }
 
 .bookkeeping-calendar__note time {
   margin-right: 6px;
+  white-space: nowrap;
+}
+
+.bookkeeping-calendar__actions {
+  float: right;
+  display: flex;
+  gap: 3px;
+  max-width: 100%;
+  margin-left: 4px;
+  line-height: 1.25;
+}
+
+@media (hover: hover) {
+  .bookkeeping-calendar__records li:not(:hover):not(:focus-within) .bookkeeping-calendar__actions:not([data-confirming]) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.bookkeeping-calendar__actions button {
+  width: 22px;
+  min-height: 22px;
+  padding: 0;
+}
+
+.bookkeeping-calendar__actions button:focus-visible {
+  outline-offset: -1px;
+}
+
+.bookkeeping-calendar__actions[data-confirming] button {
+  width: auto;
+  padding: 2px 6px;
+}
+
+.bookkeeping-calendar__actions button:hover {
+  background: var(--color-white-a12);
+  color: var(--text-1);
+}
+
+.bookkeeping-calendar__actions .bookkeeping-calendar__edit:hover {
+  color: var(--bookkeeping-accent);
+}
+
+.bookkeeping-calendar__actions .bookkeeping-calendar__delete:hover,
+.bookkeeping-calendar__actions .bookkeeping-calendar__confirm {
+  color: color-mix(in srgb, var(--color-danger) 78%, var(--color-inverse));
+  background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+}
+
+.bookkeeping-calendar__actions .bookkeeping-calendar__confirm:hover {
+  background: color-mix(in srgb, var(--color-danger) 25%, transparent);
 }

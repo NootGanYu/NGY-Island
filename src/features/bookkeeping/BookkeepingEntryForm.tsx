@@ -2,16 +2,16 @@ import { useState, type FormEvent } from "react";
 import { Check } from "lucide-react";
 import { SelectControl } from "../../components/controls/SelectControl";
 import { useTranslation } from "../../i18n";
-import { localTimeLabel, parseDateTimeLocal, resolveCategorySelection } from "./model.ts";
-import type { BookkeepingCategories, BookkeepingError, RecordDraft } from "./types.ts";
-import { addBookkeepingRecord } from "./useBookkeeping.ts";
+import { localTimeLabel, parseDateTimeLocal, resolveCategorySelection, resolveEditedOccurredAt } from "./model.ts";
+import type { BookkeepingCategories, BookkeepingError, BookkeepingRecord, RecordDraft } from "./types.ts";
+import { addBookkeepingRecord, updateBookkeepingRecord } from "./useBookkeeping.ts";
 import "./BookkeepingEntryForm.css";
 
 type Props = {
   categories: BookkeepingCategories;
   draft: RecordDraft;
   onChange: (next: RecordDraft) => void;
-  calendar?: { date: string; onClose: () => void };
+  calendar?: { date: string; original?: BookkeepingRecord; onClose: () => void };
 };
 
 function errorMessage(error: BookkeepingError, errors: ReturnType<typeof useTranslation>["bookkeeping"]["errors"]): string {
@@ -31,9 +31,12 @@ function errorMessage(error: BookkeepingError, errors: ReturnType<typeof useTran
 
 export function BookkeepingEntryForm({ categories, draft, onChange, calendar }: Props) {
   const t = useTranslation().bookkeeping;
-  const [time, setTime] = useState(() => localTimeLabel(Date.now()));
+  const original = calendar?.original;
+  const [time, setTime] = useState(() => localTimeLabel(original?.occurredAt ?? Date.now()));
   const [error, setError] = useState<string | null>(null);
-  const options = categories[draft.kind];
+  const available = categories[draft.kind];
+  const options = original?.kind === draft.kind && !available.includes(original.category)
+    ? [original.category, ...available] : available;
   const category = resolveCategorySelection(draft.category, options);
   const hasCategories = options.length > 0;
 
@@ -46,12 +49,17 @@ export function BookkeepingEntryForm({ categories, draft, onChange, calendar }: 
     event.preventDefault();
     if (!hasCategories) return;
     // Combine the chosen local day and wall time without passing through UTC.
-    const occurredAt = calendar ? parseDateTimeLocal(calendar.date + "T" + time) : undefined;
+    let occurredAt: number | null | undefined;
+    if (calendar) {
+      const value = calendar.date + "T" + time;
+      occurredAt = original ? resolveEditedOccurredAt(value, original.occurredAt) : parseDateTimeLocal(value);
+    }
     if (occurredAt === null) {
       setError(t.errors.dateInvalid);
       return;
     }
-    const result = addBookkeepingRecord({ ...draft, category, occurredAt });
+    const record = { ...draft, category, occurredAt };
+    const result = original ? updateBookkeepingRecord(original.id, record) : addBookkeepingRecord(record);
     if (!result.ok) {
       setError(errorMessage(result.error, t.errors));
       return;
@@ -80,7 +88,11 @@ export function BookkeepingEntryForm({ categories, draft, onChange, calendar }: 
               type="button"
               className={draft.kind === kind ? "bookkeeping-panel__kind-btn bookkeeping-panel__kind-btn--active" : "bookkeeping-panel__kind-btn"}
               aria-pressed={draft.kind === kind}
-              onClick={() => change({ kind, category: categories[kind][0] ?? "" })}
+              onClick={() => {
+                if (draft.kind !== kind) {
+                  change({ kind, category: original?.kind === kind ? original.category : categories[kind][0] ?? "" });
+                }
+              }}
             >
               {t[kind]}
             </button>

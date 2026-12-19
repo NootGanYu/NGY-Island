@@ -207,6 +207,29 @@ async function run() {
   await fill(fixture.querySelector(".bookkeeping-panel__amount-input"), "90");
   await clickText(".bookkeeping-entry__actions button", s.cancel);
   check(localStorage.getItem(BOOKKEEPING_STORAGE_KEY) === saved, "Cancelling an additional entry leaves history unchanged");
+  const records = () => JSON.parse(localStorage.getItem(BOOKKEEPING_STORAGE_KEY) ?? "{}").records;
+  const originalCount = records().length;
+  await click(fixture.querySelector(".bookkeeping-calendar__edit"));
+  check(fixture.querySelector<HTMLInputElement>(".bookkeeping-panel__amount-input")?.value === "28.50"
+    && fixture.querySelector<HTMLInputElement>(".bookkeeping-panel__note-input")?.value === "午饭"
+    && fixture.querySelector<HTMLInputElement>('input[type="time"]')?.value === "12:35"
+    && trigger().textContent?.includes(added.category), "Editing loads the selected record");
+  await fill(fixture.querySelector(".bookkeeping-panel__amount-input"), "31.80");
+  await fill(fixture.querySelector(".bookkeeping-panel__note-input"), "午餐");
+  await submit();
+  const edited = records()[0];
+  check(records().length === originalCount && edited.id === added.id && edited.occurredAt === added.occurredAt
+    && edited.amountCents === 3180 && details().includes("午餐") && details().includes("-¥31.80")
+    && fixture.querySelector(".bookkeeping-calendar__totals strong")?.textContent === "¥31.80",
+    "Editing updates the same record and refreshes its daily total");
+  await click(fixture.querySelector(".bookkeeping-calendar__delete"));
+  await clickText(".bookkeeping-calendar__actions button", s.cancel);
+  check(records().length === originalCount && details().includes("午餐"), "Cancelling deletion keeps the entry");
+  await click(fixture.querySelector(".bookkeeping-calendar__delete"));
+  await clickText(".bookkeeping-calendar__actions button", t.confirmDelete);
+  check(records().length === originalCount - 1 && details().includes(t.emptyDay)
+    && !day.hasAttribute("data-records") && day.getAttribute("aria-pressed") === "true"
+    && records()[0].note === "签到奖励", "Deleting the last entry clears only its day and keeps it selected");
   await click(fixture.querySelector(`.bookkeeping-calendar__header button[aria-label="${s.nextMonth}"]`));
   check(month() === current, "Next month returns to this month");
   await click(fixture.querySelector(".bookkeeping-calendar__back"));

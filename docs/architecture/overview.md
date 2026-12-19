@@ -119,7 +119,7 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 
 ## 记账
 
-可选内置原生插件 `bookkeeping` 默认未安装，经插件市场安装后启用。`features/bookkeeping/` 负责纯逻辑与存储：整数分金额、记录与分类名快照、本地日期/月度统计、按需归一化 `fly-island-bookkeeping`；未安装或停用时不读取、不挂监听。展开岛「记账」页显示今日/本月汇总、单行录入与最近 5 条，`BookkeepingCalendar` 复用月份网格并按本地日期汇总全部记录，支持悬停预览和固定日期。日历补记与首页复用 `BookkeepingEntryForm`，补记按选中的本地日期和填写的时间生成 `occurredAt`。收起岛「今日支出」槽位服从插件显示开关和「外观 → 岛上的排列」，点击打开记账页；设置窗口独立「记账」页管理记录、分类、可切换月份的统计与显示开关。日历不另存数据，账目在开启插件同步后由 `sync` 处理。
+可选内置原生插件 `bookkeeping` 默认未安装，经插件市场安装后启用。`features/bookkeeping/` 负责纯逻辑与存储：整数分金额、记录与分类名快照、本地日期/月度统计、按需归一化 `fly-island-bookkeeping`；未安装或停用时不读取、不挂监听。展开岛「记账」页显示今日/本月汇总、单行录入与最近 5 条，`BookkeepingCalendar` 复用月份网格并按本地日期汇总全部记录，支持悬停预览和固定日期。日历明细 `BookkeepingCalendarRecords` 提供逐笔编辑与行内确认删除。日历补记、编辑与首页复用 `BookkeepingEntryForm`，补记按选中的本地日期和填写的时间生成 `occurredAt`，编辑按原 ID 更新记录。收起岛「今日支出」槽位服从插件显示开关和「外观 → 岛上的排列」，点击打开记账页；设置窗口独立「记账」页管理记录、分类、可切换月份的统计与显示开关。日历不另存数据，账目在开启插件同步后由 `sync` 处理。
 
 ## 项目
 

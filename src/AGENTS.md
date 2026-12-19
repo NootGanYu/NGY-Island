@@ -31,7 +31,7 @@ src/
 │   ├── translation/         # 快捷翻译：服务与模型设置、凭据、快捷键的类型化封装，请求与自动翻译 hook，岛内翻译页
 │   ├── screenshot/          # 截图 IPC、独立插件偏好、能力查询、标注算法、选区几何与取色、显示器坐标换算与普通/长截图共用的批量翻译队列
 │   ├── gold-price/          # 实时金价内置插件，收起读数、行情面板、共享轮询与到价提醒。主岛通知组件为 IslandGoldAlerts
-│   ├── bookkeeping/         # 记账内置原生插件：整数分记录与分类名快照、本机持久化、岛内单行录入与日历按日补记共用 BookkeepingEntryForm、收起位今日支出、设置页记录/分类/月统计
+│   ├── bookkeeping/         # 记账内置原生插件：整数分记录与分类名快照、本机持久化、岛内单行录入与日历补记和编辑共用 BookkeepingEntryForm、日历明细操作 BookkeepingCalendarRecords、收起位今日支出、设置页记录/分类/月统计
 │   ├── projects/            # 项目内置原生插件：事项状态下拉菜单、临时多选与批量删除（useProjectItemSelection、ProjectSelectionActions）、本机持久化、岛内项目页、设置页完整管理与 JSON 导出导入
 │   ├── weather/             # 时间与天气内置插件：城市设置/缓存、Open-Meteo IPC、WMO映射、叶子时间与天气、共享低频刷新
 │   ├── centered-clock/      # 居中时钟内置插件：本地格式化、独立偏好、设置控件和叶子显示
