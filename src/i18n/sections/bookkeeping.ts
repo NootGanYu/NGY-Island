@@ -17,6 +17,9 @@ export type BookkeepingText = {
   notePlaceholder: string;
   occurredAt: string;
   addRecord: string;
+  description: string;
+  emptyDay: string;
+  calendarHint: string;
   recentRecords: string;
   noRecords: string;
   noCategoriesHint: string;
@@ -79,6 +82,9 @@ export const zhCN: BookkeepingText = {
   notePlaceholder: "选填备注",
   occurredAt: "时间",
   addRecord: "记一笔",
+  description: "描述（选填）",
+  emptyDay: "当天暂无记录",
+  calendarHint: "悬停查看，点击固定日期",
   recentRecords: "最近记录",
   noRecords: "还没有记账记录",
   noCategoriesHint: "当前类型暂无分类，请先到设置页添加分类",
@@ -141,6 +147,9 @@ export const en: BookkeepingText = {
   notePlaceholder: "Optional note",
   occurredAt: "Date & time",
   addRecord: "Record",
+  description: "Description (optional)",
+  emptyDay: "No records for this day",
+  calendarHint: "Hover to preview, click to pin",
   recentRecords: "Recent records",
   noRecords: "No records yet",
   noCategoriesHint: "No categories for this type. Add one in Settings first.",
@@ -203,6 +212,9 @@ export const es: BookkeepingText = {
   notePlaceholder: "Nota opcional",
   occurredAt: "Fecha y hora",
   addRecord: "Registrar",
+  description: "Descripción (opcional)",
+  emptyDay: "Sin registros este día",
+  calendarHint: "Pasa el cursor para ver y haz clic para fijar",
   recentRecords: "Registros recientes",
   noRecords: "Aún no hay registros",
   noCategoriesHint: "No hay categorías para este tipo. Añade una en Ajustes.",
@@ -265,6 +277,9 @@ export const ja: BookkeepingText = {
   notePlaceholder: "任意のメモ",
   occurredAt: "日時",
   addRecord: "記録する",
+  description: "説明（任意）",
+  emptyDay: "この日の記録はありません",
+  calendarHint: "カーソルを合わせて確認、クリックで固定",
   recentRecords: "最近の記録",
   noRecords: "まだ記録がありません",
   noCategoriesHint: "この種別にカテゴリがありません。設定画面で追加してください。",
@@ -327,6 +342,9 @@ export const ko: BookkeepingText = {
   notePlaceholder: "선택 메모",
   occurredAt: "날짜 및 시간",
   addRecord: "기록하기",
+  description: "설명 (선택)",
+  emptyDay: "이 날의 기록이 없습니다",
+  calendarHint: "마우스를 올려 확인하고 클릭해 고정하세요",
   recentRecords: "최근 기록",
   noRecords: "아직 기록이 없습니다",
   noCategoriesHint: "이 유형에 카테고리가 없습니다. 설정에서 먼저 추가하세요.",

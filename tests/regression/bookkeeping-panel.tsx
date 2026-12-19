@@ -129,17 +129,23 @@ async function run() {
 
   await pick(DEFAULT_INCOME_CATEGORIES[1]);
   await fill(fixture.querySelector<HTMLInputElement>(".bookkeeping-panel__amount-input"), "12.34");
-  await act(async () => {
-    fixture.querySelector<HTMLFormElement>(".bookkeeping-panel__form")!.requestSubmit();
-  });
+  const rows = fixture.querySelectorAll<HTMLElement>(".bookkeeping-panel__form-row");
+  const confirm = rows[0].querySelector<HTMLButtonElement>("button[type=submit]");
+  check(rows.length === 1 && confirm?.getAttribute("aria-label") === t.addRecord && confirm.querySelector("svg"),
+    "Quick entry has a single row and a named checkmark button");
+  const boxes = [...rows[0].children].map((field) => field.getBoundingClientRect());
+  check(boxes.every((box, i) => !i || (box.left >= boxes[i - 1].right && Math.abs(box.top - boxes[0].top) < 1)),
+    "Kind, amount, category, description and confirm are aligned without overlap");
+  await fill(fixture.querySelector<HTMLInputElement>(".bookkeeping-panel__note-input"), "签到奖励");
+  await click(confirm);
   const item = fixture.querySelector<HTMLElement>(".bookkeeping-panel__item");
   check(item?.textContent?.includes(DEFAULT_INCOME_CATEGORIES[1]) && item.textContent.includes("+¥12.34"), "Submitting records the picked category and amount");
 
   const manage = fixture.querySelector<HTMLButtonElement>(".bookkeeping-panel__manage");
-  check(manage?.getAttribute("aria-label") === t.manageCategories, "A manage-categories button sits beside the dropdown");
+  check(manage?.getAttribute("aria-label") === t.manageCategories, "Category management is still available in the recent records header");
   const panel = fixture.querySelector<HTMLElement>(".bookkeeping-panel")!;
   check(panel.scrollWidth <= panel.clientWidth, "The record form fits the panel width");
-  check(fixture.querySelector<HTMLElement>(".bookkeeping-panel__category")!.getBoundingClientRect().width <= 136, "The dropdown keeps a compact width beside the button");
+  check(fixture.querySelector<HTMLElement>(".bookkeeping-panel__category")!.getBoundingClientRect().width <= 136, "The dropdown stays compact in the single entry row");
   await click(manage);
   check(fixture.querySelector(".bookkeeping-category-manager__title")?.textContent === s.categoriesTitle, "The button opens the category manager page");
 
@@ -157,6 +163,31 @@ async function run() {
 
   await clickText(".bookkeeping-category-manager__back", t.back);
   check(fixture.querySelector(".bookkeeping-category-manager") === null && fixture.querySelector(".bookkeeping-panel__form") !== null, "Back returns to the record form");
+
+  await fill(fixture.querySelector<HTMLInputElement>(".bookkeeping-panel__amount-input"), "35");
+  await fill(fixture.querySelector<HTMLInputElement>(".bookkeeping-panel__note-input"), "未提交");
+  await click(fixture.querySelector(".bookkeeping-panel__calendar"));
+  const details = () => fixture.querySelector(".bookkeeping-calendar__detail")?.textContent ?? "";
+  const today = fixture.querySelector<HTMLButtonElement>('.bookkeeping-calendar__day[aria-current="date"]')!;
+  check(today && details().includes("+¥12.34") && details().includes("签到奖励"), "Calendar shows today's transactions");
+  const empty = fixture.querySelector<HTMLButtonElement>(".bookkeeping-calendar__day:not([data-records])")!;
+  await act(async () => { empty.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); });
+  check(details().includes(t.emptyDay), "Hover previews another day's details");
+  await click(empty);
+  await act(async () => { today.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); });
+  check(details().includes("签到奖励"), "Hover can preview a day with entries");
+  await act(async () => { today.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: fixture })); });
+  check(details().includes(t.emptyDay), "Leaving the grid restores the pinned date");
+  const month = () => fixture.querySelector("time[aria-live]")?.getAttribute("datetime");
+  const current = month();
+  await click(fixture.querySelector(`.bookkeeping-calendar__header button[aria-label="${s.prevMonth}"]`));
+  check(month() !== current, "Previous month opens history");
+  await click(fixture.querySelector(`.bookkeeping-calendar__header button[aria-label="${s.nextMonth}"]`));
+  check(month() === current, "Next month returns to this month");
+  await click(fixture.querySelector(".bookkeeping-calendar__back"));
+  check(fixture.querySelector<HTMLInputElement>(".bookkeeping-panel__amount-input")?.value === "35"
+    && fixture.querySelector<HTMLInputElement>(".bookkeeping-panel__note-input")?.value === "未提交",
+    "Opening and closing the calendar leaves unsaved input intact");
 
   document.getElementById("results")!.textContent = log.join("\n");
   document.documentElement.dataset.testResult = "passed";

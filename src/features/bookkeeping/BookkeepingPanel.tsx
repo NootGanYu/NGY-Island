@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { SquarePen } from "lucide-react";
+import { CalendarDays, Check, SquarePen } from "lucide-react";
 import { SelectControl } from "../../components/controls/SelectControl";
 import { useTranslation } from "../../i18n";
 import {
@@ -10,6 +10,7 @@ import {
 } from "./model.ts";
 import type { BookkeepingError, RecordKind } from "./types.ts";
 import { addBookkeepingRecord, useBookkeeping } from "./useBookkeeping.ts";
+import { BookkeepingCalendar } from "./BookkeepingCalendar.tsx";
 import { BookkeepingCategoryManager } from "./BookkeepingCategoryManager.tsx";
 import "./BookkeepingPanel.css";
 
@@ -30,20 +31,18 @@ function errorMessage(error: BookkeepingError, errors: ReturnType<typeof useTran
 
 /** Expanded island page: today/month summary, quick record form and latest 5 records. */
 export function BookkeepingPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
-  const t = useTranslation().bookkeeping;
+  const { bookkeeping: t, notebook } = useTranslation();
   const { state, now } = useBookkeeping();
   const [kind, setKind] = useState<RecordKind>("expense");
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [managing, setManaging] = useState(false);
+  const [view, setView] = useState<"form" | "categories" | "calendar">("form");
 
   const categories = state.categories[kind];
   const selectedCategory = resolveCategorySelection(category, categories);
   const categoryOptions = categories.map((item) => ({ value: item, label: item }));
-  const summary = summarizeTodayAndMonth(state.records, now);
-  const latest = recentRecords(state.records, 5);
   const hasCategories = categories.length > 0;
 
   const switchKind = (next: RecordKind) => {
@@ -52,16 +51,22 @@ export function BookkeepingPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
     setError(null);
   };
 
-  if (managing) {
+  if (view === "calendar") {
+    return <BookkeepingCalendar records={state.records} now={now} onBack={() => setView("form")} />;
+  }
+
+  if (view === "categories") {
     return (
       <BookkeepingCategoryManager
         kind={kind}
         onChangeKind={switchKind}
-        onBack={() => setManaging(false)}
+        onBack={() => setView("form")}
       />
     );
   }
 
+  const summary = summarizeTodayAndMonth(state.records, now);
+  const latest = recentRecords(state.records, 5);
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!hasCategories) {
@@ -153,31 +158,22 @@ export function BookkeepingPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
               }}
             />
           </div>
-          <button
-            type="button"
-            className="bookkeeping-panel__manage"
-            aria-label={t.manageCategories}
-            title={t.manageCategories}
-            onClick={() => setManaging(true)}
-          >
-            <SquarePen size={14} strokeWidth={2.2} aria-hidden="true" />
-          </button>
-        </div>
-        <div className="bookkeeping-panel__form-row">
           <input
             className="bookkeeping-panel__input bookkeeping-panel__note-input"
             type="text"
-            aria-label={t.note}
-            placeholder={t.notePlaceholder}
+            aria-label={t.description}
+            placeholder={t.description}
             value={note}
             onChange={(event) => setNote(event.target.value)}
           />
           <button
             className="bookkeeping-panel__submit"
             type="submit"
+            aria-label={t.addRecord}
+            title={t.addRecord}
             disabled={!hasCategories}
           >
-            {t.addRecord}
+            <Check size={17} strokeWidth={2.6} aria-hidden="true" />
           </button>
         </div>
         {!hasCategories && (
@@ -189,7 +185,18 @@ export function BookkeepingPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
       </form>
 
       <div className="bookkeeping-panel__card bookkeeping-panel__recent">
-        <p className="bookkeeping-panel__section-title">{t.recentRecords}</p>
+        <div className="bookkeeping-panel__recent-head">
+          <p className="bookkeeping-panel__section-title">{t.recentRecords}</p>
+          <button type="button" className="bookkeeping-panel__manage" onClick={() => setView("categories")}
+            aria-label={t.manageCategories} title={t.manageCategories}>
+            <SquarePen size={13} aria-hidden="true" />
+            {t.manageCategories}
+          </button>
+          <button type="button" className="bookkeeping-panel__calendar" onClick={() => setView("calendar")}>
+            <CalendarDays size={14} aria-hidden="true" />
+            {notebook.calendarTab}
+          </button>
+        </div>
         {latest.length === 0 ? (
           <p className="bookkeeping-panel__empty">{t.noRecords}</p>
         ) : (

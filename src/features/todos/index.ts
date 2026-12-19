@@ -4,3 +4,4 @@ export { DEFAULT_TODO_ICON, normalizeTodoIcon, type TodoIconLibrary, type TodoIc
 export { clearLastSavedSignature } from "./storage.ts";
 export { notebookIsEditing } from "./notebookEditing.ts";
 export type { ScheduledTodo, TodoArchive, TodoItem } from "./types.ts";
+export { getMonthGrid, shiftMonth as shiftCalendarMonth } from "./calendar.ts";

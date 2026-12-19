@@ -1,4 +1,5 @@
 .bookkeeping-panel {
+  --bookkeeping-accent: color-mix(in srgb, var(--color-success) 55%, var(--color-inverse));
   height: 100%;
   overflow-y: auto;
   display: flex;
@@ -63,10 +64,22 @@
 }
 
 .bookkeeping-panel__form-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: fit-content(31%) minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1.55fr) 30px;
   align-items: center;
   gap: 6px;
   min-width: 0;
+}
+
+.bookkeeping-panel__form-row .bookkeeping-panel__kind {
+  height: 28px;
+  min-width: 0;
+}
+
+.bookkeeping-panel__form-row .bookkeeping-panel__kind-btn {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .bookkeeping-panel__kind {
@@ -106,20 +119,22 @@
   font-size: var(--island-text-size);
 }
 
+.bookkeeping-panel__form-row .bookkeeping-panel__input {
+  width: 100%;
+}
+
 .bookkeeping-panel__amount-input {
-  flex: 1 1 92px;
   font-variant-numeric: tabular-nums;
 }
 
 .bookkeeping-panel__category {
-  flex: 1 1 84px;
-  max-width: 132px;
   min-width: 0;
 }
 
 /* The shared SelectControl at the form's 28px density (SelectControl.css keeps the focus ring). */
 .bookkeeping-panel__category .select-control__trigger {
   height: 28px;
+  gap: 3px;
   padding: 0 6px;
   background: var(--color-white-a6, rgba(255, 255, 255, 0.06));
   border-radius: var(--radius-sm, 6px);
@@ -132,32 +147,63 @@
   background: var(--color-white-a12);
 }
 
-.bookkeeping-panel__manage {
-  flex: 0 0 auto;
-  width: 28px;
-  height: 28px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 1px solid var(--color-white-a12);
+.bookkeeping-panel__recent-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bookkeeping-panel__section-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bookkeeping-panel__manage,
+.bookkeeping-panel__calendar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 7px;
+  border: 0;
   border-radius: var(--radius-sm, 6px);
-  background: var(--color-white-a6);
+  background: transparent;
   color: var(--text-2);
+  font-size: var(--island-text-size-secondary);
+  font-weight: var(--island-text-weight-secondary);
   cursor: pointer;
 }
 
-.bookkeeping-panel__manage:hover {
+.bookkeeping-panel__calendar {
+  background: color-mix(in srgb, var(--bookkeeping-accent) 13%, transparent);
+  color: var(--bookkeeping-accent);
+}
+
+.bookkeeping-panel__manage:hover,
+.bookkeeping-panel__calendar:hover {
   background: var(--color-white-a12);
   color: var(--text-1);
 }
 
-.bookkeeping-panel__manage:focus-visible {
-  outline: 1.5px solid var(--color-accent);
-  outline-offset: 1px;
+.bookkeeping-panel__form-row .bookkeeping-panel__submit {
+  display: grid;
+  width: 30px;
+  padding: 0;
+  place-items: center;
+  background: var(--bookkeeping-accent);
+  color: var(--color-inverse-ink);
 }
 
-.bookkeeping-panel__note-input {
-  flex: 1 1 auto;
+.bookkeeping-panel__form-row .bookkeeping-panel__submit:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--bookkeeping-accent) 80%, var(--color-inverse));
+}
+
+.bookkeeping-panel__form-row .bookkeeping-panel__submit:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 .bookkeeping-panel__submit {
@@ -179,6 +225,8 @@
   cursor: not-allowed;
 }
 
+.bookkeeping-panel__manage:focus-visible,
+.bookkeeping-panel__calendar:focus-visible,
 .bookkeeping-panel__kind-btn:focus-visible,
 .bookkeeping-panel__input:focus-visible,
 .bookkeeping-panel__submit:focus-visible {
