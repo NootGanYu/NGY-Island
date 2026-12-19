@@ -26,6 +26,7 @@ import offWorkCountdownIcon from "../../../assets/plugins/off-work-countdown.svg
 import wirelessBatteryIcon from "../../../assets/plugins/wireless-battery.svg";
 import externalStorageIcon from "../../../assets/plugins/external-storage.svg";
 import bookkeepingIcon from "../../../assets/plugins/bookkeeping.svg";
+import projectsIcon from "../../../assets/plugins/projects.svg";
 import type { MarketPluginId } from "./catalog";
 import "./NativePluginIcon.css";
 
@@ -58,6 +59,7 @@ const APP_ICONS: Readonly<Record<MarketPluginId, string>> = {
   goldPrice: goldPriceIcon,
   "externalStorage": externalStorageIcon,
   bookkeeping: bookkeepingIcon,
+  projects: projectsIcon,
 };
 
 /** Marks that are round themselves: no square shadow behind them on the card. */

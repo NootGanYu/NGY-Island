@@ -32,6 +32,8 @@ test("existing installs are enabled unless a known installed id is disabled", ()
   assert.equal(Object.hasOwn(state.enabled, "unknown"), false);
   assert.equal(state.installed.bookkeeping, false);
   assert.equal(state.enabled.bookkeeping, false);
+  assert.equal(state.installed.projects, false);
+  assert.equal(state.enabled.projects, false);
   assert.ok(Object.values(normalizeNativePluginStates({}, []).enabled).every((value) => value === false));
 });
 

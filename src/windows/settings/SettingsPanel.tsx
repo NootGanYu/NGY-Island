@@ -21,6 +21,7 @@ import { WindowTopmostSettingsPage } from "./WindowTopmostSettingsPage";
 import { ScreenshotPluginSettings } from "./ScreenshotPluginSettings";
 import { OffWorkCountdownSettingsPage } from "./OffWorkCountdownSettingsPage";
 import { BookkeepingSettingsPage } from "./BookkeepingSettingsPage";
+import { ProjectsSettingsPage } from "./ProjectsSettingsPage";
 import { ExternalStorageSettingsGroup } from "../../features/external-storage";
 import { BatterySettings } from "../../features/battery/BatterySettings";
 import { isPluginSettingsFocus, SETTINGS_FOCUS_STORAGE_KEY, takeFocusRequest } from "./storage";
@@ -59,6 +60,7 @@ const STANDALONE_SETTINGS_PAGES: Partial<Record<SettingsCategory, ComponentType<
   "plugin:window-topmost": WindowTopmostSettingsPage,
   "plugin:offWorkCountdown": OffWorkCountdownSettingsPage,
   "plugin:bookkeeping": BookkeepingSettingsPage,
+  "plugin:projects": ProjectsSettingsPage,
   "plugin:externalStorage": () => <ExternalStorageSettingsGroup />,
   devices: DeviceBatterySettings,
   battery: ({ settings, onSettingsChange, onPreview }) => <BatterySettings preferences={settings}

@@ -1,5 +1,6 @@
 import * as goldPrice from "../sections/goldPrice.ts";
 import * as bookkeeping from "../sections/bookkeeping.ts";
+import * as projects from "../sections/projects.ts";
 import { ko as screenshotScroll } from "../sections/screenshotScroll.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
 import { aiTools } from "../sections/settings/aiTools.ts";
@@ -295,6 +296,7 @@ const ko: Translations = {
       offWorkCountdown: "퇴근까지",
       goldPrice: "금 시세",
       bookkeeping: "가계부",
+      projects: "프로젝트",
       history: "알림 기록",
       forecast: "날씨",
     },
@@ -961,6 +963,7 @@ const ko: Translations = {
   externalStorage: externalStorage.ko,
   goldPrice: goldPrice.ko,
   bookkeeping: bookkeeping.ko,
+  projects: projects.ko,
   offWorkCountdown: {
     title: "조금만 참아, 퇴근해",
     collapsed: "퇴근 후",
@@ -1518,6 +1521,7 @@ const ko: Translations = {
           },
           goldPrice: { name: "금 시세", description: "상하이 Au99.99의 그램당 위안화 가격, 등락률 및 고가와 저가를 확인합니다." },
           bookkeeping: { name: "가계부", description: "펼친 아일랜드에서 지출과 수입을 빠르게 기록하고, 접힌 아일랜드에서 오늘 지출을 확인하며, 설정에서 기록·카테고리·월별 통계를 관리합니다." },
+          projects: { name: "프로젝트", description: "펼친 아일랜드에서 프로젝트별 항목을 할 일·진행 중·검증·완료 상태로 관리하고, 설정에서 전체 관리와 데이터 내보내기/가져오기를 할 수 있습니다." },
           offWorkCountdown: {
             name: "퇴근 카운트다운",
             description: "구성 가능한 근무일과 급여를 통해 퇴근 시간, 주말, 월급날, 섬 휴일까지의 카운트다운을 확인하세요.",

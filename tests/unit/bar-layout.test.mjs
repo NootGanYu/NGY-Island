@@ -43,11 +43,18 @@ test("legacy header order is exactly original draggable dots, original plugin or
   assert.ok(layout.pageOrder.includes("plugin:disabled"), "a disabled installed page keeps its place");
   assert.ok(!layout.pageOrder.includes("offWorkCountdown"), "uninstalled native page is removed");
   assert.ok(!layout.pageOrder.includes("bookkeeping"), "uninstalled bookkeeping page is removed");
+  assert.ok(!layout.pageOrder.includes("projects"), "uninstalled projects page is removed");
   assert.deepEqual(pageBarLayout(normalizeSettings(assign(old, layout)), state), layout);
   const installedState = { ...state, available: { ...state.available, bookkeeping: true },
     registry: { ...state.registry, native: ["battery", "bookkeeping", "forecast"], plugins: [] } };
   assert.equal(pageBarLayout(FIRST_LAUNCH_SETTINGS, installedState).pageOrder.at(-1), "bookkeeping",
     "a newly installed native page is appended after existing pages");
+  const projectsState = { ...state, available: { ...state.available, projects: true },
+    registry: { ...state.registry, native: ["battery", "projects", "forecast"], plugins: [] } };
+  assert.equal(pageBarLayout(FIRST_LAUNCH_SETTINGS, projectsState).pageOrder.at(-1), "projects",
+    "a newly installed projects page is appended after existing pages");
+  assert.equal(normalizeSettings({ ...FIRST_LAUNCH_SETTINGS, pageOrder: ["projects", "todo", "qq"] }).pageOrder[0], "projects",
+    "a saved projects page keeps its place");
 });
 
 test("limit moves the tail of enabled static entries to the FRONT of the saved drawer once", () => {

@@ -19,6 +19,7 @@ import type { ExternalStorageText } from "./sections/externalStorage";
 import type { EyeCareText } from "./sections/eyeCare";
 import type { OffWorkCountdownText } from "./sections/offWorkCountdown";
 import type { BookkeepingText } from "./sections/bookkeeping";
+import type { ProjectsText } from "./sections/projects";
 import type { ForecastText } from "./sections/forecast";
 import type { PluginPanelText } from "./sections/pluginPanel";
 import type { SettingsText } from "./sections/settings/index";
@@ -68,6 +69,7 @@ export type Translations = {
   goldPrice: GoldPriceText;
   offWorkCountdown: OffWorkCountdownText;
   bookkeeping: BookkeepingText;
+  projects: ProjectsText;
 
   /** 截图覆盖层：工具、属性面板与出错提示。 */
   screenshot: ScreenshotText;

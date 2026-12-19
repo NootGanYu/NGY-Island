@@ -23,6 +23,7 @@ pub(crate) mod github_sources;
 pub(crate) mod platform_capabilities;
 #[cfg(windows)]
 mod fullscreen_hold;
+pub(crate) mod projects_transfer;
 pub(crate) mod theme_file;
 pub(crate) mod startup;
 pub(crate) mod todo_cloud_sync;
@@ -53,6 +54,8 @@ macro_rules! tauri_commands {
             crate::system::todo_export::save_todo_markdown,
             crate::system::todo_export::get_default_todo_save_directory,
             crate::system::todo_icon::save_todo_icon_template,
+            crate::system::projects_transfer::export_projects_json,
+            crate::system::projects_transfer::import_projects_json,
             crate::system::todo_cloud_sync::todo_sync_status,
             crate::system::todo_cloud_sync::todo_sync_register,
             crate::system::todo_cloud_sync::todo_sync_login,
