@@ -31,6 +31,25 @@ export function SelectControl<T extends string>({
   const selectedIndex = options.findIndex((option) => option.value === value);
   const optionId = (index: number) => `${listId}-${index}`;
 
+  useEffect(() => {
+    if (!isOpen) return;
+    // The island can receive a click without focusing the trigger, so blur alone can miss it.
+    const closeOutside = (event: Event) => {
+      const target = event.target;
+      if (target instanceof Node && (triggerRef.current?.contains(target) || menuRef.current?.contains(target))) return;
+      setIsOpen(false);
+    };
+    const close = () => setIsOpen(false);
+    document.addEventListener("pointerdown", closeOutside, true);
+    document.addEventListener("click", closeOutside, true);
+    window.addEventListener("blur", close);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside, true);
+      document.removeEventListener("click", closeOutside, true);
+      window.removeEventListener("blur", close);
+    };
+  }, [isOpen]);
+
   useLayoutEffect(() => {
     const trigger = triggerRef.current;
     const menu = menuRef.current;

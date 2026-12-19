@@ -250,10 +250,19 @@ async function run(peer: Document) {
   check(!peer.querySelector(rows + " .projects-settings__error"), "Cancel clears deletion error");
   const statusButton = ".projects-item .projects-status [role=combobox]";
   await click(statusButton);
+  get(".projects-panel__list-title").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  await tick();
+  check(get(statusButton).getAttribute("aria-expanded") === "false" &&
+    !fixture.querySelector(".projects-status [role=listbox]") && state().items[0].status === "todo",
+    "Pressing a non-focusable title dismisses the status menu without changing the item");
+  await click(statusButton);
   const choices = [...fixture.querySelectorAll(".projects-status [role=option]")];
   check(choices.length === 4 && new Set(choices.map((choice) => getComputedStyle(choice).color)).size === 4,
     "The four status menu choices have distinct colors");
-  await click('.projects-status [data-value="verify"]');
+  const verifyLabel = '.projects-status [data-value="verify"] span';
+  get(verifyLabel).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+  await tick();
+  await click(verifyLabel);
   check(state().items[0].status === "verify" && get(statusButton).textContent === t.statuses.verify,
     "Status menu updates the item and moves it to the selected group");
   await click(".projects-item__check");
