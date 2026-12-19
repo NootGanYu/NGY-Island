@@ -1,0 +1,118 @@
+.bookkeeping-category-manager__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bookkeeping-category-manager__back {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm, 6px);
+  background: var(--color-white-a8, rgba(255, 255, 255, 0.08));
+  color: var(--text-2);
+  font-size: var(--island-text-size-secondary);
+  font-weight: var(--island-text-weight-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.bookkeeping-category-manager__back:hover {
+  background: var(--color-white-a12);
+  color: var(--text-1);
+}
+
+.bookkeeping-category-manager__back:focus-visible {
+  outline: 1.5px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.bookkeeping-category-manager__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-1);
+  font-size: var(--island-text-size);
+  font-weight: var(--island-text-weight);
+}
+
+.bookkeeping-category-manager__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.bookkeeping-category-manager__add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bookkeeping-category-manager__add .bookkeeping-panel__input {
+  flex: 1 1 auto;
+}
+
+.bookkeeping-category-manager__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bookkeeping-category-manager__item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 26px;
+  font-size: var(--island-text-size-secondary);
+  line-height: var(--island-text-line-height);
+}
+
+.bookkeeping-category-manager__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-1);
+}
+
+.bookkeeping-category-manager__edit-input {
+  flex: 1 1 auto;
+}
+
+.bookkeeping-category-manager__action {
+  flex: 0 0 auto;
+  padding: 2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-accent);
+  font-size: var(--island-text-size-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.bookkeeping-category-manager__action:hover {
+  text-decoration: underline;
+}
+
+.bookkeeping-category-manager__action:focus-visible {
+  outline: 1.5px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.bookkeeping-category-manager__action--danger {
+  color: var(--color-danger);
+}

@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from "react";
+import { SquarePen } from "lucide-react";
+import { SelectControl } from "../../components/controls/SelectControl";
 import { useTranslation } from "../../i18n";
 import {
   formatCents,
@@ -8,6 +10,7 @@ import {
 } from "./model.ts";
 import type { BookkeepingError, RecordKind } from "./types.ts";
 import { addBookkeepingRecord, useBookkeeping } from "./useBookkeeping.ts";
+import { BookkeepingCategoryManager } from "./BookkeepingCategoryManager.tsx";
 import "./BookkeepingPanel.css";
 
 function errorMessage(error: BookkeepingError, errors: ReturnType<typeof useTranslation>["bookkeeping"]["errors"]): string {
@@ -34,9 +37,11 @@ export function BookkeepingPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
   const [category, setCategory] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [managing, setManaging] = useState(false);
 
   const categories = state.categories[kind];
   const selectedCategory = resolveCategorySelection(category, categories);
+  const categoryOptions = categories.map((item) => ({ value: item, label: item }));
   const summary = summarizeTodayAndMonth(state.records, now);
   const latest = recentRecords(state.records, 5);
   const hasCategories = categories.length > 0;
@@ -46,6 +51,16 @@ export function BookkeepingPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
     setCategory(state.categories[next][0] ?? "");
     setError(null);
   };
+
+  if (managing) {
+    return (
+      <BookkeepingCategoryManager
+        kind={kind}
+        onChangeKind={switchKind}
+        onBack={() => setManaging(false)}
+      />
+    );
+  }
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -70,7 +85,7 @@ export function BookkeepingPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
   };
 
   return (
-    <section className="bookkeeping-panel" aria-label={t.title} data-open={isOpen || undefined}>
+    <section className="bookkeeping-panel" aria-label={t.title} data-open={isOpen || undefined} data-select-viewport>
       <div className="bookkeeping-panel__card bookkeeping-panel__summary">
         <div className="bookkeeping-panel__stat">
           <span className="bookkeeping-panel__stat-label">{t.todayExpense}</span>
@@ -126,20 +141,27 @@ export function BookkeepingPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
               if (error) setError(null);
             }}
           />
-          <select
-            className="bookkeeping-panel__select"
-            aria-label={t.category}
-            value={selectedCategory}
-            disabled={!hasCategories}
-            onChange={(event) => {
-              setCategory(event.target.value);
-              if (error) setError(null);
-            }}
+          <div className="bookkeeping-panel__category">
+            <SelectControl
+              value={selectedCategory}
+              options={categoryOptions}
+              ariaLabel={t.category}
+              disabled={!hasCategories}
+              onChange={(value) => {
+                setCategory(value);
+                if (error) setError(null);
+              }}
+            />
+          </div>
+          <button
+            type="button"
+            className="bookkeeping-panel__manage"
+            aria-label={t.manageCategories}
+            title={t.manageCategories}
+            onClick={() => setManaging(true)}
           >
-            {categories.map((item) => (
-              <option key={item} value={item}>{item}</option>
-            ))}
-          </select>
+            <SquarePen size={14} strokeWidth={2.2} aria-hidden="true" />
+          </button>
         </div>
         <div className="bookkeeping-panel__form-row">
           <input
