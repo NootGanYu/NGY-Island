@@ -33,7 +33,8 @@ function check(ok: boolean, label: string) {
   results.push((ok ? "PASS " : "FAIL ") + label);
 }
 async function until(ready: () => boolean, label: string) {
-  for (let attempt = 0; attempt < 100; attempt++) {
+  const deadline = performance.now() + 10000;
+  while (performance.now() < deadline) {
     if (ready()) return;
     await tick();
   }
@@ -77,13 +78,16 @@ async function run(peer: Document) {
   await click(".projects-header__actions button:last-child");
   await click(rows + " " + actions + " button:last-child", peer);
   await click(".projects-settings__confirm button", peer);
-  check(state().items.length === 0 && !!fixture.querySelector(".projects-item"), `Delayed island still has deleted item (${state().items.length}, ${fixture.querySelectorAll(".projects-item").length})`);
+  // Wait for the peer write while keeping this window’s React snapshot stale.
+  await until(() => state().items.length === 0, "Peer deletion not visible in shared storage");
+  check(!!fixture.querySelector(".projects-item"), "Delayed island still displays the deleted item");
   await click(tab("B"));
   check(state().items.length === 0, "Switching after peer deletion does not resurrect an item");
   check(!fixture.querySelector(".projects-confirm"), "No stale delete confirmation after switching");
   const itemForm = group + " .projects-settings__form";
   type(get(itemForm + " input", peer), "Added");
   await click(itemForm + " button", peer);
+  await until(() => state().items.some((item) => item.title === "Added"), "Peer creation not visible in shared storage");
   await click(tab("A"));
   check(state().items.some((item) => item.title === "Added"), "Switching after peer creation preserves new item");
   await click(tab("B"));
@@ -116,7 +120,8 @@ async function run(peer: Document) {
   unblock();
   check(!!peer.querySelector(editor) && localStorage.getItem(key) === original, "Failed import preserves drafts and data");
   await click(prompt + " button", peer);
-  await until(() => state().projects[0].name === "Imported", "Import did not commit");
+  await until(() => state().projects[0].name === "Imported" &&
+    peer.querySelector("[role=status]")?.textContent === t.settings.importSuccess, "Import did not commit");
   await until(() => !fixture.querySelector(".projects-form"), "Island draft from before import was not cleared");
   check(!peer.querySelector(editor) && !peer.querySelector(group + " .projects-settings__form input[value=A]") &&
     peer.querySelector(".projects-settings__item-title")?.textContent === "Imported item" &&
@@ -125,6 +130,7 @@ async function run(peer: Document) {
   await click(group + " .settings-group__header button", peer);
   type(get(group + " .projects-settings__form input", peer), "Renamed");
   await click(group + " .projects-settings__form button", peer);
+  await until(() => state().projects[0].name === "Renamed", "Peer rename not committed");
   await click(".projects-form button[type=submit]");
   check(state().projects[0].name === "Renamed" && get(".projects-form [role=alert]").textContent === t.errors.conflict,
     "An older editor cannot overwrite a concurrent rename");
@@ -171,6 +177,46 @@ async function run(peer: Document) {
   }
   reset();
   await until(() => !!fixture.querySelector(".projects-item") && !!peer.querySelector(rows), "Reset after IME");
+  const label = (selector: string, scope: ParentNode = fixture) => get(selector, scope).getAttribute("aria-label");
+  check(label(".projects-item__check")?.includes("Original") === true &&
+    label(".projects-settings__check", peer)?.includes("Original") === true, "Both checkbox names identify the item");
+  const html = document.documentElement;
+  html.dataset.theme = "light";
+  peer.documentElement.dataset.theme = "light";
+  html.style.setProperty("--island-font-scale", "1.2");
+  await click(importFile, peer);
+  check(getComputedStyle(get(".projects-panel__card")).backgroundColor === "rgba(24, 24, 32, 0.06)" &&
+    getComputedStyle(get(".projects-switcher__count")).backgroundColor === "rgba(24, 24, 32, 0.08)" &&
+    getComputedStyle(get(".projects-item")).backgroundColor === "rgba(24, 24, 32, 0.04)" &&
+    getComputedStyle(get(prompt, peer)).backgroundColor === "rgba(24, 24, 32, 0.06)", "Light surfaces follow host overlay tokens");
+  check(getComputedStyle(get(".projects-switcher__count")).fontSize === "13.2px", "Badges follow 120% island type");
+  await click(prompt + " button:last-child", peer);
+  const long = structuredClone(initial);
+  long.projects[0].name = "窄窗口".repeat(80);
+  long.items[0].title = "长事项".repeat(80);
+  localStorage.setItem(key, JSON.stringify(long));
+  window.dispatchEvent(new StorageEvent("storage", { key }));
+  await until(() => get(".projects-header__name").textContent === long.projects[0].name, "Long project name");
+  const panel = get(".projects-panel");
+  check(panel.scrollWidth <= panel.clientWidth && get(".projects-switcher__count").offsetHeight <=
+    get(".projects-switcher__tab").offsetHeight, "Long titles and scaled badge fit a narrow island");
+  reset();
+  await until(() => !!fixture.querySelector(tab("B")) && get(".projects-header__name").textContent === "A", "Reset after layout");
+  delete html.dataset.theme;
+  delete peer.documentElement.dataset.theme;
+  html.style.removeProperty("--island-font-scale");
+  check(getComputedStyle(get(".projects-panel__card")).backgroundColor === "rgba(255, 255, 255, 0.06)" &&
+    getComputedStyle(get(".projects-switcher__count")).fontSize === "11px", "Dark and default scale");
+  await navigator.locks.request(key, async () => {
+    get(tab("B")).click();
+    await tick();
+    check(state().selectedProjectId === "A", "Queued selection waits for the origin lock");
+    localStorage.setItem(DISABLED_NATIVE_PLUGINS_KEY, '["projects"]');
+  });
+  await navigator.locks.request(key, () => {});
+  check(state().selectedProjectId === "A", "Queued writes are dropped when plugin is disabled");
+  localStorage.removeItem(DISABLED_NATIVE_PLUGINS_KEY);
+  await until(() => !!peer.querySelector(rows), "Settings re-enabled");
   const restoreIsland = blockWrites(window);
   await click(tab("B"));
   restoreIsland();
@@ -193,6 +239,8 @@ async function run(peer: Document) {
     fixture.querySelector(".projects-panel__empty-title")?.textContent === t.allComplete, "All completed is different from empty");
   await click(".projects-toggle");
   check(!!fixture.querySelector(".projects-item--done"), "Show completed still works");
+  check(label(".projects-item__check") === t.reopen + " - Original" &&
+    label(".projects-settings__check", peer) === t.reopen + " - Original", "Reopen labels also identify the item");
   peer.body.dataset.large = "true";
   await click(importFile, peer);
   check(peer.querySelector(transfer + " .projects-settings__error")?.textContent === t.settings.tooLarge,

@@ -40,6 +40,7 @@ export function ProjectsSettingsProject({
   return (
     <SettingsGroup
       title={project.name}
+      searchAnchor={`project:${project.id}`}
       action={
         <div className="projects-settings__actions">
           <SettingsLinkButton onClick={() => { setConfirmDelete(false); setEditing(project); }}>{t.edit}</SettingsLinkButton>

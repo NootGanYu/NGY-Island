@@ -361,3 +361,14 @@ test("item index visits each item once and keeps counts independent of project a
   assert.equal(index.get("p0").remaining, 1);
   assert.deepEqual(index.get("p0").items, [items[0], items[5000]]);
 });
+
+test("disabling the last island page returns Projects to Settings", async () => {
+  const { islandPageFor } = await import("../../src/windows/island/features.ts");
+  assert.equal(islandPageFor("projects", { projects: true }, false), "projects");
+  assert.equal(islandPageFor("projects", { projects: false, music: true }, false), "music");
+  assert.equal(islandPageFor("projects", { projects: false }, false), "settings");
+  assert.equal(islandPageFor("projects", { clipboard: true }, true), "settings");
+  assert.equal(islandPageFor("projects", { clipboard: true }, false), "clipboard");
+  for (const page of ["battery", "forecast"]) assert.equal(islandPageFor(page, {}, false), "settings");
+  assert.equal(islandPageFor("todo", {}, false), null);
+});

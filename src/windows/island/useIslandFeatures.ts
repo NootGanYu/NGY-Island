@@ -139,7 +139,6 @@ export function useIslandFeatures({
   useEffect(() => {
     const next = islandPageFor(page, features, settings.clipboardDetached);
     if (next && next !== page) setPage(next);
-    else if (!next && (page === "battery" || page === "forecast")) setPage("settings");
   }, [features, page, setPage, settings.clipboardDetached]);
 
   useEffect(() => {

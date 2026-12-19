@@ -71,7 +71,7 @@ export function ProjectItemRow({ item }: { item: ProjectItem }) {
         className="projects-item__check"
         type="checkbox"
         checked={done}
-        aria-label={done ? t.reopen : t.markDone}
+        aria-label={`${done ? t.reopen : t.markDone} - ${item.title}`}
         title={done ? t.reopen : t.markDone}
         onChange={toggleDone}
       />

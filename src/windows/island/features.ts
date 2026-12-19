@@ -138,7 +138,9 @@ export function resolveIslandPage(page: IslandPage, features: IslandFeatures): I
  * window again and the island could never reach another page.
  */
 export function islandPageFor(page: IslandPage, features: IslandFeatures, clipboardDetached: boolean): IslandPage | null {
-  return resolveIslandPage(page, clipboardDetached ? { ...features, clipboard: false } : features);
+  const next = resolveIslandPage(page, clipboardDetached ? { ...features, clipboard: false } : features);
+  if (!next && (page === "battery" || page === "forecast" || page === "projects")) return "settings";
+  return next;
 }
 
 /** `source` when it is on, otherwise the first message source that is (or `source` if none). */
