@@ -324,15 +324,33 @@ export function setItemStatus(
   return { ok: true, value: updated, state: replaceItem(state, index, updated) };
 }
 
-export function toggleItemDone(
+/** A stale or cross-project selection must never result in a partial delete. */
+export function deleteSelectedItems(
   state: ProjectsState,
-  id: string,
-  now = Date.now(),
-): ProjectsMutationResult<ProjectItem> {
-  const current = state.items.find((item) => item.id === id);
-  if (!current) return { ok: false, error: "itemNotFound" };
-  const nextStatus: ProjectItemStatus = current.status === "done"
-    ? current.previousStatus ?? "todo"
-    : "done";
-  return setItemStatus(state, id, nextStatus, now);
+  projectId: string,
+  selected: readonly ProjectItem[],
+): ProjectsMutationResult {
+  const expected = new Map(selected.map((item) => [item.id, item]));
+  if (!expected.size || expected.size !== selected.length) return { ok: false, error: "conflict" };
+  const items: ProjectItem[] = [];
+  for (const item of state.items) {
+    const original = expected.get(item.id);
+    if (!original) {
+      items.push(item);
+    } else {
+      if (item.projectId !== projectId || !sameProjectItem(item, original)) return { ok: false, error: "conflict" };
+      expected.delete(item.id);
+    }
+  }
+  if (expected.size) return { ok: false, error: "itemNotFound" };
+  return { ok: true, state: { ...state, items } };
+}
+
+export function sameProjectItem(a: ProjectItem, b: ProjectItem) {
+  // Timestamps alone are insufficient for edits within the same millisecond.
+  return a === b || (
+    a.id === b.id && a.projectId === b.projectId && a.title === b.title && a.note === b.note
+    && a.status === b.status && a.previousStatus === b.previousStatus && a.createdAt === b.createdAt
+    && a.updatedAt === b.updatedAt && a.completedAt === b.completedAt
+  );
 }

@@ -4,9 +4,11 @@ import { useTranslation } from "../../i18n";
 import { AddItemForm } from "./AddItemForm.tsx";
 import { ProjectHeader } from "./ProjectHeader.tsx";
 import { ProjectItemRow } from "./ProjectItemRow.tsx";
+import { ProjectSelectionActions } from "./ProjectSelectionActions.tsx";
 import { ITEM_FILTERS, indexProjectItems, itemsByFilter, resolveSelectedProject, sortProjects } from "./model.ts";
 import { loadProjectFilters, saveProjectFilters } from "./storage.ts";
 import { useProjects } from "./useProjects.ts";
+import { useProjectItemSelection } from "./useProjectItemSelection.ts";
 import type { Project, ProjectItem, ProjectItemFilter, ProjectsState } from "./types.ts";
 import "./ProjectsPanel.css";
 
@@ -66,6 +68,7 @@ function ProjectView({ projects, selected, counts, items, isOpen, preferredFilte
   const revealAdded = useRef(false);
   const lists = useMemo(() => itemsByFilter(items ?? []), [items]);
   const visible = lists[filter];
+  const selection = useProjectItemSelection(selected?.id, visible);
   const total = lists.all.length;
   const completed = lists.done.length;
   const progress = t.progress(completed, total);
@@ -80,7 +83,7 @@ function ProjectView({ projects, selected, counts, items, isOpen, preferredFilte
     const right = left + button.offsetWidth;
     if (left < strip.scrollLeft) strip.scrollLeft = left;
     else if (right > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = right - strip.clientWidth;
-  }, [filter, isOpen]);
+  }, [filter, isOpen, selection.confirming, selection.count]);
 
   useLayoutEffect(() => {
     const list = viewport.current;
@@ -90,6 +93,7 @@ function ProjectView({ projects, selected, counts, items, isOpen, preferredFilte
   }, [adding, visible]);
 
   const handleAdded = () => {
+    selection.clear();
     revealAdded.current = true;
     // Revealing the newly created to-do must not overwrite a manually chosen filter.
     setShowNewItem(preferredFilter !== "todo" && preferredFilter !== "all");
@@ -98,6 +102,7 @@ function ProjectView({ projects, selected, counts, items, isOpen, preferredFilte
 
   const chooseFilter = (status: ProjectItemFilter) => {
     if (filter === status && !showNewItem) return;
+    selection.clear();
     if (viewport.current) viewport.current.scrollTop = 0;
     setShowNewItem(false);
     onFilterChange(status);
@@ -118,6 +123,7 @@ function ProjectView({ projects, selected, counts, items, isOpen, preferredFilte
               <span>{completed} / {total}</span>
             </div>
             <button type="button" ref={opener} className="projects-button projects-button--primary projects-add-trigger"
+              disabled={selection.confirming || selection.busy}
               aria-haspopup="dialog" aria-label={t.addItem} title={t.addItem} onClick={() => setAdding(true)}>
               <Plus size={15} strokeWidth={2.3} aria-hidden="true" />
               <span>{t.addItem}</span>
@@ -125,18 +131,26 @@ function ProjectView({ projects, selected, counts, items, isOpen, preferredFilte
           </div>
         )}
         {selected && (
-          <div className="projects-filters" role="group" aria-label={t.filterLabel}>
-            {ITEM_FILTERS.map((status) => (
-              <button key={status} type="button" className="projects-filter" data-status={status}
-                ref={filter === status ? activeFilter : undefined}
-                aria-pressed={filter === status} onClick={() => chooseFilter(status)}>
-                {status === "all" ? t.all : t.statuses[status]}
-                <span>{lists[status].length}</span>
-              </button>
-            ))}
+          <div className="projects-panel__filter-bar">
+            {selection.confirming ? (
+              <span className="projects-panel__warning" role="alert">{t.deleteSelectedWarning(selection.count)}</span>
+            ) : (
+              <div className="projects-filters" role="group" aria-label={t.filterLabel}>
+                {ITEM_FILTERS.map((status) => (
+                  <button key={status} type="button" className="projects-filter" data-status={status}
+                    ref={filter === status ? activeFilter : undefined}
+                    aria-pressed={filter === status} onClick={() => chooseFilter(status)}>
+                    {status === "all" ? t.all : t.statuses[status]}
+                    <span>{lists[status].length}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <ProjectSelectionActions selection={selection} />
           </div>
         )}
-        <div ref={viewport} className="projects-panel__items" data-select-viewport>
+        {selection.error && <p className="projects-error" role="alert">{selection.error}</p>}
+        <div ref={viewport} className="projects-panel__items" data-select-viewport inert={selection.confirming || selection.busy}>
           {!visible.length ? (
             <div className="projects-panel__empty">
               <EmptyIcon size={26} strokeWidth={1.6} aria-hidden="true" />
@@ -145,7 +159,7 @@ function ProjectView({ projects, selected, counts, items, isOpen, preferredFilte
             </div>
           ) : (
             <ul className="projects-item-list">
-              {visible.map((item) => <ProjectItemRow key={item.id} item={item} />)}
+              {visible.map((item) => <ProjectItemRow key={item.id} {...selection.row(item)} />)}
             </ul>
           )}
         </div>

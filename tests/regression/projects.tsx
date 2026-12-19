@@ -1,3 +1,4 @@
+import { checkProjectSelection } from "./projectItemSelection";
 import { barPageClass, PAGE_ICONS } from "../../src/features/appearance/pageIcons";
 import { IslandPageButton } from "../../src/windows/island/IslandPageButton";
 import "../../src/windows/island/IslandHeader.css";
@@ -200,6 +201,7 @@ async function run(peer: Document) {
   check(selectedFilter("verify"), "Clearing A leaves B unchanged");
   await click(tab("Renamed"));
   check(selectedFilter("all"), "An explicit All selection is remembered");
+  await checkProjectSelection(fixture, peer, click, check, until);
   reset();
   await until(() => peer.querySelector(".projects-settings__item-title")?.textContent === "Original", "Reset after writes");
   await click(".settings-group:first-child .settings-group__header button", peer);
@@ -313,6 +315,9 @@ async function run(peer: Document) {
     get(filter("verify") + " span").textContent === "1", "The row menu updates the item and filter count");
   await click(filter("verify"));
   await click(".projects-item__check");
+  check(state().items[0].status === "verify", "Selecting an item keeps its status");
+  await click(statusButton);
+  await click('.projects-status [data-value="done"]');
   check(!fixture.querySelector(".projects-item") && get(".projects-panel__empty-title").textContent ===
     t.noMatchingItems(t.statuses.verify) && get('[role="progressbar"]').getAttribute("aria-valuenow") === "1",
     "Completing the last matching item clears the filtered list while keeping project progress");
@@ -321,8 +326,8 @@ async function run(peer: Document) {
   await click(filter("all"));
   check(!!fixture.querySelector(".projects-item--done") && !fixture.querySelector(".projects-group"),
     "All includes completed items in one flat list");
-  check(label(".projects-item__check") === t.reopen + " - Original" &&
-    label(".projects-settings__check", peer) === t.reopen + " - Original", "Reopen labels also identify the item");
+  check(!fixture.querySelector(".projects-item__check:checked") && !peer.querySelector(".projects-settings__check:checked"),
+    "Done items are not preselected for deletion");
   peer.body.dataset.large = "true";
   await click(importFile, peer);
   check(peer.querySelector(transfer + " .projects-settings__error")?.textContent === t.settings.tooLarge,

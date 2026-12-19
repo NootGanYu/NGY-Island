@@ -130,6 +130,10 @@
   text-decoration: line-through;
 }
 
+.projects-settings__item[data-selected] .projects-settings__item-title {
+  color: var(--color-accent);
+}
+
 .projects-settings__item-tail {
   display: flex;
   align-items: center;

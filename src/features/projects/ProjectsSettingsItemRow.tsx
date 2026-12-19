@@ -5,26 +5,20 @@ import { useTranslation } from "../../i18n";
 import { projectsErrorMessage } from "./errorText.ts";
 import { ITEM_STATUSES } from "./model.ts";
 import { ProjectsSettingsItemEditor } from "./ProjectsSettingsItemEditor.tsx";
-import type { ProjectItem, ProjectItemStatus } from "./types.ts";
+import type { ProjectItemStatus } from "./types.ts";
+import type { ProjectItemSelectionProps } from "./useProjectItemSelection.ts";
 import {
   deleteProjectItemMutation,
   setProjectItemStatusMutation,
-  toggleProjectItemDoneMutation,
 } from "./useProjects.ts";
 
-/** One item in the settings page: toggle done, change status, edit inline or delete confirmed. */
-export function ProjectsSettingsItemRow({ item }: { item: ProjectItem }) {
+/** One item in the settings page: select for deletion, change status, edit inline or delete confirmed. */
+export function ProjectsSettingsItemRow({ item, checked, onSelect }: ProjectItemSelectionProps) {
   const t = useTranslation().projects;
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const done = item.status === "done";
-
-  const toggleDone = async () => {
-    const result = await toggleProjectItemDoneMutation(item);
-    if (!result.ok) setError(projectsErrorMessage(result.error, t.errors));
-    else setError(null);
-  };
 
   const changeStatus = async (status: ProjectItemStatus) => {
     const result = await setProjectItemStatusMutation(item, status);
@@ -68,14 +62,14 @@ export function ProjectsSettingsItemRow({ item }: { item: ProjectItem }) {
   }
 
   return (
-    <li className={`projects-settings__item${done ? " projects-settings__item--done" : ""}`}>
+    <li data-selected={checked || undefined} className={`projects-settings__item${done ? " projects-settings__item--done" : ""}`}>
       <div className="projects-settings__item-main">
         <input
           className="projects-settings__check"
           type="checkbox"
-          checked={done}
-          aria-label={`${done ? t.reopen : t.markDone} - ${item.title}`}
-          onChange={toggleDone}
+          checked={checked}
+          aria-label={`${t.selectItem} - ${item.title}`}
+          onChange={(event) => onSelect(item, event.currentTarget.checked)}
         />
         <div className="projects-settings__item-text">
           <span className="projects-settings__item-title" title={item.title}>{item.title}</span>
@@ -89,8 +83,8 @@ export function ProjectsSettingsItemRow({ item }: { item: ProjectItem }) {
             onChange={(value) => changeStatus(value as ProjectItemStatus)}
           />
           <div className="projects-settings__actions">
-            <SettingsLinkButton onClick={() => { setEditing(true); setError(null); }}>{t.edit}</SettingsLinkButton>
-            <SettingsLinkButton tone="danger" onClick={() => { setConfirmDelete(true); setError(null); }}>{t.delete}</SettingsLinkButton>
+            <SettingsLinkButton onClick={() => { if (checked) onSelect(item, false); setEditing(true); setError(null); }}>{t.edit}</SettingsLinkButton>
+            <SettingsLinkButton tone="danger" onClick={() => { if (checked) onSelect(item, false); setConfirmDelete(true); setError(null); }}>{t.delete}</SettingsLinkButton>
           </div>
         </div>
       </div>

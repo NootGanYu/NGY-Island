@@ -5,9 +5,9 @@ import {
   addProject,
   deleteItem,
   deleteProject,
+  deleteSelectedItems,
   setItemStatus,
   selectProject,
-  toggleItemDone,
   updateItem,
   updateProject,
 } from "./model.ts";
@@ -151,8 +151,8 @@ export function setProjectItemStatusMutation(item: ProjectItem, status: ProjectI
   return commitMutation<ProjectItem>((state) => setItemStatus(state, item.id, status), item);
 }
 
-export function toggleProjectItemDoneMutation(item: ProjectItem) {
-  return commitMutation<ProjectItem>((state) => toggleItemDone(state, item.id), item);
+export function deleteSelectedProjectItemsMutation(projectId: string, selected: readonly ProjectItem[]) {
+  return commitMutation((state) => deleteSelectedItems(state, projectId, selected));
 }
 
 export function replaceProjectsStateMutation(next: ProjectsState) {

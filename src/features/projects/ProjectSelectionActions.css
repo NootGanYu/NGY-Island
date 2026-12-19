@@ -1,0 +1,46 @@
+.projects-bulk {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.projects-bulk button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: var(--corner-md);
+  color: var(--text-2);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.projects-bulk button:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+.projects-bulk button:enabled:hover {
+  background: var(--color-white-a10);
+}
+
+.projects-bulk button.projects-bulk__danger:enabled {
+  color: var(--projects-danger, var(--color-danger));
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.projects-bulk button.projects-bulk__danger:enabled:hover {
+  background: color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.projects-bulk button:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}

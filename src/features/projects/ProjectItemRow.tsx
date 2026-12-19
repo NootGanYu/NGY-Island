@@ -4,26 +4,20 @@ import { useTranslation } from "../../i18n";
 import { projectsErrorMessage } from "./errorText.ts";
 import { ProjectStatusSelect } from "./ProjectStatusSelect.tsx";
 import { ProjectItemEditor } from "./ProjectItemEditor.tsx";
-import type { ProjectItem, ProjectItemStatus } from "./types.ts";
+import type { ProjectItemStatus } from "./types.ts";
+import type { ProjectItemSelectionProps } from "./useProjectItemSelection.ts";
 import {
   deleteProjectItemMutation,
   setProjectItemStatusMutation,
-  toggleProjectItemDoneMutation,
 } from "./useProjects.ts";
 
 /** One island item row: checkbox, title/note summary, status select, edit and delete. */
-export function ProjectItemRow({ item }: { item: ProjectItem }) {
+export function ProjectItemRow({ item, checked, onSelect }: ProjectItemSelectionProps) {
   const t = useTranslation().projects;
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const done = item.status === "done";
-
-  const toggleDone = async () => {
-    const result = await toggleProjectItemDoneMutation(item);
-    if (!result.ok) setError(projectsErrorMessage(result.error, t.errors));
-    else setError(null);
-  };
 
   const changeStatus = async (status: ProjectItemStatus) => {
     const result = await setProjectItemStatusMutation(item, status);
@@ -66,14 +60,14 @@ export function ProjectItemRow({ item }: { item: ProjectItem }) {
   }
 
   return (
-    <li className={`projects-item${done ? " projects-item--done" : ""}`}>
+    <li data-selected={checked || undefined} className={`projects-item${done ? " projects-item--done" : ""}`}>
       <input
         className="projects-item__check"
         type="checkbox"
-        checked={done}
-        aria-label={`${done ? t.reopen : t.markDone} - ${item.title}`}
-        title={done ? t.reopen : t.markDone}
-        onChange={toggleDone}
+        checked={checked}
+        aria-label={`${t.selectItem} - ${item.title}`}
+        title={t.selectItem}
+        onChange={(event) => onSelect(item, event.currentTarget.checked)}
       />
       <div className="projects-item__body">
         <span className="projects-item__title" title={item.title}>{item.title}</span>
@@ -85,7 +79,7 @@ export function ProjectItemRow({ item }: { item: ProjectItem }) {
         className="projects-icon-btn"
         aria-label={`${t.editItem} ${item.title}`}
         title={t.editItem}
-        onClick={() => { setEditing(true); setError(null); }}
+        onClick={() => { if (checked) onSelect(item, false); setEditing(true); setError(null); }}
       >
         <Pencil size={14} aria-hidden="true" />
       </button>
@@ -94,7 +88,7 @@ export function ProjectItemRow({ item }: { item: ProjectItem }) {
         className="projects-icon-btn projects-icon-btn--danger"
         aria-label={`${t.deleteItem} ${item.title}`}
         title={t.deleteItem}
-        onClick={() => { setConfirmDelete(true); setError(null); }}
+        onClick={() => { if (checked) onSelect(item, false); setConfirmDelete(true); setError(null); }}
       >
         <Trash2 size={14} aria-hidden="true" />
       </button>

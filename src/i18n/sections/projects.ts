@@ -29,8 +29,11 @@ export type ProjectsText = {
   itemNotePlaceholder: string;
   status: string;
   statuses: ProjectsStatusText;
-  markDone: string;
-  reopen: string;
+  selectItem: string;
+  clearSelection: string;
+  deleteSelected: (count: number) => string;
+  deleteSelectedWarning: (count: number) => string;
+  selectionChanged: string;
   editItem: string;
   deleteItem: string;
   deleteItemWarning: (title: string) => string;
@@ -102,8 +105,11 @@ export const zhCN: ProjectsText = {
   itemNotePlaceholder: "选填备注",
   status: "状态",
   statuses: { todo: "待办", inProgress: "进行中", verify: "验证", done: "已完成" },
-  markDone: "标记为已完成",
-  reopen: "重新打开",
+  selectItem: "选择事项",
+  clearSelection: "清空选择",
+  deleteSelected: (count) => count ? `删除所选的 ${count} 项` : "删除所选事项",
+  deleteSelectedWarning: (count) => `删除选中的 ${count} 项？`,
+  selectionChanged: "所选事项已变更，本次未删除，请重新选择。",
   editItem: "编辑事项",
   deleteItem: "删除事项",
   deleteItemWarning: (title) => `删除事项「${title}」？`,
@@ -175,8 +181,11 @@ export const en: ProjectsText = {
   itemNotePlaceholder: "Optional note",
   status: "Status",
   statuses: { todo: "To do", inProgress: "In progress", verify: "Verify", done: "Done" },
-  markDone: "Mark as done",
-  reopen: "Reopen",
+  selectItem: "Select item",
+  clearSelection: "Clear selection",
+  deleteSelected: (count) => count ? `Delete selected items (${count})` : "Delete selected items",
+  deleteSelectedWarning: (count) => `Delete selected items (${count})?`,
+  selectionChanged: "The selection changed. Nothing was deleted. Select items again.",
   editItem: "Edit item",
   deleteItem: "Delete item",
   deleteItemWarning: (title) => `Delete item "${title}"?`,
@@ -248,8 +257,11 @@ export const es: ProjectsText = {
   itemNotePlaceholder: "Nota opcional",
   status: "Estado",
   statuses: { todo: "Por hacer", inProgress: "En curso", verify: "Verificar", done: "Hecho" },
-  markDone: "Marcar como hecho",
-  reopen: "Reabrir",
+  selectItem: "Seleccionar tarea",
+  clearSelection: "Borrar selección",
+  deleteSelected: (count) => count ? `Eliminar selección (${count})` : "Eliminar tareas seleccionadas",
+  deleteSelectedWarning: (count) => `¿Eliminar la selección (${count})?`,
+  selectionChanged: "La selección cambió. No se eliminó nada. Vuelve a seleccionar las tareas.",
   editItem: "Editar tarea",
   deleteItem: "Eliminar tarea",
   deleteItemWarning: (title) => `¿Eliminar la tarea «${title}»?`,
@@ -321,8 +333,11 @@ export const ja: ProjectsText = {
   itemNotePlaceholder: "任意のメモ",
   status: "状態",
   statuses: { todo: "未着手", inProgress: "進行中", verify: "検証", done: "完了" },
-  markDone: "完了にする",
-  reopen: "再開",
+  selectItem: "項目を選択",
+  clearSelection: "選択を解除",
+  deleteSelected: (count) => count ? `選択した ${count} 件を削除` : "選択した項目を削除",
+  deleteSelectedWarning: (count) => `選択した ${count} 件を削除しますか？`,
+  selectionChanged: "選択した項目に変更があったため削除しませんでした。選び直してください。",
   editItem: "項目を編集",
   deleteItem: "項目を削除",
   deleteItemWarning: (title) => `項目「${title}」を削除しますか？`,
@@ -394,8 +409,11 @@ export const ko: ProjectsText = {
   itemNotePlaceholder: "선택 메모",
   status: "상태",
   statuses: { todo: "할 일", inProgress: "진행 중", verify: "검증", done: "완료" },
-  markDone: "완료로 표시",
-  reopen: "다시 열기",
+  selectItem: "항목 선택",
+  clearSelection: "선택 해제",
+  deleteSelected: (count) => count ? `선택한 항목 ${count}개 삭제` : "선택한 항목 삭제",
+  deleteSelectedWarning: (count) => `선택한 항목 ${count}개를 삭제할까요?`,
+  selectionChanged: "선택한 항목이 변경되어 삭제하지 않았습니다. 다시 선택해 주세요.",
   editItem: "항목 편집",
   deleteItem: "항목 삭제",
   deleteItemWarning: (title) => `항목 "${title}"을 삭제할까요?`,
