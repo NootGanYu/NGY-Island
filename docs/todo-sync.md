@@ -10,6 +10,9 @@ ngy-island 的内置待办同步：登录同一个自建账号后，Windows 与 
 - 密码使用 Argon2id（生产参数 m=19 MiB、t=2、p=1）哈希后存入服务端 SQLite；服务端不保存明文密码。
 - 登录成功后服务端返回 32 字节随机 Bearer token，只在数据库保存 SHA-256；令牌默认 180 天过期，退出登录会删除会话。
 - 客户端只把 session JSON（服务器地址、邮箱、用户 ID、令牌）保存在系统凭据库：服务 `com.ngyisland.shell.dev.todo-sync`，账户 `session`。密码与邀请码不落盘。
+- 同步关闭时，应用启动和打开设置都不会主动读取同步凭据。要找回之前登录的账号，点击「读取账号」，确认后自行开启同步。
+- 同步开启时，macOS 在后台静默读取一次钥匙串。若需要授权，同步暂停，打开「设置 → 待办 → 跨设备同步」并点击「授权并恢复」即可请求系统授权。拒绝后本次运行不会自动重试。
+- 主窗口和设置窗口共用 Rust 进程内的会话，轮询和推送会复用它。退出登录、会话失效或应用退出时清除缓存。
 - 退出登录会停止同步、删除系统凭据库会话、清理本机同步 baseline/pending，并关闭同步开关。注销时先删除本地会话、再在后台尽力通知服务端，离线也能立即退出；关闭开关或切换账号会取消在途同步且不写入结果。
 
 ## 同步模型
@@ -61,13 +64,13 @@ ngy-island 的内置待办同步：登录同一个自建账号后，Windows 与 
 
 前端封装在 `src/features/todo-sync/api.ts`，Rust 实现在 `src-tauri/src/system/todo_cloud_sync/`：
 
-- `todo_sync_status()` → `{ serverUrl, email, userId } | null`
+- `todo_sync_status({ interactive?: boolean })`（默认静默） → `{ serverUrl, email, userId } | null`
 - `todo_sync_register({ serverUrl, email, password, inviteCode })` / `todo_sync_login({ serverUrl, email, password })` → 会话信息并保存到系统凭据库
 - `todo_sync_logout()` → 尽力调用服务端登出并删除本地会话
 - `todo_sync_fetch({ sinceRevision })` → `{ changed, revision, updatedAt, data? }`（304 映射为 `changed: false`）
 - `todo_sync_push({ baseRevision, data })` → `{ status: "saved", revision, updatedAt } | { status: "conflict", revision, updatedAt, data }`
 
-错误统一为 `todo-sync:<code>`：`network`、`timeout`、`unauthorized`、`not_signed_in`、`invalid_url`、`storage`、`response`、`invalid_credentials`、`invalid_invite`、`registration_closed`、`email_taken`、`payload_too_large`、`invalid_request`、`version`、`conflict` 或 `http:<status>`（另有内部取消码 `cancelled`，不写入错误状态）。错误信息不包含密码、令牌或请求体；收到 401 会清理本地会话并通知设置窗口刷新登录态。服务器地址必须是 `https://`（仅 `localhost`/`127.0.0.1` 允许 http 用于本地开发），拒绝内嵌凭据、查询与 fragment，保留子路径；请求不跟随重定向，连接超时 5 秒、总超时 20 秒，响应上限约 4.25 MiB。
+错误统一为 `todo-sync:<code>`：`network`、`timeout`、`unauthorized`、`not_signed_in`、`invalid_url`、`storage`、`credential_access`、`response`、`invalid_credentials`、`invalid_invite`、`registration_closed`、`email_taken`、`payload_too_large`、`invalid_request`、`version`、`conflict` 或 `http:<status>`（另有内部取消码 `cancelled`，不写入错误状态）。错误信息不包含密码、令牌或请求体；收到 401 会清除对应的当前会话缓存，尝试静默删除失效凭据，并通知设置窗口刷新登录态。服务器地址必须是 `https://`（仅 `localhost`/`127.0.0.1` 允许 http 用于本地开发），拒绝内嵌凭据、查询与 fragment，保留子路径；请求不跟随重定向，连接超时 5 秒、总超时 20 秒，响应上限约 4.25 MiB。
 
 ## 服务端 API（`sync-server/`）
 

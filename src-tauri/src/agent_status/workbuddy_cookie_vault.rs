@@ -2,7 +2,7 @@
 //! when its process exits and persistent cookies before they are written to disk.
 
 use crate::legacy_migration;
-use keyring::{Entry, Error as KeyringError};
+use crate::platform::credentials::{Entry, Error as KeyringError};
 use serde::{Deserialize, Serialize};
 use tauri::webview::{
     cookie::{time::OffsetDateTime, SameSite},

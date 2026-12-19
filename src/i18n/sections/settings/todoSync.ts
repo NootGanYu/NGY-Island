@@ -14,6 +14,13 @@ export type SettingsTodoSyncText = {
   loading: string;
   account: string;
   logout: string;
+  savedAccount: string;
+  noSavedAccount: string;
+  readAccount: string;
+  syncPaused: string;
+  restoreHint: string;
+  resumeSync: string;
+  errorCredential: string;
   enableSync: string;
   enableDescription: string;
   syncNowTitle: string;
@@ -51,6 +58,13 @@ export const zhCN: SettingsTodoSyncText = {
   loading: "正在读取登录状态…",
   account: "当前账号",
   logout: "退出登录",
+  savedAccount: "已保存的账号",
+  noSavedAccount: "没有找到已保存的账号，请登录或注册。",
+  readAccount: "读取账号",
+  syncPaused: "同步已暂停",
+  restoreHint: "读取本机保存的账号可能需要系统授权。",
+  resumeSync: "授权并恢复",
+  errorCredential: "无法访问系统凭据，请检查授权后重试。",
   enableSync: "启用跨设备同步",
   enableDescription: "开启后会把本机待办、每日笔记、计划待办和归档并入当前账号，并按云端最新版本合并。",
   syncNowTitle: "立即同步",
@@ -88,6 +102,13 @@ export const en: SettingsTodoSyncText = {
   loading: "Reading sign-in state…",
   account: "Signed-in account",
   logout: "Sign out",
+  savedAccount: "Saved account",
+  noSavedAccount: "No saved account found. Sign in or register.",
+  readAccount: "Load account",
+  syncPaused: "Sync paused",
+  restoreHint: "Accessing your saved account may require system approval.",
+  resumeSync: "Authorize and resume",
+  errorCredential: "Cannot access system credentials. Check permissions and try again.",
   enableSync: "Enable cross-device sync",
   enableDescription: "Turning this on merges this computer's todos, daily notes, scheduled todos and archives into the current account using the latest cloud version.",
   syncNowTitle: "Sync now",

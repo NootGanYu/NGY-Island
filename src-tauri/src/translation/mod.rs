@@ -9,7 +9,7 @@ mod live_tests;
 use crate::clipboard_history::{parse_shortcut_binding, ShortcutBinding};
 use crate::legacy_migration;
 use arboard::Clipboard;
-use keyring::{Entry, Error as KeyringError};
+use crate::platform::credentials::{Entry, Error as KeyringError};
 use provider::{find_provider, parse_completion, Provider, ProviderKind};
 use std::sync::{
     atomic::{AtomicBool, Ordering},

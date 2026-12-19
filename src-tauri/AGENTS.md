@@ -43,7 +43,7 @@ src-tauri/src/
 ├── legacy_migration/        # 原备份格式兼容、凭据和钩子的应用隔离
 ├── messenger_activation.rs
 ├── notification_diagnostics.rs
-├── platform/                # 跨平台系统适配层（macOS 唯一允许 unsafe 的地方）：macos_panel（非激活面板、刘海与多屏）、macos_hotkey（Carbon 热键）、macos_clipboard（剪贴板与辅助功能）、macos_files（原生图标与拖出）、macos_fonts（CoreText）、macos_fullscreen、startup_macos；以及 home_dir、文件对话框、文件锁、进程与凭据辅助
+├── platform/                # 跨平台系统适配层（macOS 唯一允许 unsafe 的地方）：macos_panel（非激活面板、刘海与多屏）、macos_hotkey（Carbon 热键）、macos_clipboard（剪贴板与辅助功能）、macos_files（原生图标与拖出）、macos_fonts（CoreText）、macos_fullscreen、startup_macos、credentials（协调 macOS 钥匙串静默与交互访问）；以及 home_dir、文件对话框、文件锁、进程与凭据辅助
 └── win32/                   # Win32 / COM 的安全封装，Windows 侧允许 unsafe 的地方：window（窗口查询、枚举、前台切换）、
                              # screenshot_region（长截图覆盖层挖洞与还原）、scroll_input（滚轮观察与洞内右键取消）、
                              # message_window（隐藏消息窗口与安全的窗口过程）、hotkey、clipboard、shell_hook、input、

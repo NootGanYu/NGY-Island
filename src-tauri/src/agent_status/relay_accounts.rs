@@ -2,7 +2,7 @@
 //! The whole config, including secrets, lives in Windows Credential Manager in chunks;
 //! only masked views cross the IPC boundary.
 
-use keyring::{Entry, Error as KeyringError};
+use crate::platform::credentials::{Entry, Error as KeyringError};
 use ring::digest;
 use serde::{Deserialize, Serialize};
 

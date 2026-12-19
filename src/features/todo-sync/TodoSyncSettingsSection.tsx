@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
 import { SettingsInput } from "../../components/settings/SettingsInput";
@@ -60,6 +60,10 @@ function syncErrorText(code: string, text: SettingsTodoSyncText) {
       return text.errorPayloadTooLarge;
     case "version":
       return text.errorVersion;
+    case "no_saved_account":
+      return text.noSavedAccount;
+    case "credential_access":
+      return text.errorCredential;
     case "storage":
       return text.errorStorage;
     case "conflict":
@@ -76,7 +80,8 @@ export function TodoSyncSettingsSection() {
   const t = useTranslation();
   const text = t.settings.todoSync;
   const { locale } = useLocale();
-  const [session, setSession] = useState<TodoSyncSessionInfo | null | undefined>(undefined);
+  const [session, setSession] = useState<TodoSyncSessionInfo | "unread" | "paused" | null>();
+  const sessionRequest = useRef(0);
   const [enabled, setEnabled] = useState(loadTodoSyncEnabled);
   const [state, setState] = useState<TodoSyncState>(loadTodoSyncState);
   const [serverUrl, setServerUrl] = useState(DEFAULT_TODO_SYNC_SERVER_URL);
@@ -86,42 +91,73 @@ export function TodoSyncSettingsSection() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const refreshSession = useCallback(async () => {
+  const refreshSession = useCallback(async (interactive = false) => {
+    const request = ++sessionRequest.current;
     if (!isTauri()) {
       setSession(null);
       return;
     }
+    if (!interactive && !loadTodoSyncEnabled()) {
+      setSession("unread");
+      return;
+    }
     try {
-      setSession(await todoSyncStatus());
+      const next = await todoSyncStatus(interactive);
+      if (request !== sessionRequest.current) return;
+      setSession(next);
+      if (interactive && next) signalTodoSyncSessionChanged();
+      if (interactive && !next) setActionError("todo-sync:no_saved_account");
     } catch {
-      setSession(null);
+      if (request !== sessionRequest.current) return;
+      setSession("paused");
+      if (interactive) setActionError("todo-sync:credential_access");
     }
   }, []);
 
   useEffect(() => {
     void refreshSession();
-  }, [refreshSession]);
-
-  useEffect(() => {
-    const reloadSetting = () => setEnabled(loadTodoSyncEnabled());
+    const reloadSetting = () => {
+      const next = loadTodoSyncEnabled();
+      setEnabled(next);
+      if (next) {
+        void refreshSession();
+      } else {
+        sessionRequest.current += 1;
+        setSession((value) => (value === undefined || value === "paused") ? "unread" : value);
+      }
+    };
     const reloadState = () => setState(loadTodoSyncState());
-    const reloadSession = () => void refreshSession();
+    const reloadSession = () => {
+      if (loadTodoSyncEnabled()) void refreshSession();
+    };
     const onStorage = (event: StorageEvent) => {
       if (event.key === null || event.key === TODO_SYNC_SETTING_KEY) reloadSetting();
       if (event.key === null || event.key === TODO_SYNC_STATE_KEY) reloadState();
-      if (event.key === null || event.key === TODO_SYNC_SESSION_KEY) reloadSession();
+      if (event.key === null || event.key === TODO_SYNC_SESSION_KEY) void refreshSession();
     };
     window.addEventListener(TODO_SYNC_SETTING_CHANGED_EVENT, reloadSetting);
     window.addEventListener(TODO_SYNC_STATE_CHANGED_EVENT, reloadState);
     window.addEventListener(TODO_SYNC_SESSION_EVENT, reloadSession);
     window.addEventListener("storage", onStorage);
     return () => {
+      sessionRequest.current += 1;
       window.removeEventListener(TODO_SYNC_SETTING_CHANGED_EVENT, reloadSetting);
       window.removeEventListener(TODO_SYNC_STATE_CHANGED_EVENT, reloadState);
       window.removeEventListener(TODO_SYNC_SESSION_EVENT, reloadSession);
       window.removeEventListener("storage", onStorage);
     };
   }, [refreshSession]);
+
+  const restore = async () => {
+    if (busy) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      await refreshSession(true);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const authenticate = async (mode: "login" | "register") => {
     if (busy) return;
@@ -131,8 +167,10 @@ export function TodoSyncSettingsSection() {
       const next = mode === "login"
         ? await todoSyncLogin(serverUrl, email, password)
         : await todoSyncRegister(serverUrl, email, password, inviteCode);
+      sessionRequest.current += 1;
       setSession(next);
       setPassword("");
+      setInviteCode("");
       signalTodoSyncSessionChanged();
     } catch (error) {
       setActionError(errorCodeOf(error));
@@ -165,10 +203,13 @@ export function TodoSyncSettingsSection() {
   };
 
   const toggleEnabled = (next: boolean) => {
-    if (saveTodoSyncEnabled(next)) setEnabled(next);
+    if (saveTodoSyncEnabled(next)) {
+      setEnabled(next);
+      setActionError(null);
+    }
   };
 
-  const visibleError = actionError ?? (state.status === "error" ? state.errorCode : null);
+  const visibleError = actionError ?? (enabled && session !== "paused" && state.status === "error" ? state.errorCode : null);
   const timeFormat = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" });
   const statusText = state.status === "syncing"
     ? text.syncing
@@ -176,12 +217,48 @@ export function TodoSyncSettingsSection() {
       ? `${text.lastSynced} ${timeFormat.format(new Date(state.lastSyncedAt))}`
       : text.neverSynced;
 
+  const syncToggle = (
+    <SettingsToggleRow
+      title={text.enableSync}
+      description={text.enableDescription}
+      checked={enabled}
+      disabled={busy}
+      onChange={toggleEnabled}
+    />
+  );
+
   return (
     <div className="todo-sync-panel">
       <SettingsGroup title={text.title}>
+        {session === "paused" || session === "unread" ? (
+          <SettingsRow
+            title={session === "paused" && enabled ? text.syncPaused : text.savedAccount}
+            description={session === "paused" ? text.restoreHint : undefined}
+            control={
+              <SettingsLinkButton onClick={() => void restore()} disabled={busy}>
+                {enabled ? text.resumeSync : text.readAccount}
+              </SettingsLinkButton>
+            }
+          />
+        ) : null}
         {session === undefined ? (
           <SettingsRow title={text.loading} />
-        ) : session === null ? (
+        ) : session === "paused" ? (
+          <>
+            {enabled ? syncToggle : null}
+            <SettingsRow
+              title={text.accountActions}
+              control={
+                <SettingsLinkButton disabled={busy} onClick={() => {
+                  setSession(null);
+                  setActionError(null);
+                }}>
+                  {text.login}
+                </SettingsLinkButton>
+              }
+            />
+          </>
+        ) : session === null || session === "unread" ? (
           <>
             <p className="todo-sync-description">{text.description}</p>
             <SettingsRow title={text.serverUrl} labelFor="todo-sync-server">
@@ -257,12 +334,7 @@ export function TodoSyncSettingsSection() {
                 </SettingsLinkButton>
               }
             />
-            <SettingsToggleRow
-              title={text.enableSync}
-              description={text.enableDescription}
-              checked={enabled}
-              onChange={toggleEnabled}
-            />
+            {syncToggle}
             <SettingsRow
               title={text.syncNowTitle}
               description={<span role="status">{statusText}</span>}

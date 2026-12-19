@@ -22,8 +22,8 @@ export type TodoSyncPushResult = {
   data?: unknown;
 };
 
-export function todoSyncStatus() {
-  return invoke<TodoSyncSessionInfo | null>("todo_sync_status");
+export function todoSyncStatus(interactive = false) {
+  return invoke<TodoSyncSessionInfo | null>("todo_sync_status", { interactive });
 }
 
 export function todoSyncRegister(

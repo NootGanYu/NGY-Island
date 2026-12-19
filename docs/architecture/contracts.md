@@ -14,13 +14,13 @@ macOS 双端适配（2026-12-16）：新增 `get_platform_capabilities()`，返�
 
 Tauri 命令（Rust `system/todo_cloud_sync/`，前端 `features/todo-sync/api.ts`）：
 
-- `todo_sync_status()` → `{ serverUrl, email, userId } | null`。
+- `todo_sync_status({ interactive?: boolean })` → `{ serverUrl, email, userId } | null`。默认静默，只有用户主动读取已保存的账号或恢复同步时才传 `true`。读取失败返回 `todo-sync:credential_access`，本次运行中暂停自动重试。
 - `todo_sync_register({ serverUrl, email, password, inviteCode })` / `todo_sync_login({ serverUrl, email, password })` → 上述会话信息；只在系统凭据库 service `com.ngyisland.shell.dev.todo-sync`、账户 `session` 保存 `{ serverUrl, email, userId, token }`，密码与邀请码不落盘。
 - `todo_sync_logout()` → 先删除本地会话，再在后台尽力调用服务端登出。
 - `todo_sync_fetch({ sinceRevision })` → `{ changed, revision, updatedAt, data? }`；304 映射为 `changed: false`。
 - `todo_sync_push({ baseRevision, data })` → `{ status: "saved", revision, updatedAt } | { status: "conflict", revision, updatedAt, data }`。
-- 错误为 `todo-sync:<code>`（`network`/`timeout`/`unauthorized`/`not_signed_in`/`invalid_url`/`storage`/`response`/`invalid_credentials`/`invalid_invite`/`registration_closed`/`email_taken`/`payload_too_large`/`invalid_request`/`version`/`conflict`/`http:<status>`，内部取消码 `cancelled` 不写入错误状态）。服务器地址仅接受 `https://`（`localhost`/`127.0.0.1` 允许 http 供本地开发），拒绝内嵌凭据/查询/fragment，保留子路径；不跟随重定向；连接超时 5s、总超时 20s、响应约 ≤4.25 MiB。
-- 退出登录先清本地会话与同步 baseline/pending 并关闭同步，再在后台尽力通知服务端；关闭开关或切换账号会取消在途同步。收到 401 清理会话并广播登录态变化；应用远端前同步写入 localStorage，失败则保留 pending 且不推进 baseline。
+- 错误为 `todo-sync:<code>`（`network`/`timeout`/`unauthorized`/`not_signed_in`/`invalid_url`/`storage`/`credential_access`/`response`/`invalid_credentials`/`invalid_invite`/`registration_closed`/`email_taken`/`payload_too_large`/`invalid_request`/`version`/`conflict`/`http:<status>`，内部取消码 `cancelled` 不写入错误状态）。服务器地址仅接受 `https://`（`localhost`/`127.0.0.1` 允许 http 供本地开发），拒绝内嵌凭据/查询/fragment，保留子路径；不跟随重定向；连接超时 5s、总超时 20s、响应约 ≤4.25 MiB。
+- 退出登录先清本地会话与同步 baseline/pending 并关闭同步，再在后台尽力通知服务端；关闭开关或切换账号会取消在途同步。收到 401 只清理请求对应的当前会话并广播登录态变化，系统凭据在后台尝试静默删除；应用远端前同步写入 localStorage，失败则保留 pending 且不推进 baseline。
 
 新增 localStorage key（不改变既有待办 key 与格式）：`fly-island-todo-sync`（`"true"` 开启）、`fly-island-todo-sync-state`（`{ status, lastSyncedAt, errorCode, conflicted? }`）、`fly-island-todo-sync-baseline`（`{ accountKey, revision, snapshot }`）、`fly-island-todo-sync-pending`（应用远端前的恢复日志）、`fly-island-todo-sync-future`（晚于本机今天的日期文档）、`fly-island-todo-sync-tombstones`（本机记录的计划待办墓碑 id 数组）、`fly-island-todo-sync-request`（手动同步 nonce）、`fly-island-todo-sync-session`（登录态变化 nonce）。事件：`fly-island-todo-sync-changed`、`fly-island-todo-sync-state-changed`、`fly-island-todo-sync-requested`、`fly-island-todo-sync-session-changed`；同机跨窗口继续依赖 `storage` 事件。
 

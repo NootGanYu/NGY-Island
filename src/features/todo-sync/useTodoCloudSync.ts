@@ -67,6 +67,7 @@ export function useTodoCloudSync(options: TodoCloudSyncOptions) {
   const syncNowRef = useRef<(() => Promise<void>) | null>(null);
   const wasActiveRef = useRef(false);
   const epochRef = useRef(0);
+  const sessionRequest = useRef(0);
   const lastAccountRef = useRef<string | null | undefined>(undefined);
 
   const cancelInFlight = useCallback(() => {
@@ -79,13 +80,14 @@ export function useTodoCloudSync(options: TodoCloudSyncOptions) {
   }, []);
 
   const refreshSession = useCallback(async () => {
-    if (!isTauri()) {
+    const request = ++sessionRequest.current;
+    if (!enabledRef.current || !isTauri()) {
       if (mountedRef.current) setSession(null);
       return;
     }
     try {
       const next = await todoSyncStatus();
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || request !== sessionRequest.current || !enabledRef.current) return;
       const nextKey = next ? accountKeyFor(next.serverUrl, next.userId) : null;
       if (lastAccountRef.current !== undefined && lastAccountRef.current !== nextKey) {
         cancelInFlight();
@@ -97,8 +99,9 @@ export function useTodoCloudSync(options: TodoCloudSyncOptions) {
       lastAccountRef.current = nextKey;
       setSession(next);
     } catch {
-      if (mountedRef.current) {
-        lastAccountRef.current = null;
+      if (mountedRef.current && request === sessionRequest.current) {
+        cancelInFlight();
+        lastAccountRef.current = undefined;
         setSession(null);
       }
     }
@@ -116,6 +119,7 @@ export function useTodoCloudSync(options: TodoCloudSyncOptions) {
       const next = loadTodoSyncEnabled();
       enabledRef.current = next;
       if (!next) {
+        sessionRequest.current += 1;
         cancelInFlight();
         lastAccountRef.current = undefined;
         setSession(null);
@@ -250,7 +254,11 @@ export function useTodoCloudSync(options: TodoCloudSyncOptions) {
           errorCode: result.errorCode,
           ...(previousState.conflicted ? { conflicted: true } : {}),
         });
-        if (result.errorCode === "todo-sync:unauthorized" || result.errorCode === "todo-sync:not_signed_in") {
+        if (
+          result.errorCode === "todo-sync:unauthorized"
+          || result.errorCode === "todo-sync:not_signed_in"
+          || result.errorCode === "todo-sync:credential_access"
+        ) {
           void refreshSession();
         }
       }
