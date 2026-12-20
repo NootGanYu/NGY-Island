@@ -125,6 +125,8 @@ WebView2 localStorage 的 `fly-island-native-plugins` 记录安装的内置插�
 
 独立签名包在 `plugins-state.json` 的可选 `external` 映射中按插件 ID 记录发布者指纹和可执行文件摘要。启动前复核清单和可执行文件。该映射和独立包安装状态不随配置导出，导入时保留本机独立包。登录会话放在系统凭据 `<id>/account-session`，退出或卸载时删除。
 
+升级时，`plugins-state.json` 的 `rollback` 映射和 `plugins/.backup-<id>` 保留已验证的旧版本，直到新进程首次握手成功。插件停用期间连续更新也保留这一恢复点。账号通知插件可在 `plugin-inbox/<id>/` 保存本机提醒进度，目录独立于安装包，卸载时由宿主清除。岛窗口在 localStorage 的 `fly-island-inbox-quiet` 记录免打扰状态（`muted`）或最近一次结束时间（Unix 毫秒），供重启后过滤延迟摘要。
+
 `plugins/<id>/` 存经索引校验的包；`.staging-<id>` / `.backup-<id>` 只用于安装事务。`plugin-logs/<id>.log` 保存有限 stderr。额度、会话和通知仅在内存，停用清空，不落盘。开发目录路径记录在注册表，卸载不会删除开发目录。
 
 豆包独立登录取得的 Cookie 也写入凭据管理器 `doubao/cookie`。旧插件自己的 `%APPDATA%/com.flyisland.app/plugins/doubao/cookie.txt` 仅在凭据保存成功后迁移并删除；不读取或修改用户日常浏览器 profile。

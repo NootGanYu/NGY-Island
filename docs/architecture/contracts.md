@@ -323,6 +323,8 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 - 索引是仅含一个条目的 JSON 数组。沿用市场索引字段，`url` 固定为 `bundle`，`platforms` 仅列当前平台。签名覆盖 ZIP 的字节数、SHA-256、插件标识、版本和兼容信息。压缩包内含根目录清单和原生可执行文件。首次安装停用，后续限同一签名者和更高的语义版本。
 - 可选 `account` 权限配套 `account-session` 类型为 `secret` 的设置。仅设置窗口调用 `plugin_account(id, operation, fields)`。子进程处理 `account` 请求，`captcha` 返回 `captchaEnabled / uuid / img`，`login` 接收 `username / password / code / uuid` 并返回只交给原生凭据存储的 `session`，`logout` 结束本机会话。失败可返回简短的 `message`，不可记录凭据。
 - 通知贡献可附加 `inbox`，包含 `status / signedIn / total / page / pages / summary / alertAt / lastSync`。页码从 1 开始，时间为 Unix 毫秒。每次 `publish` 替换当前页并保留总数。首次同步令 `alertAt` 为 0，只有更新该时间才提示摘要。翻页动作名为 `previous` 和 `next`，可选 `activity` 表示用户主动打开列表。既有通知协议继续工作。
+- 收到 `initialize.params.inboxOrigins: true` 时，插件可以在 `inbox.alertOrigin` 中提供本批仍有效事项里最新一项到达本机的时间（Unix 毫秒）。宿主按到达时间过滤免打扰期间的消息，避免限频结束后补弹。未提供该字段时沿用 `alertAt`。与旧版宿主通信时省略 `alertOrigin`。
+- 同时声明 `account` 权限和 `notifications` 贡献的插件可以从初始化设置的 `_host-inbox-dir` 取得本机专属目录。需要保留提醒进度时按账号区分记录，退出登录时清理该账号的数据。插件应兼容宿主未提供该目录的情况。
 
 ### 既有命令与市场
 

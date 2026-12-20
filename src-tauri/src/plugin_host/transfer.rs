@@ -53,7 +53,7 @@ impl PluginTransfer {
     pub(crate) fn plan(&self, root: &Path) -> Result<(Registry, Vec<String>, Vec<u8>), String> {
         self.validate()?;
         let current = storage::load(root);
-        let mut next = Registry { developer_mode: self.developer_mode, index_url: self.index_url.clone(), installed: BTreeMap::new(), external: current.external.clone() };
+        let mut next = Registry { developer_mode: self.developer_mode, index_url: self.index_url.clone(), installed: BTreeMap::new(), external: current.external.clone(), rollback: current.rollback.clone() };
         for id in current.external.keys() {
             if let Some(local) = current.installed.get(id) { next.installed.insert(id.clone(), local.clone()); }
         }

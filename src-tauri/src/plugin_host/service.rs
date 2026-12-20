@@ -66,6 +66,7 @@ impl Host {
 
     pub fn public_snapshot(&self) -> Snapshot {
         let mut snapshot = self.snapshot();
+        snapshot.registry.rollback.clear();
         snapshot.registry.installed.retain(|id, plugin| {
             (self.allows(id) || snapshot.registry.external.contains_key(id)) && (!plugin.development || self.allows_development())
         });
@@ -103,6 +104,35 @@ impl Host {
 
     pub fn start(&self, id: &str) -> Result<(), String> {
         if !self.enabled { return Ok(()); }
+        let updating = self.registry.lock().map_err(|e| e.to_string())?.rollback.contains_key(id);
+        if !updating { return self.launch(id, false); }
+        let result = self.launch(id, true);
+        let mut next = self.snapshot().registry;
+        let (old, origin) = next.rollback.remove(id).ok_or("Missing plugin restore point")?;
+        let backup = self.root.join("plugins").join(format!(".backup-{id}"));
+        if let Err(error) = result {
+            self.stop(id);
+            let directory = self.root.join("plugins").join(id);
+            let failed = self.root.join("plugins").join(format!(".staging-{id}"));
+            let enabled = old.enabled;
+            std::fs::rename(&directory, &failed).map_err(|e| e.to_string())?;
+            if let Err(e) = std::fs::rename(&backup, &directory) {
+                let _ = std::fs::rename(&failed, &directory);
+                return Err(e.to_string());
+            }
+            next.installed.insert(id.into(), old);
+            next.external.insert(id.into(), origin);
+            self.persist(next)?;
+            let _ = std::fs::remove_dir_all(failed);
+            if enabled { self.launch(id, false)?; }
+            return Err(error);
+        }
+        self.persist(next)?;
+        let _ = std::fs::remove_dir_all(backup);
+        Ok(())
+    }
+
+    fn launch(&self, id: &str, wait_for_handshake: bool) -> Result<(), String> {
         let p = self.installed_for_runtime(id)?;
         let actual = Manifest::read(&p.directory.join("fly-island-plugin.json"))?;
         if !p.development && p.directory != self.root.join("plugins").join(id) { return Err("Unsafe plugin directory".into()); }
@@ -120,7 +150,13 @@ impl Host {
             return Ok(());
         }
         let mut settings = storage::runtime_settings(&p)?;
-        let account = p.manifest.permissions.iter().any(|v| v == "account")
+        let provider = p.manifest.permissions.iter().any(|v| v == "account");
+        if provider && p.manifest.contributes.iter().any(|v| v == "notifications") {
+            let inbox = self.root.join("plugin-inbox").join(id);
+            std::fs::create_dir_all(&inbox).map_err(|e| e.to_string())?;
+            settings["_host-inbox-dir"] = json!(inbox.canonicalize().map_err(|e| e.to_string())?);
+        }
+        let account = provider
             && settings["account-session"].as_str().is_some_and(|s| !s.is_empty());
         let hosted_breaks = crate::eye_care::supports_host_windows(&p.manifest);
         if hosted_breaks { settings["_host-eye-care-windows"] = json!(true); }
@@ -129,7 +165,11 @@ impl Host {
         let live = self.live.clone();
         let app = self.app.clone();
         let key = id.to_owned();
+        let (startup, ready) = std::sync::mpsc::sync_channel(1);
         let publish = Arc::new(move |data: Contributions, status: &str| {
+            if wait_for_handshake && matches!(status, "running" | "restarting" | "failed") {
+                let _ = startup.try_send(status == "running");
+            }
             if account && status == "running" && data.inbox.as_ref().is_some_and(|v| !v.signed_in) {
                 let _ = storage::set_secret(&key, "account-session", "");
             }
@@ -151,6 +191,10 @@ impl Host {
             }
         });
         let worker = Worker::start(p.directory, p.manifest, settings, self.root.join("plugin-logs").join(format!("{id}.log")), publish);
+        if wait_for_handshake && ready.recv_timeout(std::time::Duration::from_secs(12)) != Ok(true) {
+            // Dropping the worker joins it before the old executable is put back.
+            return Err("Plugin update failed to initialize".into());
+        }
         self.workers.lock().map_err(|e| e.to_string())?.insert(id.into(), worker);
         Ok(())
     }
@@ -349,7 +393,10 @@ impl Host {
         let old = next.installed.get(id).cloned();
         let enabled = old.as_ref().is_some_and(|p| p.enabled);
         let directory = self.root.join("plugins").join(id);
-        let backup = self.root.join("plugins").join(format!(".backup-{id}"));
+        // A second disabled update must not overwrite the last verified package.
+        let pending = next.rollback.contains_key(id);
+        let replacing = fingerprint.is_some() && old.is_some();
+        let backup = self.root.join("plugins").join(if pending { format!(".replaced-{id}") } else { format!(".backup-{id}") });
         if backup.exists() { std::fs::remove_dir_all(&backup).map_err(|error| self.failure(Some(id), "plugin_install_failed", &error.to_string()))?; }
         self.stop(id);
         if directory.exists() {
@@ -364,13 +411,17 @@ impl Host {
             let mut installed = Installed { manifest, enabled, directory: directory.clone(), development: false, settings };
             if let Some(fingerprint) = fingerprint {
                 let origin = super::external::Origin::new(fingerprint, &directory, &installed.manifest)?;
+                if let (Some(prior), Some(author)) = (old.as_ref(), next.external.get(id)) {
+                    next.rollback.entry(id.into()).or_insert_with(|| (prior.clone(), author.clone()));
+                }
                 next.external.insert(id.into(), origin);
             } else {
                 super::transfer::restore_install(&self.root, &mut installed);
             }
+            let start_now = installed.enabled && !replacing;
             next.installed.insert(id.into(), installed);
             self.persist(next)?;
-            if self.snapshot().registry.installed.get(id).is_some_and(|p| p.enabled) {
+            if start_now {
                 if let Err(error) = self.start(id) {
                     self.persist(previous)?;
                     return Err(error);
@@ -384,7 +435,10 @@ impl Host {
             if enabled { let _ = self.start(id); }
             return Err(self.failure(Some(id), download::storage_code(&error, "plugin_install_failed"), &error));
         }
-        if backup.exists() { let _ = std::fs::remove_dir_all(backup); }
+        if !replacing || pending { let _ = std::fs::remove_dir_all(backup); }
+        if replacing && enabled {
+            self.start(id).map_err(|e| self.failure(Some(id), "plugin_install_failed", &e))?;
+        }
         Ok(())
     }
 
@@ -426,6 +480,7 @@ impl Host {
         if !self.available(id) { return Err("Plugin is unavailable in this build".into()); }
         let mut next = self.snapshot().registry;
         next.external.remove(id);
+        let previous = next.rollback.remove(id);
         let p = next.installed.remove(id).ok_or("Plugin not installed")?;
         if p.development && !self.allows_development() { return Err("Development plugins are disabled".into()); }
         let expected = self.root.join("plugins").join(id);
@@ -445,7 +500,16 @@ impl Host {
                 return Err(error.to_string());
             }
         }
+        let inbox = self.root.join("plugin-inbox").join(id);
+        if inbox.exists() { std::fs::remove_dir_all(inbox).map_err(|e| e.to_string())?; }
         self.persist(next)?;
+        if let Some((old, _)) = previous {
+            for s in &old.manifest.settings {
+                if s.kind == "secret" { storage::set_secret(id, &s.key, "")?; }
+            }
+            let backup = self.root.join("plugins").join(format!(".backup-{id}"));
+            if backup.exists() { std::fs::remove_dir_all(backup).map_err(|e| e.to_string())?; }
+        }
         super::transfer::forget(&self.root, id)
     }
 

@@ -8,6 +8,7 @@ import { refreshPlugins, usePlugins } from "../../features/plugins/usePlugins";
 import { importBundle, inspectBundle, pluginAccount, setPluginEnabled, uninstallPlugin,
   type AccountChallenge, type BundlePreview, type PluginInbox } from "../../features/plugins/api";
 import { useLocale, useTranslation } from "../../i18n";
+import { openStandaloneSettingsWindow } from "./api";
 import "./ExternalPlugins.css";
 
 function AccountForm({ id, inbox }: { id: string; inbox?: PluginInbox }) {
@@ -54,7 +55,7 @@ function AccountForm({ id, inbox }: { id: string; inbox?: PluginInbox }) {
 }
 
 /** Local signing identities and device accounts stay separate from the market and sync settings. */
-export function ExternalPlugins() {
+export function ExternalPlugins({ embedded = false }: { embedded?: boolean }) {
   const { registry, live } = usePlugins();
   const t = useTranslation().settings.plugins;
   const lang = useLocale().locale === "zh-CN" ? "zh-CN" : "en";
@@ -70,6 +71,13 @@ export function ExternalPlugins() {
     catch (e) { setError(String(e)); }
     finally { setBusy(false); }
   };
+  // Bundle selection and account entry are owned by the settings window.
+  if (embedded) return <section className="settings-section settings-section--list external-plugins">
+    <SettingsGroup title={t.externalTitle} action={<SettingsLinkButton disabled={busy}
+      onClick={() => void work(() => openStandaloneSettingsWindow("plugins"))}>{t.openSettings}</SettingsLinkButton>}>
+      {error && <p role="alert" className="plugins-settings__error">{error}</p>}
+    </SettingsGroup>
+  </section>;
   const open = () => void work(async () => {
     setKey("");
     setOffer(null);

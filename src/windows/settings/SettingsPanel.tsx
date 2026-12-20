@@ -169,7 +169,7 @@ export function SettingsPanel({
           onReveal={revealSetting} onOpenMarket={() => changeCategory("plugins")} />}
         {pluginPage && CustomPage && <CustomPage settings={settings} onSettingsChange={setSettings} onPreview={onPreview} liveBarState={liveBarState} />}
         {pluginPage && <PluginPageGroups page={pluginPage.category} />}
-        {entry === "plugins" && <PluginsSettingsPage settings={settings} onSettingsChange={setSettings} onOpenSettings={openPluginSettings}>
+        {entry === "plugins" && <PluginsSettingsPage embedded={!standalone} settings={settings} onSettingsChange={setSettings} onOpenSettings={openPluginSettings}>
           {!indexing && <BasicPluginCards settings={settings} onSettingsChange={updateFeatureSettings}
             qq={qqNotifications} wechat={wechatReminders} onOpen={setCategory} />}
         </PluginsSettingsPage>}

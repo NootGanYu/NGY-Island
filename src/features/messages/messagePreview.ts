@@ -19,6 +19,7 @@ export type MessagePreview = {
   wechatMessageId?: string;
   telegramId?: string;
   otpCode?: string | null;
+  inboxPluginId?: string;
   pluginReceipt?: { pluginId: string; action: string };
 };
 

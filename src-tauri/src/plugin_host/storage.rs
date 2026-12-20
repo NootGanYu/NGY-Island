@@ -15,6 +15,9 @@ pub struct Registry {
     pub installed: BTreeMap<String, Installed>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub external: BTreeMap<String, super::external::Origin>,
+    /// Private restore point until a replacement completes its first API handshake.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub rollback: BTreeMap<String, (Installed, super::external::Origin)>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -33,6 +36,9 @@ pub fn load(root: &Path) -> Registry {
     let mut registry: Registry = std::fs::read(root.join("plugins-state.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
     registry.installed.retain(|id, p| *id == p.manifest.id && p.manifest.validate().is_ok());
     registry.external.retain(|id, _| registry.installed.get(id).is_some_and(|p| !p.development));
+    registry.rollback.retain(|id, (old, _)| registry.external.contains_key(id)
+        && old.manifest.id == *id && !old.development && old.directory == root.join("plugins").join(id)
+        && old.manifest.validate().is_ok());
     for plugin in registry.installed.values_mut() {
         plugin.settings.retain(|key, value| plugin.manifest.settings.iter()
             .any(|s| s.key == *key && s.kind != "secret" && s.accepts(value)));

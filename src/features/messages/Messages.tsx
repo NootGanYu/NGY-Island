@@ -45,7 +45,9 @@ export function MessagesPanel({ qqMail, qqNotifications, wechatReminders, telegr
   const plugins = usePlugins();
   const lang = useLocale().locale === "zh-CN" ? "zh-CN" : "en";
   const inboxes = Object.entries(plugins.live).filter(([id, live]) => live.inbox && plugins.registry.installed[id]?.enabled);
-  const pluginLabel = inboxes.length === 1 ? plugins.registry.installed[inboxes[0][0]].manifest.name[lang] : t.messages.sourceLabels.plugin;
+  const ordinary = Object.entries(plugins.live).some(([id, live]) =>
+    plugins.registry.installed[id]?.enabled && live.status === "running" && !live.inbox && live.notifications.length > 0);
+  const pluginLabel = inboxes.length === 1 && !ordinary ? plugins.registry.installed[inboxes[0][0]].manifest.name[lang] : t.messages.sourceLabels.plugin;
   const count = inboxes.reduce((sum, [, live]) => sum + (live.inbox?.total ?? 0), 0);
   const source = requestedSource === "plugin" && !PLUGIN_RUNTIME_ENABLED
     ? enabledSources.wechat ? "wechat" : enabledSources.qq ? "qq" : "qqMail"

@@ -31,6 +31,9 @@ pub struct Inbox {
     pub pages: usize,
     pub summary: String,
     pub alert_at: i64,
+    /// Local arrival of the newest still-active item in this batch, before rate limiting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alert_origin: Option<i64>,
     pub last_sync: i64,
 }
 
