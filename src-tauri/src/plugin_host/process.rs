@@ -174,7 +174,7 @@ fn run(directory: &Path, manifest: &Manifest, settings: &Value, log: &Path, stop
                 if sender.send(line).is_err() { break; }
             }
         });
-        writer.try_send(json!({"jsonrpc":"2.0","id":0,"method":"initialize","params":{"apiVersion":1,"settings":settings}}).to_string()).map_err(|e| e.to_string())?;
+        writer.try_send(json!({"jsonrpc":"2.0","id":0,"method":"initialize","params":{"apiVersion":1,"settings":settings,"inboxOrigins":true}}).to_string()).map_err(|e| e.to_string())?;
         let deadline = Instant::now() + Duration::from_secs(10);
         let mut ready = false;
         let mut next_id = 1u64;

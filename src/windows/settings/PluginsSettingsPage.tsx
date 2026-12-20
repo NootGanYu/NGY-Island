@@ -18,6 +18,7 @@ import { useLocale, useTranslation } from "../../i18n";
 import { PluginDevelopmentPage } from "./PluginDevelopmentPage";
 import { PluginMarket } from "./PluginMarket";
 import type { IslandSettings } from "../../features/appearance/types";
+import { ExternalPlugins } from "./ExternalPlugins";
 import "./PluginsSettingsPage.css";
 
 type OpenSettings = (plugin: PlacedPlugin) => void;
@@ -26,13 +27,15 @@ type OpenSettings = (plugin: PlacedPlugin) => void;
  * The built-in plugin market comes first; the external data host below follows the release flag.
  * Only installing and managing happen here: a plugin's settings live on the page its catalog entry names.
  */
-export function PluginsSettingsPage({ settings, onSettingsChange, onOpenSettings, children }: {
+export function PluginsSettingsPage({ settings, onSettingsChange, onOpenSettings, children, embedded }: {
+  embedded?: boolean;
   children?: ReactNode;
   settings: IslandSettings;
   onSettingsChange: (settings: IslandSettings) => void;
   onOpenSettings: OpenSettings;
 }) {
   return <div className="plugins-page">
+    {(PLUGINS_ENABLED || PLUGIN_MARKET_ENABLED) && <ExternalPlugins embedded={embedded} />}
     {PLUGIN_MARKET_ENABLED && <PluginMarket settings={settings} onSettingsChange={onSettingsChange} onOpenSettings={onOpenSettings}>{children}</PluginMarket>}
     {(PLUGINS_ENABLED || PLUGIN_MARKET_ENABLED) && <EnabledPluginsSettingsPage onOpenSettings={onOpenSettings} />}
     {!PLUGINS_ENABLED && <PluginDevelopmentPage />}
@@ -78,8 +81,8 @@ function EnabledPluginsSettingsPage({ onOpenSettings }: { onOpenSettings: OpenSe
     }).finally(() => { if (!disposed) setCatalogLoading(false); });
     return () => { disposed = true; };
   }, [registry.developerMode, registry.indexUrl, catalogRevision]);
-  const installed = Object.values(registry.installed).filter((p) => !PLUGIN_MARKET_ENABLED || p.development
-    || !PACKAGED_MARKET_PLUGINS.some((entry) => entry.id === p.manifest.id));
+  const installed = Object.values(registry.installed).filter((p) => !registry.external?.[p.manifest.id] && (!PLUGIN_MARKET_ENABLED || p.development
+    || !PACKAGED_MARKET_PLUGINS.some((entry) => entry.id === p.manifest.id)));
   if (!PLUGINS_ENABLED && installed.length === 0) return null;
   return <section className="settings-section settings-section--list plugins-settings">
     <SettingsGroup title={t.installed} action={<SettingsLinkButton disabled={disabled} onClick={() => { void refreshCatalog(); }} >{PLUGINS_ENABLED ? t.retry : t.checkUpdate}</SettingsLinkButton>}>

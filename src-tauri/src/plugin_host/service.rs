@@ -16,7 +16,8 @@ pub struct Live { pub status: String, #[serde(flatten)] pub data: Contributions 
 pub struct Snapshot { pub registry: Registry, pub live: BTreeMap<String, Live> }
 
 pub struct Host {
-    enabled: bool,
+    pub(super) enabled: bool,
+    pub(super) pending_bundle: Mutex<Option<(PathBuf,String)>>,
     approved: Option<Vec<String>>,
     device_battery: Mutex<Option<Arc<crate::device_battery::DevicePackage>>>,
     pub root: PathBuf,
@@ -38,7 +39,7 @@ impl Host {
             storage::load(&root)
         } else { Registry::default() };
         let index_public_key = app.as_ref().map(|_| index_signature::MARKET_PUBLIC_KEY.to_owned());
-        Ok(Self { enabled, approved: None, device_battery: Mutex::new(None), root, registry: Mutex::new(registry), workers: Mutex::new(Default::default()), live: Arc::new(Mutex::new(Default::default())), operation: tokio::sync::Mutex::new(()), jobs: Jobs::new(app.clone()), limits: Default::default(), index_public_key, app })
+        Ok(Self { enabled, pending_bundle: Mutex::new(None), approved: None, device_battery: Mutex::new(None), root, registry: Mutex::new(registry), workers: Mutex::new(Default::default()), live: Arc::new(Mutex::new(Default::default())), operation: tokio::sync::Mutex::new(()), jobs: Jobs::new(app.clone()), limits: Default::default(), index_public_key, app })
     }
 
     pub fn market(root: PathBuf, app: Option<tauri::AppHandle>) -> Result<Self, String> {
@@ -59,10 +60,15 @@ impl Host {
         self.enabled && self.approved.as_ref().is_none_or(|ids| ids.iter().any(|approved| approved == id))
     }
 
+    fn available(&self, id: &str) -> bool {
+        self.allows(id) || (self.enabled && self.registry.lock().is_ok_and(|r| r.external.contains_key(id)))
+    }
+
     pub fn public_snapshot(&self) -> Snapshot {
         let mut snapshot = self.snapshot();
+        snapshot.registry.rollback.clear();
         snapshot.registry.installed.retain(|id, plugin| {
-            self.allows(id) && (!plugin.development || self.allows_development())
+            (self.allows(id) || snapshot.registry.external.contains_key(id)) && (!plugin.development || self.allows_development())
         });
         if !self.allows_development() {
             snapshot.registry.developer_mode = false;
@@ -86,8 +92,8 @@ impl Host {
 
     pub fn notify(&self) { if let Some(app) = &self.app { let _ = app.emit(EVENT, ()); } }
 
-    fn installed_for_runtime(&self, id: &str) -> Result<Installed, String> {
-        if !self.allows(id) { return Err("Plugin is unavailable in this build".into()); }
+    pub(super) fn installed_for_runtime(&self, id: &str) -> Result<Installed, String> {
+        if !self.available(id) { return Err("Plugin is unavailable in this build".into()); }
         let registry = self.registry.lock().map_err(|error| error.to_string())?;
         let p = registry.installed.get(id).ok_or("Plugin not installed")?;
         if !p.enabled || (p.development && (!self.allows_development() || !registry.developer_mode)) {
@@ -98,11 +104,43 @@ impl Host {
 
     pub fn start(&self, id: &str) -> Result<(), String> {
         if !self.enabled { return Ok(()); }
+        let updating = self.registry.lock().map_err(|e| e.to_string())?.rollback.contains_key(id);
+        if !updating { return self.launch(id, false); }
+        let result = self.launch(id, true);
+        let mut next = self.snapshot().registry;
+        let (old, origin) = next.rollback.remove(id).ok_or("Missing plugin restore point")?;
+        let backup = self.root.join("plugins").join(format!(".backup-{id}"));
+        if let Err(error) = result {
+            self.stop(id);
+            let directory = self.root.join("plugins").join(id);
+            let failed = self.root.join("plugins").join(format!(".staging-{id}"));
+            let enabled = old.enabled;
+            std::fs::rename(&directory, &failed).map_err(|e| e.to_string())?;
+            if let Err(e) = std::fs::rename(&backup, &directory) {
+                let _ = std::fs::rename(&failed, &directory);
+                return Err(e.to_string());
+            }
+            next.installed.insert(id.into(), old);
+            next.external.insert(id.into(), origin);
+            self.persist(next)?;
+            let _ = std::fs::remove_dir_all(failed);
+            if enabled { self.launch(id, false)?; }
+            return Err(error);
+        }
+        self.persist(next)?;
+        let _ = std::fs::remove_dir_all(backup);
+        Ok(())
+    }
+
+    fn launch(&self, id: &str, wait_for_handshake: bool) -> Result<(), String> {
         let p = self.installed_for_runtime(id)?;
         let actual = Manifest::read(&p.directory.join("fly-island-plugin.json"))?;
         if !p.development && p.directory != self.root.join("plugins").join(id) { return Err("Unsafe plugin directory".into()); }
         if actual.id != id || serde_json::to_value(&actual).map_err(|e| e.to_string())? != serde_json::to_value(&p.manifest).map_err(|e| e.to_string())? {
             return Err("Plugin manifest changed; reload or reinstall it".into());
+        }
+        if let Some(origin) = self.snapshot().registry.external.get(id) {
+            origin.check_executable(&p.directory, &actual)?;
         }
         if id == "device-battery" && !p.development {
             let package = crate::device_battery::DevicePackage::new(self.device_battery_directory(&p)?)?;
@@ -112,6 +150,14 @@ impl Host {
             return Ok(());
         }
         let mut settings = storage::runtime_settings(&p)?;
+        let provider = p.manifest.permissions.iter().any(|v| v == "account");
+        if provider && p.manifest.contributes.iter().any(|v| v == "notifications") {
+            let inbox = self.root.join("plugin-inbox").join(id);
+            std::fs::create_dir_all(&inbox).map_err(|e| e.to_string())?;
+            settings["_host-inbox-dir"] = json!(inbox.canonicalize().map_err(|e| e.to_string())?);
+        }
+        let account = provider
+            && settings["account-session"].as_str().is_some_and(|s| !s.is_empty());
         let hosted_breaks = crate::eye_care::supports_host_windows(&p.manifest);
         if hosted_breaks { settings["_host-eye-care-windows"] = json!(true); }
         let break_language_english = settings["language"] == "en";
@@ -119,7 +165,14 @@ impl Host {
         let live = self.live.clone();
         let app = self.app.clone();
         let key = id.to_owned();
-        let publish = Arc::new(move |data, status: &str| {
+        let (startup, ready) = std::sync::mpsc::sync_channel(1);
+        let publish = Arc::new(move |data: Contributions, status: &str| {
+            if wait_for_handshake && matches!(status, "running" | "restarting" | "failed") {
+                let _ = startup.try_send(status == "running");
+            }
+            if account && status == "running" && data.inbox.as_ref().is_some_and(|v| !v.signed_in) {
+                let _ = storage::set_secret(&key, "account-session", "");
+            }
             let rest = if hosted_breaks { crate::eye_care::from_publish(&data, status, break_language_english) } else { None };
             // A plugin that publishes the same snapshot again (a countdown that the host
             // ticks itself, an unchanged reading) is not news: no event, no re-render.
@@ -138,6 +191,10 @@ impl Host {
             }
         });
         let worker = Worker::start(p.directory, p.manifest, settings, self.root.join("plugin-logs").join(format!("{id}.log")), publish);
+        if wait_for_handshake && ready.recv_timeout(std::time::Duration::from_secs(12)) != Ok(true) {
+            // Dropping the worker joins it before the old executable is put back.
+            return Err("Plugin update failed to initialize".into());
+        }
         self.workers.lock().map_err(|e| e.to_string())?.insert(id.into(), worker);
         Ok(())
     }
@@ -262,7 +319,8 @@ impl Host {
     /// at once; the download does not hold `operation`, so other plugins stay usable.
     pub async fn install(&self, id: &str, enable: bool) -> Result<(), String> {
         if !self.enabled { return Ok(()); }
-        if !self.allows(id) { return Err("Plugin is unavailable in this build".into()); }
+        if !self.available(id) { return Err("Plugin is unavailable in this build".into()); }
+        if !self.allows(id) || self.snapshot().registry.external.contains_key(id) { return Err("Use the publisher's signed update".into()); }
         let job = self.jobs.begin(id, Phase::Downloading)?;
         let archive = self.root.join("plugins").join(format!(".download-{id}.zip"));
         let token = job.token();
@@ -312,11 +370,16 @@ impl Host {
     fn apply_package(&self, id: &str, archive: &Path, entry: &IndexEntry) -> Result<(), String> {
         let bytes = std::fs::read(archive)
             .map_err(|error| self.failure(Some(id), download::Failure::io(&error).code, &error.to_string()))?;
+        self.apply_bytes(id, &bytes, entry, None)
+    }
+
+    pub(super) fn apply_bytes(&self, id: &str, bytes: &[u8], entry: &IndexEntry, fingerprint: Option<String>) -> Result<(), String> {
+        if fingerprint.is_none() && self.snapshot().registry.external.contains_key(id) { return Err("Publisher mismatch".into()); }
         let staging = self.root.join("plugins").join(format!(".staging-{id}"));
         let extracted = (|| {
             if staging.exists() { std::fs::remove_dir_all(&staging).map_err(|error| error.to_string())?; }
             std::fs::create_dir_all(&staging).map_err(|error| error.to_string())?;
-            packages::extract(&bytes, &staging, entry)
+            packages::extract(bytes, &staging, entry)
         })();
         let manifest = match extracted {
             Ok(m) => m,
@@ -326,10 +389,14 @@ impl Host {
             }
         };
         let mut next = self.snapshot().registry;
+        let previous = next.clone();
         let old = next.installed.get(id).cloned();
         let enabled = old.as_ref().is_some_and(|p| p.enabled);
         let directory = self.root.join("plugins").join(id);
-        let backup = self.root.join("plugins").join(format!(".backup-{id}"));
+        // A second disabled update must not overwrite the last verified package.
+        let pending = next.rollback.contains_key(id);
+        let replacing = fingerprint.is_some() && old.is_some();
+        let backup = self.root.join("plugins").join(if pending { format!(".replaced-{id}") } else { format!(".backup-{id}") });
         if backup.exists() { std::fs::remove_dir_all(&backup).map_err(|error| self.failure(Some(id), "plugin_install_failed", &error.to_string()))?; }
         self.stop(id);
         if directory.exists() {
@@ -342,9 +409,25 @@ impl Host {
             std::fs::rename(&staging, &directory).map_err(|e| e.to_string())?;
             let settings = storage::upgrade_settings(old.as_ref(), &manifest);
             let mut installed = Installed { manifest, enabled, directory: directory.clone(), development: false, settings };
-            super::transfer::restore_install(&self.root, &mut installed);
+            if let Some(fingerprint) = fingerprint {
+                let origin = super::external::Origin::new(fingerprint, &directory, &installed.manifest)?;
+                if let (Some(prior), Some(author)) = (old.as_ref(), next.external.get(id)) {
+                    next.rollback.entry(id.into()).or_insert_with(|| (prior.clone(), author.clone()));
+                }
+                next.external.insert(id.into(), origin);
+            } else {
+                super::transfer::restore_install(&self.root, &mut installed);
+            }
+            let start_now = installed.enabled && !replacing;
             next.installed.insert(id.into(), installed);
-            self.persist(next)
+            self.persist(next)?;
+            if start_now {
+                if let Err(error) = self.start(id) {
+                    self.persist(previous)?;
+                    return Err(error);
+                }
+            }
+            Ok::<(),String>(())
         })();
         if let Err(error) = apply {
             let _ = std::fs::remove_dir_all(&directory);
@@ -352,16 +435,16 @@ impl Host {
             if enabled { let _ = self.start(id); }
             return Err(self.failure(Some(id), download::storage_code(&error, "plugin_install_failed"), &error));
         }
-        if backup.exists() { let _ = std::fs::remove_dir_all(backup); }
-        if self.snapshot().registry.installed.get(id).is_some_and(|p| p.enabled) {
-            self.start(id).map_err(|error| self.failure(Some(id), "plugin_start_failed", &error))?;
+        if !replacing || pending { let _ = std::fs::remove_dir_all(backup); }
+        if replacing && enabled {
+            self.start(id).map_err(|e| self.failure(Some(id), "plugin_install_failed", &e))?;
         }
         Ok(())
     }
 
     pub fn enable(&self, id: &str, enabled: bool) -> Result<(), String> {
         if !self.enabled { return Ok(()); }
-        if !self.allows(id) { return Err("Plugin is unavailable in this build".into()); }
+        if !self.available(id) { return Err("Plugin is unavailable in this build".into()); }
         let mut next = self.snapshot().registry;
         let p = next.installed.get_mut(id).ok_or("Plugin not installed")?;
         if p.development && (!next.developer_mode || !self.allows_development()) { return Err("Developer mode is disabled".into()); }
@@ -382,7 +465,7 @@ impl Host {
     /// `uninstall` as a job, so a second click returns at once and the page can follow it.
     pub async fn remove(&self, id: &str) -> Result<(), String> {
         if !self.enabled { return Ok(()); }
-        if !self.allows(id) { return Err("Plugin is unavailable in this build".into()); }
+        if !self.available(id) { return Err("Plugin is unavailable in this build".into()); }
         let job = self.jobs.begin(id, Phase::Uninstalling)?;
         let result = {
             let _guard = self.operation.lock().await;
@@ -394,8 +477,10 @@ impl Host {
 
     pub fn uninstall(&self, id: &str) -> Result<(), String> {
         if !self.enabled { return Ok(()); }
-        if !self.allows(id) { return Err("Plugin is unavailable in this build".into()); }
+        if !self.available(id) { return Err("Plugin is unavailable in this build".into()); }
         let mut next = self.snapshot().registry;
+        next.external.remove(id);
+        let previous = next.rollback.remove(id);
         let p = next.installed.remove(id).ok_or("Plugin not installed")?;
         if p.development && !self.allows_development() { return Err("Development plugins are disabled".into()); }
         let expected = self.root.join("plugins").join(id);
@@ -415,16 +500,28 @@ impl Host {
                 return Err(error.to_string());
             }
         }
+        let inbox = self.root.join("plugin-inbox").join(id);
+        if inbox.exists() { std::fs::remove_dir_all(inbox).map_err(|e| e.to_string())?; }
         self.persist(next)?;
+        if let Some((old, _)) = previous {
+            for s in &old.manifest.settings {
+                if s.kind == "secret" { storage::set_secret(id, &s.key, "")?; }
+            }
+            let backup = self.root.join("plugins").join(format!(".backup-{id}"));
+            if backup.exists() { std::fs::remove_dir_all(backup).map_err(|e| e.to_string())?; }
+        }
         super::transfer::forget(&self.root, id)
     }
 
     pub fn setting(&self, id: &str, key: &str, value: Value) -> Result<(), String> {
         if !self.enabled { return Ok(()); }
-        if !self.allows(id) { return Err("Plugin is unavailable in this build".into()); }
+        if !self.available(id) { return Err("Plugin is unavailable in this build".into()); }
         let mut next = self.snapshot().registry;
         let p = next.installed.get_mut(id).ok_or("Plugin not installed")?;
         if p.development && !self.allows_development() { return Err("Development plugins are disabled".into()); }
+        if key == "account-session" && p.manifest.permissions.iter().any(|v| v == "account") {
+            return Err("Use the account dialog".into());
+        }
         let s = p.manifest.settings.iter().find(|s| s.key == key).ok_or("Unknown plugin setting")?;
         if !s.accepts(&value) { return Err("Invalid plugin setting value".into()); }
         if s.kind == "secret" { storage::set_secret(id, key, value.as_str().ok_or("Invalid secret")?)?; }

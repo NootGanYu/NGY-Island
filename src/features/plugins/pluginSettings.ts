@@ -1,4 +1,14 @@
-import type { PluginSetting } from "./api";
+import type { PluginManifest, PluginSetting } from "./api";
+
+/** Credentials and inbox navigation have dedicated controls. */
+export function manifestControls(manifest: Pick<PluginManifest, "settings" | "actions" | "permissions" | "contributes">) {
+  const account = manifest.permissions.includes("account");
+  const inbox = account && manifest.contributes.includes("notifications");
+  return {
+    fields: manifest.settings.filter(s => !account || s.key !== "account-session"),
+    actions: manifest.actions.filter(a => !inbox || !["previous", "next", "activity"].includes(a.id)),
+  };
+}
 
 /**
  * The settings a page shows now. A row can wait for another row's value (`showWhen`): Eye Care

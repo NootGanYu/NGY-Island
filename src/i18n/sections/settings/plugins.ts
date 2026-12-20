@@ -5,6 +5,7 @@ import { zhCN as clockWeatherZh, en as clockWeatherEn, type ClockWeatherText } f
 import { zhCN as centeredClockZh, en as centeredClockEn, type CenteredClockText } from "./centeredClock.ts";
 
 export type SettingsPluginsText = {
+  externalTitle: string; selectBundle: string; fingerprint: string; trust: string; account: string; password: string; code: string; refresh: string; login: string; logout: string; cancel: string; previous: string; next: string; sync: string; more: string;
   clockWeather: ClockWeatherText;
   centeredClock: CenteredClockText;
   empty: string; installed: string; available: string; install: string; update: string;
@@ -31,6 +32,21 @@ export type SettingsPluginMarketText = {
 };
 
 export const zhCN: SettingsPluginsText = {
+  externalTitle: "独立发布的插件",
+  selectBundle: "安装或更新 .ngy",
+  fingerprint: "发布者 SHA-256 指纹",
+  trust: "插件以当前用户权限运行。仅安装信任的插件。首次安装时，请粘贴从发布者官网独立取得的指纹。",
+  account: "账号",
+  password: "密码",
+  code: "验证码",
+  refresh: "换一张",
+  login: "登录",
+  logout: "退出账号",
+  cancel: "取消",
+  previous: "上一页",
+  next: "下一页",
+  sync: "上次同步",
+  more: "其他插件",
   clockWeather: clockWeatherZh,
   centeredClock: centeredClockZh,
   checkUpdate: "检查更新", runAction: "执行", openSettings: "打开设置", guide: "插件开发规范", guideHint: "插件是什么、怎么改造小岛源码、提交 PR 要附的演示和信息，以及审核上线流程。",
@@ -104,6 +120,21 @@ export const zhCN: SettingsPluginsText = {
 };
 
 export const en: SettingsPluginsText = {
+  externalTitle: "Independent plugins",
+  selectBundle: "Install or update .ngy",
+  fingerprint: "Publisher SHA-256 fingerprint",
+  trust: "Plugins run with your user privileges. Only install trusted plugins. Paste the fingerprint from the publisher’s website for the first install.",
+  account: "Account",
+  password: "Password",
+  code: "Captcha",
+  refresh: "Refresh",
+  login: "Sign in",
+  logout: "Sign out",
+  cancel: "Cancel",
+  previous: "Previous",
+  next: "Next",
+  sync: "Last sync",
+  more: "Other plugins",
   clockWeather: clockWeatherEn,
   centeredClock: centeredClockEn,
   checkUpdate: "Check for updates", runAction: "Run", openSettings: "Open settings", guide: "Plugin development guide", guideHint: "What a plugin is, how to change the island's source, the demo and details a PR needs, and how review and release work.",

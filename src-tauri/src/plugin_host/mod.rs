@@ -1,4 +1,6 @@
 mod download;
+pub(crate) mod external;
+pub(crate) mod account;
 mod index_signature;
 mod jobs;
 mod manifest;
@@ -65,10 +67,13 @@ pub async fn cancel_plugin_install(id: String, host: tauri::State<'_, PluginHost
 pub async fn get_plugin_installs(host: tauri::State<'_, PluginHost>) -> Result<Vec<jobs::Progress>, String> { Ok(host.jobs.list()) }
 #[tauri::command]
 pub async fn set_plugin_enabled(id: String, enabled: bool, host: tauri::State<'_, PluginHost>) -> Result<(), String> {
-    let _guard = host.operation.lock().await;
-    host.enable(&id, enabled)?;
-    host.jobs.forget_failure(&id);
-    Ok(())
+    let host = host.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = host.operation.blocking_lock();
+        host.enable(&id, enabled)?;
+        host.jobs.forget_failure(&id);
+        Ok(())
+    }).await.map_err(|e| e.to_string())?
 }
 #[tauri::command]
 pub async fn uninstall_plugin(id: String, host: tauri::State<'_, PluginHost>) -> Result<(), String> {
@@ -122,6 +127,9 @@ macro_rules! tauri_commands {
             crate::plugin_host::uninstall_plugin, crate::plugin_host::set_plugin_setting,
             crate::plugin_host::run_plugin_action, crate::plugin_host::configure_plugins,
             crate::plugin_host::load_development_plugin,
+            crate::plugin_host::external::inspect_plugin_bundle,
+            crate::plugin_host::external::import_plugin_bundle,
+            crate::plugin_host::account::plugin_account,
             crate::plugin_host::get_plugin_installs,
             crate::plugin_host::cancel_plugin_install,
         ] $($rest)*)

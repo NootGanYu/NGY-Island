@@ -4,7 +4,7 @@ import { PluginIcon } from "../../features/plugins/PluginIcon";
 import { PluginAudioOutputSettings } from "../../features/plugins/PluginAudioOutputSettings";
 import { AUDIO_SETTING_KEYS, hasAudioOutputSettings } from "../../features/plugins/audioOutputs";
 import { setPluginSetting, type InstalledPlugin } from "../../features/plugins/api";
-import { visiblePluginSettings } from "../../features/plugins/pluginSettings";
+import { manifestControls, visiblePluginSettings } from "../../features/plugins/pluginSettings";
 import type { NativePluginId } from "../../features/plugins/native/catalog";
 import { pluginsOnPage, type PlacedPlugin, type PluginPageCategory } from "../../features/plugins/placement.ts";
 import { usePlugins } from "../../features/plugins/usePlugins";
@@ -22,10 +22,11 @@ export function ExternalPluginGroup({ plugin, external, page }: { plugin: Placed
   const { busy, error, perform } = controls;
   const { manifest } = external;
   const home = plugin.category === page;
+  const editable = manifestControls(manifest);
   // A plugin with its own island page offers its actions there.
-  const actions = plugin.actionsCategory === page && !manifest.contributes.includes("panel") ? manifest.actions : [];
+  const actions = plugin.actionsCategory === page && !manifest.contributes.includes("panel") ? editable.actions : [];
   const audioOutputs = home && hasAudioOutputSettings(plugin.id, manifest);
-  const settings = home ? visiblePluginSettings(manifest.settings, external.settings).filter((setting) =>
+  const settings = home ? visiblePluginSettings(editable.fields, external.settings).filter((setting) =>
     !audioOutputs || !AUDIO_SETTING_KEYS.some((key) => key === setting.key)) : [];
   // A group that would only repeat the version belongs to the plugin's main page.
   if (!home && actions.length === 0) return null;

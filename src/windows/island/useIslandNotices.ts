@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { useQQNotifications } from "../../features/messages/qq-notifications/QQNotifications";
 import { useWeChatReminders } from "../../features/messages/wechat/WeChatReminders";
 import { useMail } from "../../features/messages/mail/MailPanel";
+import { currentInboxPreview } from "../../features/messages/inboxPreview";
 import { usePluginNotifications, usePluginPreview } from "../../features/messages/pluginNotifications";
 import { useOfficeIm } from "../../features/messages/office-im/useOfficeIm";
 import { useTelegramNotifications } from "../../features/messages/telegram/useTelegramNotifications";
@@ -33,7 +34,7 @@ export function useIslandNotices(settings: IslandSettings, { mode, isTucked, qui
   const qqMail = useMail(canPreviewMessages, { previewSeconds, autoCopyOtp: settings.autoCopyOtp, previewBody: settings.messageAutoExpand }, onArrival);
   // Plugin previews keep their own 8 s unless an adaptive or game-mode duration applies.
   const pluginNotices = usePluginNotifications();
-  const pluginArrival = usePluginPreview(pluginNotices, true, settings.messageAutoExpand || quiet ? previewSeconds : undefined);
+  const pluginArrival = usePluginPreview(pluginNotices, true, settings.messageAutoExpand || quiet ? previewSeconds : undefined, canPreviewMessages, quiet && !settings.gameShowNotices);
   const pluginPreview = canPreviewMessages ? pluginArrival : null;
   const office = useOfficeIm(canPreviewMessages, previewSeconds, onArrival);
   const telegram = useTelegramNotifications(canPreviewMessages, previewSeconds, true, onArrival);
@@ -42,7 +43,8 @@ export function useIslandNotices(settings: IslandSettings, { mode, isTucked, qui
   useNotificationCapture();
   const latest = useLatestPreview(qqNotifications, wechatReminders, pluginPreview, qqMail, office.preview, telegram.preview);
   const preview = useHeldPreview(latest, !quiet, (held) =>
-    held.source !== "telegram" || telegram.snapshot.items.some(({ id }) => id === held.telegramId));
+    (held.source !== "telegram" || telegram.snapshot.items.some(({ id }) => id === held.telegramId)) &&
+    (!held.inboxPluginId || (canPreviewMessages && currentInboxPreview(held, pluginNotices))));
   const batteryPreview = useDeferredBatteryNotice(pluginNotices, canPreviewMessages && !preview, settings.messageAutoExpand || quiet ? previewSeconds : undefined);
   const heldBatteryPreview = useHeldPreview(batteryPreview, !quiet && canPreviewMessages, (held) => pluginNotices.some((n) =>
     n.pluginId === held.pluginReceipt?.pluginId && `ack-low-battery:${n.id}` === held.pluginReceipt.action));

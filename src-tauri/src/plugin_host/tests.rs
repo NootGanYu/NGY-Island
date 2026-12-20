@@ -347,6 +347,73 @@ fn example_worker_handshake_actions_and_stop() {
     std::fs::remove_dir_all(root).unwrap();
 }
 #[test]
+fn market_install_starts_only_if_restored_preferences_enable_it() {
+    let root = temporary("restore-missing-package");
+    let host = Host::new(root.clone(), None, true).unwrap();
+    let mut package = manifest();
+    let bin = example_hello_bin_name();
+    package.runtime.command = bin.into();
+    let m = serde_json::to_vec(&package).unwrap();
+    let exe = std::fs::read(fixture()).unwrap();
+    let bytes = zip(&[("fly-island-plugin.json", &m), (bin, &exe)]);
+    let index = entry(&bytes, "bundle".into());
+    for enabled in [true, false] {
+        let preferences = json!([{"id":package.id,"version":package.version,"enabled":enabled,"settings":{}}]);
+        std::fs::write(root.join("plugins-restore.json"), preferences.to_string()).unwrap();
+        host.apply_bytes(&package.id, &bytes, &index, None).unwrap();
+        assert_eq!(host.snapshot().registry.installed[&package.id].enabled, enabled);
+        assert_eq!(host.workers.lock().unwrap().contains_key(&package.id), enabled);
+    }
+    host.uninstall(&package.id).unwrap();
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn external_update_keeps_a_working_copy_until_initialized() {
+    let root = temporary("update-rollback");
+    let host = Host::market(root.clone(), None).unwrap();
+    let id = "ext.fixture";
+    let install = |host: &Host, version: &str, exe: &[u8]| {
+        let mut package = manifest();
+        package.id = id.into();
+        package.runtime.command = example_hello_bin_name().into();
+        package.version = version.into();
+        let m = serde_json::to_vec(&package).unwrap();
+        let bytes = zip(&[("fly-island-plugin.json", &m), (example_hello_bin_name(), exe)]);
+        let mut index = entry(&bytes, "bundle".into());
+        index.id = id.into();
+        index.version = version.into();
+        host.apply_bytes(id, &bytes, &index, Some("publisher".into()))
+    };
+    let exe = std::fs::read(fixture()).unwrap();
+    install(&host, "1.0.0", &exe).unwrap();
+    host.enable(id, true).unwrap();
+    assert!(install(&host, "1.0.1", b"invalid executable").is_err());
+    assert_eq!(host.snapshot().registry.installed[id].manifest.version, "1.0.0");
+    let until = Instant::now() + Duration::from_secs(5);
+    while !host.snapshot().live.get(id).is_some_and(|live| !live.data.notifications.is_empty()) && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(host.action(id, "hello").unwrap(), json!(true));
+    host.enable(id, false).unwrap();
+    install(&host, "1.0.2", b"invalid executable").unwrap();
+    install(&host, "1.0.3", b"another invalid executable").unwrap();
+    assert!(host.snapshot().live.is_empty());
+    drop(host);
+    let host = Host::market(root.clone(), None).unwrap();
+    assert!(host.enable(id, true).is_err());
+    assert_eq!(host.snapshot().registry.installed[id].manifest.version, "1.0.0");
+    assert!(!host.snapshot().registry.installed[id].enabled);
+    host.enable(id, true).unwrap();
+    install(&host, "1.0.4", &exe).unwrap();
+    assert_eq!(host.snapshot().registry.installed[id].manifest.version, "1.0.4");
+    assert!(host.snapshot().registry.rollback.is_empty());
+    assert!(!root.join("plugins/.backup-ext.fixture").exists());
+    host.uninstall(id).unwrap();
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn local_index_install_enable_publish_disable_uninstall() {
     let root = temporary("installation");
     let bin = example_hello_bin_name();
@@ -508,7 +575,7 @@ fn disabled_host_does_not_start_fetch_or_change_saved_plugins() {
     };
     let registry = super::storage::Registry {
         installed: [(plugin.manifest.id.clone(), plugin)].into(),
-        developer_mode: true, index_url: "http://127.0.0.1:1/must-not-fetch".into(),
+        developer_mode: true, index_url: "http://127.0.0.1:1/must-not-fetch".into(), ..Default::default()
     };
     super::storage::save(&root, &registry).unwrap();
     let saved = std::fs::read(root.join("plugins-state.json")).unwrap();

@@ -14,7 +14,14 @@ export type PluginQuota = { id: string; label: string; remainingPercent: number 
 export type PluginSession = { id: string; title: string; cwd: string | null; status: "running" | "waiting" | "completed"; updatedAt: number; action: string | null };
 export type PluginNotification = { id: string; sourceId: string; appName: string; icon: string; title: string; body: string; receivedAt: number; action: string | null };
 export type InstalledPlugin = { manifest: PluginManifest; enabled: boolean; directory: string; development: boolean; settings: Record<string, boolean | string> };
-export type PluginsSnapshot = { registry: { developerMode: boolean; indexUrl: string; installed: Record<string, InstalledPlugin> }; live: Record<string, { status: string; quota: PluginQuota[]; sessions: PluginSession[]; notifications: PluginNotification[]; panel?: PluginPanel | null }> };
+export type PluginInbox = { status: string; signedIn: boolean; total: number; page: number; pages: number; summary: string; alertAt: number; alertOrigin?: number; lastSync: number };
+export type BundlePreview = { manifest: PluginManifest; digest: string; fingerprint: string; previousVersion: string | null };
+export type AccountChallenge = { captchaEnabled: boolean; uuid: string; img: string };
+export const inspectBundle = () => invoke<BundlePreview | null>("inspect_plugin_bundle");
+export const importBundle = (digest: string, fingerprint: string) => invoke<void>("import_plugin_bundle", { digest, fingerprint });
+export const pluginAccount = (id: string, operation: "captcha" | "login" | "logout", fields: Record<string, string> = {}) =>
+  invoke<AccountChallenge | null>("plugin_account", { id, operation, fields });
+export type PluginsSnapshot = { registry: { developerMode: boolean; indexUrl: string; external?: Record<string, { fingerprint: string }>; installed: Record<string, InstalledPlugin> }; live: Record<string, { status: string; inbox?: PluginInbox; quota: PluginQuota[]; sessions: PluginSession[]; notifications: PluginNotification[]; panel?: PluginPanel | null }> };
 export type PluginIndexEntry = { id: string; version: string; name: Localized; description: Localized; apiVersion: number; url: string; sha256: string; size: number; minAppVersion: string; platforms?: string[] };
 /** Mirrors plugin_host/jobs.rs (Phase, Progress). */
 export type PluginInstallPhase = "downloading" | "verifying" | "installing" | "uninstalling" | "done" | "failed" | "cancelled";

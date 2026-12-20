@@ -30,6 +30,7 @@ pub(crate) fn export(root: &Path) -> PluginTransfer {
     let registry = storage::load(root);
     let mut entries: BTreeMap<String, Preference> = pending(root).into_iter().map(|p| (p.id.clone(), p)).collect();
     for (id, p) in registry.installed {
+        if registry.external.contains_key(&id) { entries.remove(&id); continue; }
         let settings = safe_settings(&p.manifest, &p.settings);
         entries.insert(id.clone(), Preference { id, version: p.manifest.version, enabled: p.enabled, settings });
     }
@@ -52,10 +53,14 @@ impl PluginTransfer {
     pub(crate) fn plan(&self, root: &Path) -> Result<(Registry, Vec<String>, Vec<u8>), String> {
         self.validate()?;
         let current = storage::load(root);
-        let mut next = Registry { developer_mode: self.developer_mode, index_url: self.index_url.clone(), installed: BTreeMap::new() };
+        let mut next = Registry { developer_mode: self.developer_mode, index_url: self.index_url.clone(), installed: BTreeMap::new(), external: current.external.clone(), rollback: current.rollback.clone() };
+        for id in current.external.keys() {
+            if let Some(local) = current.installed.get(id) { next.installed.insert(id.clone(), local.clone()); }
+        }
         let mut missing = Vec::new();
         let mut restore = Vec::new();
         for p in &self.installed {
+            if current.external.contains_key(&p.id) { continue; }
             let local = current.installed.get(&p.id).filter(|local| local.manifest.version == p.version
                 && local.directory.join(&local.manifest.runtime.command).is_file()
                 && Manifest::read(&local.directory.join("fly-island-plugin.json")).is_ok_and(|actual|
