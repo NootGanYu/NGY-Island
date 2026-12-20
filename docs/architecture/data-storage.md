@@ -121,7 +121,9 @@ WebView2 localStorage 的 `fly-island-native-plugins` 记录安装的内置插�
 
 ## 插件 API v1
 
-原生应用数据目录下 `plugins-state.json` 保存安装清单、启用状态、非秘密插件 settings、开发模式与索引 URL；临时原子写文件 `plugins-state.json.tmp`。这是需要在前端启动前恢复进程的安装注册表，不扩展或迁移现有 fly-island-settings。秘密存 Windows 凭据管理器 service `com.flyisland.app.plugins`，account `<id>/<setting-key>`，只经 stdin 发给对应插件，不返回前端。
+原生应用数据目录下 `plugins-state.json` 保存安装清单、启用状态、非秘密插件 settings、开发模式与索引 URL；临时原子写文件 `plugins-state.json.tmp`。这是需要在前端启动前恢复进程的安装注册表，不扩展或迁移现有 fly-island-settings。本分支的秘密设置存入 macOS 钥匙串或 Windows 凭据管理器，服务名为 `com.ngyisland.shell.dev.plugins`，键为 `<id>/<setting-key>`。初始化时只通过 stdin 交给对应插件，不返回前端。
+
+独立签名包在 `plugins-state.json` 的可选 `external` 映射中按插件 ID 记录发布者指纹和可执行文件摘要。启动前复核清单和可执行文件。该映射和独立包安装状态不随配置导出，导入时保留本机独立包。登录会话放在系统凭据 `<id>/account-session`，退出或卸载时删除。
 
 `plugins/<id>/` 存经索引校验的包；`.staging-<id>` / `.backup-<id>` 只用于安装事务。`plugin-logs/<id>.log` 保存有限 stderr。额度、会话和通知仅在内存，停用清空，不落盘。开发目录路径记录在注册表，卸载不会删除开发目录。
 

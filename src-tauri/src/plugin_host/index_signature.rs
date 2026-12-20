@@ -15,14 +15,14 @@ fn decoded(text: &[u8]) -> Option<String> {
     String::from_utf8(base64::engine::general_purpose::STANDARD.decode(text).ok()?).ok()
 }
 
-fn parse_key(key: &str) -> Result<PublicKey, &'static str> {
+pub(super) fn parse_key(key: &str) -> Result<PublicKey, &'static str> {
     let key = decoded(key.as_bytes()).ok_or("Malformed updater public key encoding")?;
     PublicKey::decode(&key).map_err(|_| "Malformed updater public key")
 }
 
 /// The .sig file is base64 of a minisign signature, as written by `tauri signer sign`.
 /// Use fixed diagnostics rather than logging any part of the downloaded signature.
-fn verify(index: &[u8], signature: &[u8], key: &PublicKey) -> Result<(), &'static str> {
+pub(super) fn verify(index: &[u8], signature: &[u8], key: &PublicKey) -> Result<(), &'static str> {
     let signature = decoded(signature).ok_or("Malformed signature encoding")?;
     let signature = Signature::decode(&signature).map_err(|_| "Malformed minisign signature")?;
     key.verify(index, &signature, true).map_err(|_| "Signature does not match index or public key")

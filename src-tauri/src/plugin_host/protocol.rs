@@ -13,9 +13,25 @@ pub struct Contributions {
     pub sessions: Vec<Session>,
     #[serde(default)]
     pub notifications: Vec<Notification>,
+    /// Optional account inbox metadata. Items are the current page, not toast events.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inbox: Option<Inbox>,
     /// The plugin's own island page; null when it has nothing to show.
     #[serde(default)]
     pub panel: Option<Panel>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields, rename_all="camelCase")]
+pub struct Inbox {
+    pub status: String,
+    pub signed_in: bool,
+    pub total: usize,
+    pub page: usize,
+    pub pages: usize,
+    pub summary: String,
+    pub alert_at: i64,
+    pub last_sync: i64,
 }
 
 /// What a plugin's island page shows. The host draws it with its own components: no HTML,
@@ -143,6 +159,13 @@ pub fn parse_publish(line: &str, manifest: &Manifest) -> Result<Option<Contribut
         || !unique(c.sessions.iter().map(|s| s.id.as_str()).collect())
         || !unique(c.notifications.iter().map(|n| n.id.as_str()).collect()) {
         return Err("Invalid contribution fields".into());
+    }
+    if let Some(inbox) = &c.inbox {
+        if !manifest.contributes.iter().any(|v| v=="notifications")
+            || !text(&inbox.status) || !text(&inbox.summary) || inbox.page==0 || inbox.page>inbox.pages
+            || inbox.total<c.notifications.len() || inbox.total>1_000_000 || inbox.pages>1_000_000 {
+            return Err("Invalid inbox".into());
+        }
     }
     if let Some(panel) = &c.panel {
         let declared = |id: &str| manifest.actions.iter().any(|a| a.id == id);

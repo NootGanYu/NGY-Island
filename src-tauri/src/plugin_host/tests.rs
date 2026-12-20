@@ -508,7 +508,7 @@ fn disabled_host_does_not_start_fetch_or_change_saved_plugins() {
     };
     let registry = super::storage::Registry {
         installed: [(plugin.manifest.id.clone(), plugin)].into(),
-        developer_mode: true, index_url: "http://127.0.0.1:1/must-not-fetch".into(),
+        developer_mode: true, index_url: "http://127.0.0.1:1/must-not-fetch".into(), ..Default::default()
     };
     super::storage::save(&root, &registry).unwrap();
     let saved = std::fs::read(root.join("plugins-state.json")).unwrap();

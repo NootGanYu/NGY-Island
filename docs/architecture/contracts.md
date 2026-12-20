@@ -316,6 +316,16 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 
 ## 插件 API v1
 
+### 独立签名包
+
+- 设置窗口通过 `inspect_plugin_bundle()` 调起原生文件选择器并预览，通过 `import_plugin_bundle(digest, fingerprint)` 再读已选文件并复核摘要、指纹和签名。前端不能传入任意路径。独立包使用 `ext.` 前缀，与市场和开发目录分开管理。
+- `.ngy` 文件依次包含 4 字节小端无符号头长度、最多 65536 字节的 UTF-8 JSON 头和 API 1 ZIP。头包含 `key`（Tauri 签名公钥文件文本）、`index`（索引原始字节的标准 Base64）、`signature`（对索引原始字节执行 `tauri signer sign` 生成的签名文件文本）。公钥指纹为去除首尾空白后公钥文本的 SHA-256 小写十六进制值。
+- 索引是仅含一个条目的 JSON 数组。沿用市场索引字段，`url` 固定为 `bundle`，`platforms` 仅列当前平台。签名覆盖 ZIP 的字节数、SHA-256、插件标识、版本和兼容信息。压缩包内含根目录清单和原生可执行文件。首次安装停用，后续限同一签名者和更高的语义版本。
+- 可选 `account` 权限配套 `account-session` 类型为 `secret` 的设置。仅设置窗口调用 `plugin_account(id, operation, fields)`。子进程处理 `account` 请求，`captcha` 返回 `captchaEnabled / uuid / img`，`login` 接收 `username / password / code / uuid` 并返回只交给原生凭据存储的 `session`，`logout` 结束本机会话。失败可返回简短的 `message`，不可记录凭据。
+- 通知贡献可附加 `inbox`，包含 `status / signedIn / total / page / pages / summary / alertAt / lastSync`。页码从 1 开始，时间为 Unix 毫秒。每次 `publish` 替换当前页并保留总数。首次同步令 `alertAt` 为 0，只有更新该时间才提示摘要。翻页动作名为 `previous` 和 `next`，可选 `activity` 表示用户主动打开列表。既有通知协议继续工作。
+
+### 既有命令与市场
+
 - 新目录：`src-tauri/src/plugin_host/`、`src/features/plugins/`、`plugins/<id>/`（独立 crate）、`plugins/sdk/`、`docs/plugins/`。
 - 命令：`get_plugins()`、`get_plugins_index()`、`install_plugin(id)`、`set_plugin_enabled(id, enabled)`、`uninstall_plugin(id)`、`set_plugin_setting(id, key, value)`、`run_plugin_action(id, action)`、`configure_plugins(developerMode, indexUrl)`、`load_development_plugin(directory)`。
 - 安装进度（2026-11-26）：`install_plugin` 新增可选参数 `enable: boolean`（缺省 false，与旧版一样安装后保持停用或原状态；true 时在同一个任务里启用）。新增命令 `get_plugin_installs()`，返回进行中和失败未重试的任务 `{ id, phase, downloaded, total, error }[]`；新增事件 `plugin-install-progress`（广播，载荷为同一结构）。`phase` 为 `downloading` / `verifying` / `installing` / `uninstalling` / `done` / `failed`；`total` 为索引里的包大小（读到索引前为 0）；下载阶段最多每 200ms 推一次；`error` 仅 failed 时为错误码。没有沿用 `plugins-changed`：岛屿窗口也监听它并重读快照，高频进度会带着整个岛屿重渲染。同一插件已有安装或卸载任务时，`install_plugin` / `uninstall_plugin` 立即返回错误 `plugin_install_in_progress`。下载临时文件为应用数据目录 `plugins/.download-<id>.zip`，结束即删。

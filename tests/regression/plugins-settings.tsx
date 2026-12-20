@@ -284,6 +284,8 @@ try {
     }
     const guide = document.querySelector<HTMLElement>(".plugin-development")!;
     check(guide?.textContent?.includes(t.guide) && guide.textContent.includes(t.guideHint) && !guide.querySelector("h2, h3, .settings-group__title"), "市场下方只保留本地化的开发规范入口，没有开发计划标题");
+    if (PLUGIN_MARKET_ENABLED) check(document.querySelector(".external-plugins")?.textContent?.includes(t.selectBundle),
+      "正式版单独显示本地签名插件安装入口");
     check(!document.querySelector(PLUGIN_MARKET_ENABLED ? ".plugins-settings, details" : ".plugins-settings, details, input, select")
       && hostCalls.filter((command) => command === "get_plugins_index").length === 1 && !hostCalls.includes("configure_plugins"),
       "正式市场不会自行请求索引或开放开发者配置");

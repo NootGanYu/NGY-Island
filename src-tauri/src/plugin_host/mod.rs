@@ -1,4 +1,6 @@
 mod download;
+pub(crate) mod external;
+pub(crate) mod account;
 mod index_signature;
 mod jobs;
 mod manifest;
@@ -122,6 +124,9 @@ macro_rules! tauri_commands {
             crate::plugin_host::uninstall_plugin, crate::plugin_host::set_plugin_setting,
             crate::plugin_host::run_plugin_action, crate::plugin_host::configure_plugins,
             crate::plugin_host::load_development_plugin,
+            crate::plugin_host::external::inspect_plugin_bundle,
+            crate::plugin_host::external::import_plugin_bundle,
+            crate::plugin_host::account::plugin_account,
             crate::plugin_host::get_plugin_installs,
             crate::plugin_host::cancel_plugin_install,
         ] $($rest)*)

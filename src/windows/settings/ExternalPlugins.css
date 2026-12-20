@@ -1,0 +1,13 @@
+.external-plugins__form,
+.external-plugins__review {
+  display: grid;
+  gap: var(--space-md);
+  padding: var(--space-md) var(--space-lg);
+  overflow-wrap: anywhere;
+}
+.external-plugins__review p { margin: 0; }
+.external-plugins__review code { white-space: normal; word-break: break-all; }
+.external-plugins__form img { display: block; max-width: 100%; margin: auto; }
+.external-plugins__form button { justify-self: start; }
+.external-plugins__form .settings-input,
+.external-plugins__review .settings-input { width: 100%; max-width: 100%; }

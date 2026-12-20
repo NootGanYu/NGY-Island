@@ -128,10 +128,14 @@ impl Manifest {
             || self.name.zh.is_empty() || self.name.en.is_empty() {
             return Err("Invalid plugin identity, API version or executable path".into());
         }
-        let allowed = ["network", "read-home-files", "write-home-files", "notifications", "quota", "sessions", "panel", "desktop-windows", "private-browser", "system-devices"];
+        let allowed = ["account", "network", "read-home-files", "write-home-files", "notifications", "quota", "sessions", "panel", "desktop-windows", "private-browser", "system-devices"];
         if self.permissions.iter().any(|p| !allowed.contains(&p.as_str()))
             || self.contributes.iter().any(|p| !["quota", "sessions", "notifications", "panel"].contains(&p.as_str()) || !self.permissions.contains(p)) {
             return Err("Unsupported plugin permission or contribution".into());
+        }
+        if self.permissions.iter().any(|v| v == "account") &&
+            !self.settings.iter().any(|v| v.kind == "secret" && v.key == "account-session") {
+            return Err("Account plugins require an account-session secret".into());
         }
         let has_panel = self.contributes.iter().any(|p| p == "panel");
         match &self.panel {

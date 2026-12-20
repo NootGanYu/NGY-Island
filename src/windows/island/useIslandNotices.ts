@@ -33,7 +33,7 @@ export function useIslandNotices(settings: IslandSettings, { mode, isTucked, qui
   const qqMail = useMail(canPreviewMessages, { previewSeconds, autoCopyOtp: settings.autoCopyOtp, previewBody: settings.messageAutoExpand }, onArrival);
   // Plugin previews keep their own 8 s unless an adaptive or game-mode duration applies.
   const pluginNotices = usePluginNotifications();
-  const pluginArrival = usePluginPreview(pluginNotices, true, settings.messageAutoExpand || quiet ? previewSeconds : undefined);
+  const pluginArrival = usePluginPreview(pluginNotices, true, settings.messageAutoExpand || quiet ? previewSeconds : undefined, canPreviewMessages);
   const pluginPreview = canPreviewMessages ? pluginArrival : null;
   const office = useOfficeIm(canPreviewMessages, previewSeconds, onArrival);
   const telegram = useTelegramNotifications(canPreviewMessages, previewSeconds, true, onArrival);

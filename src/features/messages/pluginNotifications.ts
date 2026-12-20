@@ -1,24 +1,31 @@
 import { useEffect, useMemo, useState } from "react";
-import { usePlugins, type PluginNotification } from "../plugins";
+import { usePlugins, type PluginInbox, type PluginNotification } from "../plugins";
 import type { MessagePreview } from "./messagePreview";
 import { isBatteryReceiptNotice } from "./pluginNoticeReceipt";
 
-export type OwnedNotification = PluginNotification & { pluginId: string };
+export type OwnedNotification = PluginNotification & { pluginId: string; inbox?: PluginInbox };
 export function usePluginNotifications(): OwnedNotification[] {
   const snapshot = usePlugins();
   return useMemo(() => Object.entries(snapshot.live)
     .flatMap(([id, live]) => snapshot.registry.installed[id]?.enabled && live.status === "running"
-      ? live.notifications.map((notice) => ({ ...notice, pluginId: id })) : [])
+      ? live.notifications.map((notice) => ({ ...notice, pluginId: id, inbox: live.inbox })) : [])
     .sort((a, b) => b.receivedAt - a.receivedAt), [snapshot]);
 }
-export function usePluginPreview(items: readonly OwnedNotification[], enabled: boolean, seconds = 8): MessagePreview | null {
-  const newest = items.find((notice) => !isBatteryReceiptNotice(notice));
-  const timestamp = newest?.receivedAt ?? 0;
+export function usePluginPreview(items: readonly OwnedNotification[], enabled: boolean, seconds = 8, allowInbox = true): MessagePreview | null {
+  // Inbox snapshots describe active rows. Only the publisher's summary can trigger a preview.
+  let newest: OwnedNotification | undefined;
+  let timestamp = 0;
+  for (const notice of items) {
+    const arrival = notice.inbox?.alertAt ?? notice.receivedAt;
+    if (arrival > timestamp && !isBatteryReceiptNotice(notice)) { newest = notice; timestamp = arrival; }
+  }
   const [expired, setExpired] = useState(0);
+  const [silenced, setSilenced] = useState(0);
+  if (newest?.inbox && !allowInbox && timestamp > silenced) setSilenced(timestamp);
   useEffect(() => {
     if (timestamp <= 0) return;
     const timer = window.setTimeout(() => setExpired(timestamp), Math.max(0, timestamp + seconds * 1000 - Date.now()));
     return () => window.clearTimeout(timer);
   }, [seconds, timestamp]);
-  return enabled && newest && timestamp > expired && timestamp > Date.now() - seconds * 1000 ? { source: "plugin", title: newest.title || newest.appName, body: newest.body, receivedAt: timestamp } : null;
+  return enabled && newest && (!newest.inbox || (allowInbox && timestamp > silenced)) && timestamp > expired && timestamp > Date.now() - seconds * 1000 ? { source: "plugin", title: newest.inbox ? newest.appName : newest.title || newest.appName, body: newest.inbox?.summary ?? newest.body, receivedAt: timestamp } : null;
 }
