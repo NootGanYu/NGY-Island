@@ -90,10 +90,13 @@ export function SettingsSidebar({
               {group.categories.map(item)}
               {legacy && group.label === "agents" && item("agentConnect")}
               {group.label === null && (
-                // 不是设置页：点一下直接用系统浏览器打开作者的网站。
+                // 不是设置页：地址填好后用系统浏览器打开作者的网站；未填写时保留这一行。
                 <li>
-                  <a className="settings-sidebar__item settings-sidebar__item--link" href={PROJECT_AUTHOR_URL} target="_blank" rel="noreferrer"
+                  <a className="settings-sidebar__item settings-sidebar__item--link" href={PROJECT_AUTHOR_URL || undefined}
+                    aria-disabled={PROJECT_AUTHOR_URL ? undefined : true}
+                    {...(PROJECT_AUTHOR_URL ? { target: "_blank", rel: "noreferrer" } : {})}
                     onClick={(event) => {
+                      if (!PROJECT_AUTHOR_URL) { event.preventDefault(); return; }
                       if (!isTauri()) return;
                       event.preventDefault();
                       void openUrl(PROJECT_AUTHOR_URL).catch((error) => console.error("Failed to open the author's site", error));

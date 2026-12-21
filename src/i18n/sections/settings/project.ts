@@ -19,6 +19,8 @@ export type SettingsProjectText = {
   communityCodeAlt: string;
   communityScan: string;
   communityLoadFailed: string;
+  /** The new group code is not ready yet. */
+  communityPending: string;
   star: string;
   starHint: string;
   /** The sidebar link to the author's site, under About. */
@@ -30,6 +32,8 @@ export type SettingsProjectText = {
   supportAlipay: string;
   supportCodeAlt: (app: string) => string;
   supportThanks: string;
+  /** The new payment codes are not ready yet. */
+  supportPending: string;
   openFailed: string;
   /** The todo the island adds when a new version is found, and its button. */
   update: {
@@ -77,7 +81,7 @@ export const zhCN: SettingsProjectText = {
   title: "关于小岛",
   appName: "ngy-island",
   versionChip: (version) => `v${version}`,
-  description: "在屏幕顶部集中待办、剪贴板、音乐、快捷翻译、AI 状态和消息提醒。",
+  description: "在屏幕顶部集中待办、剪贴板、音乐、快捷翻译、AI 状态和消息提醒；支持实时金价、记账、项目与跨设备同步。",
   quit: "退出岛屿",
   quitHint: "和托盘菜单里的「退出」一样；要再打开，从开始菜单或桌面快捷方式启动。",
   quitAction: "退出",
@@ -90,6 +94,7 @@ export const zhCN: SettingsProjectText = {
   communityCodeAlt: "ngy-island 用户交流群的微信二维码",
   communityScan: "用微信扫一扫加入。二维码每周更新，过期了重新点开这里就是新的。",
   communityLoadFailed: "二维码没加载出来，检查一下网络后再点开试试。",
+  communityPending: "新的群二维码正在准备中，稍后再来看看。",
   star: "觉得小岛还不错？",
   starHint: "去 GitHub 给小岛一颗 Star",
   author: "关于作者",
@@ -99,6 +104,7 @@ export const zhCN: SettingsProjectText = {
   supportAlipay: "支付宝",
   supportCodeAlt: (app) => `${app}收款码`,
   supportThanks: "用手机扫一扫，金额随意，谢谢你的支持！",
+  supportPending: "新的收款码正在准备中，稍后再来看看。",
   openFailed: "暂时没能打开浏览器，请再试一次。",
   update: {
     downloadingUnknown: "正在下载…",
@@ -142,7 +148,7 @@ export const en: SettingsProjectText = {
   title: "About the island",
   appName: "ngy-island",
   versionChip: (version) => `v${version}`,
-  description: "Todos, clipboard, music, quick translation, AI status, and message alerts, gathered at the top of the screen.",
+  description: "Todos, clipboard, music, quick translation, AI status and message alerts at the top of the screen, plus live gold price, bookkeeping, projects and cross-device sync.",
   quit: "Quit the island",
   quitHint: "Same as Quit in the tray menu; start it again from the Start menu or a desktop shortcut.",
   quitAction: "Quit",
@@ -155,6 +161,7 @@ export const en: SettingsProjectText = {
   communityCodeAlt: "WeChat QR code of the ngy-island community group",
   communityScan: "Scan with WeChat to join. The code changes every week; if it has expired, open this again for the new one.",
   communityLoadFailed: "Couldn't load the QR code. Check your connection and open this again.",
+  communityPending: "The new group QR code is being prepared. Please check back later.",
   star: "Enjoying your little island?",
   starHint: "Give it a Star on GitHub",
   author: "About the author",
@@ -164,6 +171,7 @@ export const en: SettingsProjectText = {
   supportAlipay: "Alipay",
   supportCodeAlt: (app) => `${app} payment code`,
   supportThanks: "Scan with your phone. Any amount helps — thank you!",
+  supportPending: "The new payment codes are being prepared. Please check back later.",
   openFailed: "Couldn't open your browser. Please try again.",
   update: {
     downloadingUnknown: "Downloading…",

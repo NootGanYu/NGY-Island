@@ -363,23 +363,23 @@ if (!automated) {
     check(linkTitles.join() === "用户交流群,觉得小岛还不错？,打赏作者", `About lists the community group, the star and the tip in one group (${linkTitles.join()})`);
     const authorLink = document.querySelector<HTMLAnchorElement>(".settings-sidebar a.settings-sidebar__item--link");
     const sidebarItems = [...document.querySelectorAll<HTMLElement>(".settings-sidebar__item")].map((item) => item.textContent);
-    check(authorLink?.href === "https://flyliu.org/" && sidebarItems.slice(-2).join() === "关于,关于作者", "关于作者是侧栏里关于下面的一项，直接打开 flyliu.org");
+    check(authorLink?.getAttribute("href") === null && sidebarItems.slice(-2).join() === "关于,关于作者", "关于作者是侧栏里关于下面的一项，地址待填写时保留界面");
     const communityToggle = element<HTMLButtonElement>(".community-group .support-author__toggle");
     check(communityToggle.textContent?.includes("遇到问题、想要新功能，都可以来群里问问、聊聊"), "The group row says questions go there");
     await act(async () => { communityToggle.click(); });
     check(communityToggle.getAttribute("aria-expanded") === "true"
-      && document.querySelector(".community-group__code img")?.getAttribute("src")?.startsWith("https://island.flyliu.org/community/wechat-group.jpg?t=") === true,
-      "Opening the group shows its code from the website, asked for afresh");
+      && !document.querySelector(".community-group__code img")
+      && document.querySelector(".community-group .support-author__thanks")?.textContent === "新的群二维码正在准备中，稍后再来看看。",
+      "Opening the group keeps the row UI and shows the pending notice until the new code is ready");
     await act(async () => { communityToggle.click(); });
     check(!document.querySelector(".community-group__code"), "Clicking the group again closes the code");
     const supportToggle = element<HTMLButtonElement>(".support-author:not(.community-group) .support-author__toggle");
     check(supportToggle.getAttribute("aria-expanded") === "false" && !document.querySelector(".support-author__code"), "Support the author starts closed");
     await act(async () => { supportToggle.click(); });
-    const codes = [...document.querySelectorAll<HTMLElement>(".support-author__code")];
     check(supportToggle.getAttribute("aria-expanded") === "true"
-      && codes.map((code) => code.querySelector("figcaption")?.textContent).join() === "微信,支付宝"
-      && codes.every((code) => code.querySelector("img")?.getAttribute("src")?.includes("/assets/donate/")),
-      "Clicking Support the author shows the WeChat and Alipay codes bundled with the app");
+      && document.querySelectorAll(".support-author__code").length === 0
+      && document.querySelector(".support-author__thanks")?.textContent === "新的收款码正在准备中，稍后再来看看。",
+      "Clicking Support the author keeps the row UI and shows the pending notice until the new codes are ready");
     await act(async () => { supportToggle.click(); });
     check(!document.querySelector(".support-author__code"), "Clicking it again closes the codes");
     const aboutLink = (label: string) =>

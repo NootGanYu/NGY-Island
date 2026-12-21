@@ -267,7 +267,7 @@ const es: Translations = {
     clipboard: (text) => `Portapapeles: ${text}`,
   },
   island: {
-    appName: "isla-mosca",
+    appName: "ngy-island",
     focusing: (taskTitle) => `Enfoque: ${taskTitle}`,
     pendingTodos: (count) => (count === 1 ? "1 todo a la izquierda" : `${count} todos quedaron`),
     allTodosDone: "Todas las tareas completadas",
@@ -1728,9 +1728,9 @@ const es: Translations = {
     },
     project: {
       title: "Sobre la isla",
-      appName: "isla-mosca",
+      appName: "ngy-island",
       versionChip: (version) => `v${version}`,
-      description: "Todo, portapapeles, música, traducción rápida, estado de la IA y alertas de mensajes, reunidos en la parte superior de la pantalla.",
+      description: "Todo, portapapeles, música, traducción rápida, estado de la IA y alertas de mensajes en la parte superior de la pantalla, además de precio del oro en vivo, contabilidad, proyectos y sincronización entre dispositivos.",
       quit: "abandonar la isla",
       quitHint: "Igual que Salir en el menú de la bandeja; Inícielo nuevamente desde el menú Inicio o desde un acceso directo del escritorio.",
       quitAction: "dejar de fumar",
@@ -1743,6 +1743,7 @@ const es: Translations = {
       communityCodeAlt: "Código QR WeChat del grupo comunitario Fly-Island",
       communityScan: "Escanee con WeChat para unirse. El código cambia cada semana; si ha caducado, ábralo nuevamente para obtener el nuevo.",
       communityLoadFailed: "No se pudo cargar el código QR. Verifique su conexión y abra esto nuevamente.",
+      communityPending: "El nuevo código QR del grupo se está preparando. Vuelve a intentarlo más tarde.",
       star: "¿Disfrutando de tu pequeña isla?",
       starHint: "Dale una estrella en GitHub",
       author: "Sobre el autor",
@@ -1752,6 +1753,7 @@ const es: Translations = {
       supportAlipay: "alipay",
       supportCodeAlt: (app) => `Código de pago ${app}`,
       supportThanks: "Escanea con tu teléfono. Cualquier cantidad ayuda, ¡gracias!",
+      supportPending: "Los nuevos códigos de pago se están preparando. Vuelve a intentarlo más tarde.",
       openFailed: "No se pudo abrir su navegador. Por favor inténtalo de nuevo.",
       update: {
         downloadingUnknown: "Descargando…",
@@ -1863,7 +1865,7 @@ const es: Translations = {
         expanded: "Ampliado",
         sessions: {
           needs: {
-            project: "isla-mosca",
+            project: "ngy-island",
             title: "Transición de la página de configuración",
           },
           yourTurn: {
@@ -1903,7 +1905,7 @@ const es: Translations = {
         idleText: {
           title: "Texto inactivo",
           hint: "Se muestra cuando no hay nada más (hasta 40 caracteres). Vacío mantiene la isla de vuelo, según lo decida la configuración del título Mostrar.",
-          placeholder: "isla-mosca",
+          placeholder: "ngy-island",
           pendingTitle: "Cuando todos están pendientes pero ninguno comenzó",
           pendingHint: "Lo que muestra la isla cuando están todos pero no has iniciado ninguno.",
           pendingCount: "contar a la izquierda",

@@ -2,7 +2,7 @@
 
 这里按原 `docs/` 内的相对结构保留历史方案、比较页、实测和任务记录。日期、旧路径（历史代码实现）、当时版本、截图、测试数据、未复现/待人工验收等都是**原时点证据**；不是当下的规范、上线承诺或性能数字。移动时只调整索引及链接，当前已经落地的结论另在权威入口维护；归档不代表完成遗留人工验收。
 
-现行入口：[架构总览](../architecture/overview.md) · [插件规范 v2](../plugins/specification.md) · [视觉设计](../../DESIGN.md) · [Agent 使用及钩子](../agent-status-hooks.md) · [发版手册](../updater.md)。历史发布说明仍保存在原 `docs/releases/`，不移动。
+现行入口：[架构总览](../architecture/overview.md) · [插件规范 v2](../plugins/specification.md) · [视觉设计](../../DESIGN.md) · [Agent 使用及钩子](../agent-status-hooks.md) · [发版手册](../updater.md)。当前仓库的发布说明见 `docs/releases/`。
 
 ## 结构与 Agent 设计
 
