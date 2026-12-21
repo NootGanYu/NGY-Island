@@ -1,0 +1,60 @@
+.sync-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10rpx;
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.sync-badge-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+}
+
+.sync-badge--synced {
+  background: #ddf5ec;
+  color: #087d71;
+}
+
+.sync-badge--synced .sync-badge-dot {
+  background: #12a58f;
+}
+
+.sync-badge--syncing {
+  background: rgba(71, 103, 188, 0.12);
+  color: #4767bc;
+}
+
+.sync-badge--syncing .sync-badge-dot {
+  background: #4767bc;
+}
+
+.sync-badge--pending {
+  background: rgba(235, 144, 57, 0.16);
+  color: #aa5c19;
+}
+
+.sync-badge--pending .sync-badge-dot {
+  background: #eb9039;
+}
+
+.sync-badge--offline {
+  background: rgba(100, 119, 126, 0.14);
+  color: #64777e;
+}
+
+.sync-badge--offline .sync-badge-dot {
+  background: #64777e;
+}
+
+.sync-badge--conflict {
+  background: rgba(188, 71, 58, 0.12);
+  color: #bc473a;
+}
+
+.sync-badge--conflict .sync-badge-dot {
+  background: #bc473a;
+}

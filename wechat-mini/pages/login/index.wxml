@@ -1,0 +1,47 @@
+<view class="page-wrap login-wrap">
+  <view class="login-hero">
+    <view class="login-logo">岛</view>
+    <text class="login-title">连接桌面端灵动岛</text>
+    <text class="muted login-sub">在桌面端「设置 → 跨设备同步 → 微信小程序」生成 6 位一次性登录码</text>
+  </view>
+
+  <view wx:if="{{revokedNotice}}" class="card login-alert">
+    <text class="login-alert-text">桌面端已撤销小程序授权，本地缓存已清除。请重新生成登录码。</text>
+  </view>
+
+  <view class="card">
+    <view class="login-label">6 位登录码</view>
+    <input
+      class="input-box login-code-input"
+      type="number"
+      maxlength="6"
+      placeholder="输入 6 位数字"
+      value="{{code}}"
+      bindinput="onCodeInput"
+    />
+
+    <view class="login-advanced-toggle" bindtap="onToggleServer">
+      <text class="muted">同步服务器：{{serverUrl || '请填写桌面端的地址'}}</text>
+      <text class="login-link">{{showServer ? '收起' : '修改'}}</text>
+    </view>
+
+    <input
+      wx:if="{{showServer}}"
+      class="input-box"
+      type="text"
+      placeholder="https://sync.example.com/ngy-sync"
+      value="{{serverUrl}}"
+      bindinput="onServerInput"
+    />
+
+    <view wx:if="{{errorText}}" class="login-error">{{errorText}}</view>
+
+    <view class="btn-primary login-submit" bindtap="onSubmit">
+      {{loading ? '正在验证…' : '立即登录'}}
+    </view>
+  </view>
+
+  <view class="muted login-footnote">
+    仅同步账单、待办与项目数据。每日笔记、薪资与桌面配置不会进入小程序。
+  </view>
+</view>

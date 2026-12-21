@@ -1,5 +1,6 @@
 import { mergePluginSnapshots } from "../sync/data/index.ts";
 import type { ScheduledTodo, TodoItem } from "../todos/types.ts";
+import { makeConflictId, type SyncConflictEntity, type SyncFieldConflict } from "./conflicts.ts";
 import {
   canonicalRemoved,
   canonicalSnapshot,
@@ -48,20 +49,22 @@ function scheduledChanged(todo: ScheduledTodo, base: ScheduledTodo) {
     || optionalRemindAt(todo) !== optionalRemindAt(base);
 }
 
-function buildTodo(
-  id: string,
-  title: string | null,
-  completed: boolean,
-  remindAt: number | undefined,
-  createdAt: number,
-): TodoItem {
-  return stableTodo({
-    id,
-    title: title ?? "",
-    completed,
-    ...(remindAt !== undefined ? { remindAt } : {}),
-    createdAt,
+function pushConflict(
+  list: SyncFieldConflict[], entity: SyncConflictEntity, recordId: string, label: string,
+  field: string, baseValue: unknown, localValue: unknown, remoteValue: unknown,
+  detectedAt: number, date?: string,
+) {
+  if (localValue === remoteValue) return;
+  if (baseValue !== undefined && (localValue === baseValue || remoteValue === baseValue)) return;
+  list.push({
+    id: makeConflictId(entity, recordId, field, date),
+    entity, recordId, ...(date ? { date } : {}), label, field,
+    baseValue, localValue, remoteValue, detectedAt,
   });
+}
+
+function buildTodo(id: string, title: string | null, completed: boolean, remindAt: number | undefined, createdAt: number): TodoItem {
+  return stableTodo({ id, title: title ?? "", completed, ...(remindAt !== undefined ? { remindAt } : {}), createdAt });
 }
 
 function mergeTodo(
@@ -93,23 +96,13 @@ function mergeTodo(
           ? local.createdAt
           : preferLocal ? local.createdAt : remote.createdAt;
     return {
-      value: buildTodo(
-        base.id,
-        title.value,
-        completed.value,
-        remindAt.value,
-        createdAt,
-      ),
+      value: buildTodo(base.id, title.value, completed.value, remindAt.value, createdAt),
       conflicted: title.conflict || completed.conflict || remindAt.conflict,
     };
   }
   const title = mergeAddedField(local.title, remote.title, preferLocal);
   const completed = mergeAddedField(local.completed, remote.completed, preferLocal);
-  const remindAt = mergeAddedField(
-    optionalRemindAt(local),
-    optionalRemindAt(remote),
-    preferLocal,
-  );
+  const remindAt = mergeAddedField(optionalRemindAt(local), optionalRemindAt(remote), preferLocal);
   return {
     value: buildTodo(
       local.id,
@@ -134,23 +127,15 @@ function mergeScheduled(
   }
   if (!local && !remote) return { value: null, conflicted: false };
   if (!local || !remote) return { value: local ?? remote ?? null, conflicted: false };
-  let title: FieldResult<string>;
-  let date: FieldResult<string>;
-  let remindAt: FieldResult<number | undefined>;
-  if (base) {
-    title = mergeField(base.title, local.title, remote.title, preferLocal);
-    date = mergeField(base.date, local.date, remote.date, preferLocal);
-    remindAt = mergeField(
-      optionalRemindAt(base),
-      optionalRemindAt(local),
-      optionalRemindAt(remote),
-      preferLocal,
-    );
-  } else {
-    title = mergeAddedField(local.title, remote.title, preferLocal);
-    date = mergeAddedField(local.date, remote.date, preferLocal);
-    remindAt = mergeAddedField(optionalRemindAt(local), optionalRemindAt(remote), preferLocal);
-  }
+  const title = base
+    ? mergeField(base.title, local.title, remote.title, preferLocal)
+    : mergeAddedField(local.title, remote.title, preferLocal);
+  const date = base
+    ? mergeField(base.date, local.date, remote.date, preferLocal)
+    : mergeAddedField(local.date, remote.date, preferLocal);
+  const remindAt = base
+    ? mergeField(optionalRemindAt(base), optionalRemindAt(local), optionalRemindAt(remote), preferLocal)
+    : mergeAddedField(optionalRemindAt(local), optionalRemindAt(remote), preferLocal);
   const createdAt = base
     ? local.createdAt === base.createdAt
       ? remote.createdAt
@@ -187,12 +172,7 @@ function tombstoneMap(sources: Array<SyncRemoved | undefined>) {
     for (const [date, ids] of Object.entries(source.days)) addDay(date, ids);
     for (const id of source.scheduled) scheduled.add(id);
   }
-  return {
-    days,
-    scheduled,
-    addDay,
-    addScheduled: (id: string) => scheduled.add(id),
-  };
+  return { days, scheduled, addDay, addScheduled: (id: string) => scheduled.add(id) };
 }
 
 function orderTodos(
@@ -209,10 +189,7 @@ function orderTodos(
   const remoteCommon = remoteOrder.filter((id) => common.includes(id));
   const localReordered = common.join("\n") !== localCommon.join("\n");
   const remoteReordered = common.join("\n") !== remoteCommon.join("\n");
-  let conflicted = false;
-  if (localReordered && remoteReordered && localCommon.join("\n") !== remoteCommon.join("\n")) {
-    conflicted = true;
-  }
+  const conflicted = localReordered && remoteReordered && localCommon.join("\n") !== remoteCommon.join("\n");
   let primary = preferLocal ? localOrder : remoteOrder;
   let secondary = preferLocal ? remoteOrder : localOrder;
   if (localReordered && (!remoteReordered || preferLocal)) {
@@ -241,15 +218,28 @@ function orderTodos(
   return { ordered, conflicted };
 }
 
-export type SnapshotMergeResult = { snapshot: TodoSyncSnapshot; conflicted: boolean };
+export type SnapshotMergeResult = {
+  snapshot: TodoSyncSnapshot;
+  conflicted: boolean;
+  conflicts: SyncFieldConflict[];
+};
+
+export type MergeSnapshotsOptions = {
+  preferRemoteOnFieldConflict?: boolean;
+};
 
 export function mergeSnapshots(
   base: TodoSyncSnapshot | null,
   local: TodoSyncSnapshot,
   remote: TodoSyncSnapshot,
   preferLocal = true,
+  options?: MergeSnapshotsOptions,
 ): SnapshotMergeResult {
   let conflicted = false;
+  const conflicts: SyncFieldConflict[] = [];
+  const preferRemote = Boolean(options?.preferRemoteOnFieldConflict);
+  const fieldPreferLocal = preferRemote ? false : preferLocal;
+  const detectedAt = Date.now();
   const tombstones = tombstoneMap([base?.removed, local.removed, remote.removed]);
   const baseDays = base?.days ?? {};
 
@@ -298,8 +288,16 @@ export function mergeSnapshots(
         if (localEdit || remoteEdit) conflicted = true;
         continue;
       }
-      const result = mergeTodo(baseTodo, localTodo, remoteTodo, preferLocal);
-      if (result.conflicted) conflicted = true;
+      const result = mergeTodo(baseTodo, localTodo, remoteTodo, fieldPreferLocal);
+      if (result.conflicted) {
+        conflicted = true;
+        if (localTodo && remoteTodo) {
+          const label = remoteTodo.title || localTodo.title;
+          pushConflict(conflicts, "todo", id, label, "title", baseTodo?.title, localTodo.title, remoteTodo.title, detectedAt, date);
+          pushConflict(conflicts, "todo", id, label, "completed", baseTodo?.completed, localTodo.completed, remoteTodo.completed, detectedAt, date);
+          pushConflict(conflicts, "todo", id, label, "remindAt", baseTodo ? optionalRemindAt(baseTodo) : undefined, optionalRemindAt(localTodo), optionalRemindAt(remoteTodo), detectedAt, date);
+        }
+      }
       if (result.value) {
         mergedTodos.set(id, result.value);
       } else if (baseTodo) {
@@ -338,8 +336,16 @@ export function mergeSnapshots(
       if (localEdit || remoteEdit) conflicted = true;
       continue;
     }
-    const result = mergeScheduled(baseTodo, localTodo, remoteTodo, preferLocal);
-    if (result.conflicted) conflicted = true;
+    const result = mergeScheduled(baseTodo, localTodo, remoteTodo, fieldPreferLocal);
+    if (result.conflicted) {
+      conflicted = true;
+      if (localTodo && remoteTodo) {
+        const label = remoteTodo.title || localTodo.title;
+        pushConflict(conflicts, "scheduledTodo", id, label, "title", baseTodo?.title, localTodo.title, remoteTodo.title, detectedAt);
+        pushConflict(conflicts, "scheduledTodo", id, label, "date", baseTodo?.date, localTodo.date, remoteTodo.date, detectedAt);
+        pushConflict(conflicts, "scheduledTodo", id, label, "remindAt", baseTodo ? optionalRemindAt(baseTodo) : undefined, optionalRemindAt(localTodo), optionalRemindAt(remoteTodo), detectedAt);
+      }
+    }
     if (result.value) {
       mergedScheduled.push(result.value);
     } else if (baseTodo) {
@@ -348,17 +354,13 @@ export function mergeSnapshots(
   }
 
   const removed: SyncRemoved = { days: {}, scheduled: [] };
-  for (const [date, ids] of tombstones.days) {
-    removed.days[date] = [...ids];
-  }
+  for (const [date, ids] of tombstones.days) removed.days[date] = [...ids];
   removed.scheduled = [...tombstones.scheduled];
   const canonical = canonicalRemoved(removed);
   const filteredDays: Record<string, SyncDay> = {};
   for (const [date, day] of Object.entries(days)) {
     const dead = new Set(canonical.days[date] ?? []);
     const todos = day.todos.filter((todo) => !dead.has(todo.id));
-    // Drop days emptied by deletion instead of leaving an empty archive behind;
-    // an empty day kept by a side's current date stays so snapshots converge.
     if (todos.length === 0 && !day.dailyNote.trim()
       && !isEmptyDay(local.days[date]) && !isEmptyDay(remote.days[date])) {
       continue;
@@ -367,18 +369,20 @@ export function mergeSnapshots(
   }
   const deadScheduled = new Set(canonical.scheduled);
   if (!local.plugins && (remote.plugins || base?.plugins)) throw new Error("todo-sync:version");
-  const plugins = local.plugins ? mergePluginSnapshots(base?.plugins, local.plugins, remote.plugins) : undefined;
+  const plugins = local.plugins
+    ? mergePluginSnapshots(base?.plugins, local.plugins, remote.plugins, { preferRemoteOnFieldConflict: preferRemote })
+    : undefined;
   if (plugins?.conflicted) conflicted = true;
+  if (plugins?.conflicts.length) conflicts.push(...plugins.conflicts);
   return {
     snapshot: canonicalSnapshot({
       v: plugins ? 2 : 1,
       ...(plugins ? { plugins: plugins.data } : {}),
       days: filteredDays,
-      scheduledTodos: sortScheduledList(
-        mergedScheduled.filter((todo) => !deadScheduled.has(todo.id)),
-      ),
+      scheduledTodos: sortScheduledList(mergedScheduled.filter((todo) => !deadScheduled.has(todo.id))),
       removed: canonical,
     }),
     conflicted,
+    conflicts,
   };
 }

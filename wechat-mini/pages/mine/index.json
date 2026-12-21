@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "我的",
+  "usingComponents": {
+    "sync-badge": "../../components/sync-badge/index",
+    "conflict-sheet": "../../components/conflict-sheet/index"
+  }
+}

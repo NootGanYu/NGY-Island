@@ -5,6 +5,7 @@ pub mod config;
 pub mod db;
 pub mod error;
 pub mod handlers;
+pub mod mobile;
 
 use std::sync::Arc;
 
@@ -15,9 +16,10 @@ use axum::Router;
 use tokio::sync::Semaphore;
 
 use auth::PasswordService;
-use config::Config;
+use config::{Config, MobileConfig};
 use db::Db;
 use error::ApiError;
+use mobile::MobileRateLimiter;
 
 pub const MAX_DATA_BYTES: usize = 4 * 1024 * 1024;
 pub const MAX_BODY_BYTES: usize = MAX_DATA_BYTES + 64 * 1024;
@@ -30,6 +32,8 @@ pub struct AppState {
     pub registration_code: Option<String>,
     pub session_ttl_ms: i64,
     pub dummy_hash: String,
+    pub mobile: MobileConfig,
+    pub mobile_limiter: Arc<MobileRateLimiter>,
 }
 
 impl AppState {
@@ -44,6 +48,8 @@ impl AppState {
             registration_code: config.registration_code.clone(),
             session_ttl_ms: config.session_ttl_ms,
             dummy_hash,
+            mobile: config.mobile.clone(),
+            mobile_limiter: Arc::new(MobileRateLimiter::new()),
         })
     }
 }
@@ -60,6 +66,9 @@ pub fn build_app(config: &Config) -> Result<Router, ApiError> {
         .route("/health", get(handlers::health))
         .route("/api/v1/sync", get(handlers::get_sync).put(handlers::put_sync))
         .merge(auth)
+        .merge(mobile::desktop_routes())
+        .merge(mobile::public_routes())
+        .merge(mobile::authed_routes())
         .fallback(handlers::not_found)
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .layer(middleware::from_fn(handlers::no_store))

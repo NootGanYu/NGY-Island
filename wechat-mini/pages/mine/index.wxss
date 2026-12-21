@@ -1,0 +1,30 @@
+.mine-email {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #162c33;
+  margin-bottom: 10rpx;
+}
+
+.mine-action {
+  color: #087d71;
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.mine-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18rpx 0;
+  border-top: 1rpx solid rgba(22, 44, 51, 0.06);
+  font-size: 28rpx;
+}
+
+.mine-val {
+  color: #64777e;
+  font-weight: 600;
+}
+
+.mine-val-danger {
+  color: #bc473a;
+}

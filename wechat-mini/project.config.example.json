@@ -1,0 +1,23 @@
+{
+  "description": "NGY-Island 灵动岛微信小程序（一期）",
+  "packOptions": {
+    "ignore": [
+      { "type": "folder", "value": "tests" },
+      { "type": "file", "value": "project.config.example.json" },
+      { "type": "file", "value": "package.json" },
+      { "type": "file", "value": "tsconfig.json" }
+    ]
+  },
+  "setting": {
+    "urlCheck": true,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "useCompilerPlugins": ["typescript"]
+  },
+  "compileType": "miniprogram",
+  "libVersion": "3.3.0",
+  "appid": "YOUR_APPID",
+  "projectname": "ngy-island-wechat-mini"
+}

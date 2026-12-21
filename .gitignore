@@ -51,3 +51,7 @@ sync-server/deploy/.env
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+
+# Local WeChat developer identity and IDE preferences.
+wechat-mini/project.config.json
+wechat-mini/project.private.config.json

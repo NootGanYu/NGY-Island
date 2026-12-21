@@ -1,3 +1,4 @@
+import type { SyncFieldConflict } from "./conflicts.ts";
 import { mergeSnapshots } from "./merge.ts";
 import {
   canonicalSnapshot,
@@ -51,6 +52,7 @@ export type SyncEngineDeps = {
   loadPending: () => SyncPending | null;
   savePending: (pending: SyncPending) => boolean;
   clearPending: () => void;
+  saveConflicts?: (conflicts: SyncFieldConflict[]) => boolean;
   isEditing?: () => boolean;
   isCancelled?: () => boolean;
   maxPushAttempts?: number;
@@ -91,16 +93,26 @@ async function finalizeLocal(
   serverSnapshot: TodoSyncSnapshot,
   revision: number,
   conflicted: boolean,
+  collectedConflicts: SyncFieldConflict[],
 ): Promise<FinalizeResult> {
   const latestLocal = deps.buildLocal(baseSnapshot);
   let target = serverSnapshot;
   let nextConflicted = conflicted;
+  const allConflicts = [...collectedConflicts];
+  const preferRemote = Boolean(deps.saveConflicts);
   if (!snapshotsEqual(latestLocal, capturedLocal)) {
     // The server result already incorporates capturedLocal. Compare against it so
     // even a deletion during the first upload is recognized as a new local edit.
-    const followUp = mergeSnapshots(capturedLocal.plugins ? capturedLocal : baseSnapshot, latestLocal, serverSnapshot, true);
+    const followUp = mergeSnapshots(
+      capturedLocal.plugins ? capturedLocal : baseSnapshot,
+      latestLocal,
+      serverSnapshot,
+      true,
+      { preferRemoteOnFieldConflict: preferRemote },
+    );
     target = followUp.snapshot;
     nextConflicted = nextConflicted || followUp.conflicted;
+    if (followUp.conflicts.length) allConflicts.push(...followUp.conflicts);
   }
   let applied = false;
   if (!snapshotsEqual(target, latestLocal)) {
@@ -132,6 +144,10 @@ async function finalizeLocal(
     }
   }
   if (deps.isCancelled?.()) return cancelledResult();
+  // Persist local conflict candidates BEFORE advancing baseline so user choice is never lost.
+  if (allConflicts.length > 0 && deps.saveConflicts && !deps.saveConflicts(allConflicts)) {
+    return { kind: "error", errorCode: "todo-sync:storage" };
+  }
   if (!deps.saveBaseline({
     accountKey: deps.accountKey,
     revision,
@@ -179,11 +195,16 @@ export async function runTodoSync(deps: SyncEngineDeps): Promise<SyncRunResult> 
       revision = fetched.revision;
     }
     let conflicted = false;
+    const collectedConflicts: SyncFieldConflict[] = [];
+    const preferRemote = Boolean(deps.saveConflicts);
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       if (cancelled()) return cancelledRun();
       const localSnapshot = deps.buildLocal(baseSnapshot);
-      const merged = mergeSnapshots(baseSnapshot, localSnapshot, remoteSnapshot, true);
+      const merged = mergeSnapshots(baseSnapshot, localSnapshot, remoteSnapshot, true, {
+        preferRemoteOnFieldConflict: preferRemote,
+      });
       conflicted = conflicted || merged.conflicted;
+      if (merged.conflicts.length) collectedConflicts.push(...merged.conflicts);
       const mergedSnapshot = merged.snapshot;
       if (snapshotsEqual(mergedSnapshot, remoteSnapshot)) {
         const finalized = await finalizeLocal(
@@ -193,6 +214,7 @@ export async function runTodoSync(deps: SyncEngineDeps): Promise<SyncRunResult> 
           mergedSnapshot,
           revision,
           conflicted,
+          collectedConflicts,
         );
         if (finalized.kind === "deferred") return { status: "deferred" };
         if (finalized.kind === "error") return { status: "error", errorCode: finalized.errorCode };
@@ -215,6 +237,7 @@ export async function runTodoSync(deps: SyncEngineDeps): Promise<SyncRunResult> 
           mergedSnapshot,
           pushed.revision,
           conflicted,
+          collectedConflicts,
         );
         if (finalized.kind === "deferred") return { status: "deferred" };
         if (finalized.kind === "error") return { status: "error", errorCode: finalized.errorCode };

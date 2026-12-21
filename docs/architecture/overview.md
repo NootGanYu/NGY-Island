@@ -10,6 +10,10 @@ Windows 与 macOS 共用同一前端包与 Rust 领域模块，macOS 宿主通�
 
 本文描述 Fly Island 的运行时架构、目标代码结构、从现有文件到目标位置的迁移映射，以及对外契约清单。编码规则见 [AGENTS.md](../../AGENTS.md)、[src/AGENTS.md](../../src/AGENTS.md) 和 [src-tauri/AGENTS.md](../../src-tauri/AGENTS.md)，历史迁移步骤见 [refactor-plan.md](../archive/architecture/refactor-plan.md)，插件 API v1 架构见 [plugins.md](plugins.md)（进程树清理由 `win32/process_job.rs` 封装）。
 
+### 微信小程序与跨设备同步
+
+`wechat-mini/` 是独立的微信小程序。桌面同步插件通过 `src-tauri/src/system/todo_cloud_sync/` 签发一次性登录码和撤销授权。`sync-server/src/mobile/` 只向小程序返回账单、待办和项目所需的字段。手机逐项写入，服务端在事务内更新同一份桌面 v2 文档和版本号。桌面仍使用原来的快照接口。接入步骤见[微信小程序一期计划](../wechat-mini-plan.md)。
+
 ## 运行时架构
 
 ```text

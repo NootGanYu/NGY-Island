@@ -1,0 +1,174 @@
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20rpx;
+}
+
+.top-left {
+  display: flex;
+  flex-direction: column;
+}
+
+.back-link {
+  font-size: 24rpx;
+  color: var(--brand);
+  font-weight: 600;
+  margin-bottom: 6rpx;
+}
+
+.top-title {
+  font-size: 40rpx;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.add-btn {
+  padding: 10rpx 22rpx;
+  font-size: 24rpx;
+}
+
+.project-card {
+  padding: 22rpx 0;
+  border-bottom: 1rpx solid var(--border);
+}
+
+.project-card:last-child {
+  border-bottom: none;
+}
+
+.project-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14rpx;
+}
+
+.project-name {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.project-count {
+  font-size: 24rpx;
+  color: var(--muted);
+}
+
+.progress-track {
+  width: 100%;
+  height: 12rpx;
+  border-radius: 999rpx;
+  background: rgba(22, 44, 51, 0.08);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--brand);
+  border-radius: 999rpx;
+}
+
+.project-desc {
+  display: block;
+  font-size: 26rpx;
+  color: var(--text);
+  margin-bottom: 12rpx;
+}
+
+.project-tip {
+  font-size: 22rpx;
+}
+
+.filter-bar {
+  margin-bottom: 20rpx;
+}
+
+.item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid var(--border);
+}
+
+.item-row:last-child {
+  border-bottom: none;
+}
+
+.item-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.item-title {
+  font-size: 28rpx;
+  color: var(--ink);
+  font-weight: 500;
+  word-break: break-all;
+}
+
+.item-title--done {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.item-note {
+  margin-top: 6rpx;
+  word-break: break-all;
+}
+
+.status-chip {
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.status-chip--todo {
+  background: rgba(100, 119, 126, 0.12);
+  color: var(--muted);
+}
+
+.status-chip--inProgress {
+  background: rgba(71, 103, 188, 0.14);
+  color: var(--blue);
+}
+
+.status-chip--verify {
+  background: rgba(235, 144, 57, 0.16);
+  color: var(--amber);
+}
+
+.status-chip--done {
+  background: var(--mint);
+  color: var(--brand);
+}
+
+.textarea-box {
+  min-height: 140rpx;
+}
+
+.field-label {
+  display: block;
+  font-size: 24rpx;
+  color: var(--muted);
+  margin-bottom: 12rpx;
+}
+
+.status-picker {
+  margin-bottom: 24rpx;
+}
+
+.sheet-actions {
+  display: flex;
+  gap: 16rpx;
+}
+
+.sheet-btn {
+  flex: 1;
+}
