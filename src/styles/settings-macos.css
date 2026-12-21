@@ -1,0 +1,252 @@
+/* The window follows the document scheme. The island can have a different background. */
+html[data-platform="macos"] :is(.settings-stage, .island-settings) {
+  --mac-accent: #4aa3ff;
+  --mac-win-bg: rgba(24, 27, 34, 0.94);
+  --mac-sidebar-bg: rgba(17, 20, 28, 0.72);
+  --mac-sidebar-border: rgba(255, 255, 255, 0.08);
+  --mac-header-bg: rgba(24, 27, 34, 0.78);
+  --mac-card-bg: rgba(255, 255, 255, 0.055);
+  --mac-card-border: rgba(255, 255, 255, 0.09);
+  --mac-card-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.075);
+  --mac-card-elevation: 0 4px 16px rgba(0, 0, 0, 0.16);
+  --mac-divider: rgba(255, 255, 255, 0.07);
+  --mac-nav-active-bg: rgba(74, 163, 255, 0.2);
+  --mac-nav-active-text: #ffffff;
+  --mac-nav-hover-bg: rgba(255, 255, 255, 0.065);
+  --mac-switch-on: linear-gradient(135deg, #3b9eff, #2575fc);
+  --mac-switch-off: rgba(255, 255, 255, 0.18);
+  --mac-scroll-thumb: rgba(255, 255, 255, 0.2);
+  --mac-content-max-w: 700px;
+}
+
+html[data-platform="macos"][data-theme="light"] .settings-stage,
+html[data-platform="macos"] [data-tone="light"] .island-settings {
+  --mac-accent: #0071e3;
+  --mac-win-bg: rgba(246, 248, 252, 0.96);
+  --mac-sidebar-bg: rgba(233, 238, 247, 0.78);
+  --mac-sidebar-border: rgba(15, 23, 42, 0.08);
+  --mac-header-bg: rgba(246, 248, 252, 0.82);
+  --mac-card-bg: rgba(255, 255, 255, 0.88);
+  --mac-card-border: rgba(15, 23, 42, 0.075);
+  --mac-card-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --mac-card-elevation: 0 2px 10px rgba(15, 23, 42, 0.045);
+  --mac-divider: rgba(15, 23, 42, 0.065);
+  --mac-nav-active-bg: rgba(0, 113, 227, 0.13);
+  --mac-nav-active-text: #005bb5;
+  --mac-nav-hover-bg: rgba(15, 23, 42, 0.045);
+  --mac-switch-on: linear-gradient(135deg, #007aff, #005ecb);
+  --mac-switch-off: rgba(15, 23, 42, 0.18);
+  --mac-scroll-thumb: rgba(15, 23, 42, 0.18);
+}
+
+/* ---------- Standalone Window Stage ---------- */
+html[data-platform="macos"] .settings-stage {
+  background: var(--mac-win-bg);
+  --color-accent: var(--mac-accent);
+  --mac-card-shadow: var(--mac-card-highlight), var(--mac-card-elevation);
+}
+
+html[data-platform="macos"] .settings-stage .settings-layout {
+  grid-template-columns: clamp(156px, 25%, 196px) minmax(0, 1fr);
+}
+
+/* The embedded sidebar keeps the island material's --inner-panel-sidebar. */
+html[data-platform="macos"] .settings-stage .settings-sidebar {
+  background: var(--mac-sidebar-bg);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border-right: 1px solid var(--mac-sidebar-border);
+  padding: 12px 10px;
+}
+
+html[data-platform="macos"] .settings-stage .settings-sidebar__group + .settings-sidebar__group {
+  margin-top: 14px;
+}
+
+html[data-platform="macos"] .settings-sidebar__item {
+  min-height: 31px;
+  gap: 9px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+html[data-platform="macos"] .settings-sidebar__item:not(.settings-sidebar__item--active):hover {
+  background: var(--mac-nav-hover-bg);
+}
+
+html[data-platform="macos"] .settings-sidebar__item--active,
+html[data-platform="macos"] .settings-sidebar__item--active:hover {
+  background: var(--mac-nav-active-bg);
+  color: var(--mac-nav-active-text);
+  font-weight: 600;
+}
+
+/* Replace harsh left vertical bar with softer rounded pill highlight */
+html[data-platform="macos"] .settings-sidebar__item--active::before {
+  display: none;
+}
+
+/* ---------- Content Panel: 700px Optimal Reading Column ---------- */
+html[data-platform="macos"] .settings-stage .editor-panel {
+  --mac-panel-inset: clamp(12px, 8vw - 32px, 28px);
+  --mac-title-height: max(28px, 24px * var(--island-font-scale, 1));
+  --mac-header-top: 16px;
+  --mac-header-bottom: 12px;
+  grid-template-columns: minmax(0, var(--mac-content-max-w));
+  justify-content: center;
+  padding: 0 var(--mac-panel-inset) 32px;
+  /* Keep the active search result below the sticky header, including its border. */
+  scroll-padding-top: calc(var(--mac-header-top) + var(--mac-title-height) + var(--mac-header-bottom) + 1px);
+  gap: 18px;
+  background: transparent;
+  scrollbar-color: var(--mac-scroll-thumb) transparent;
+}
+
+/* Plugin market fills the full window width and adds columns as it widens */
+html[data-platform="macos"] .settings-stage .editor-panel:has(.plugin-market) {
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+}
+
+html[data-platform="macos"] .editor-panel::-webkit-scrollbar {
+  width: 6px;
+}
+
+html[data-platform="macos"] .editor-panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html[data-platform="macos"] .editor-panel::-webkit-scrollbar-thumb {
+  background: var(--mac-scroll-thumb);
+  border-radius: var(--radius-pill);
+}
+
+/* ---------- Sticky Frosted Page Header ---------- */
+html[data-platform="macos"] .settings-stage .settings-page__header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  margin: 0 calc(-1 * var(--mac-panel-inset)) 2px;
+  padding: var(--mac-header-top) var(--mac-panel-inset) var(--mac-header-bottom);
+  flex-wrap: wrap;
+  background: var(--mac-header-bg);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border-bottom: 1px solid var(--mac-divider);
+}
+
+html[data-platform="macos"] .settings-stage .settings-page__title {
+  min-height: var(--mac-title-height);
+  font-size: calc(20px * var(--island-font-scale, 1));
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* ---------- Elevated Surface Cards ---------- */
+html[data-platform="macos"] .settings-group {
+  gap: 7px;
+}
+
+html[data-platform="macos"] .settings-group__title {
+  font-size: calc(12px * var(--island-font-scale, 1));
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--color-text-muted);
+}
+
+/* Keep the base card below state rules such as .save-path-panel--attention. */
+html[data-platform="macos"] :where(.settings-layout) :where(.settings-group__card, .settings-section:not(.settings-section--list)) {
+  background: var(--mac-card-bg);
+  border: 1px solid var(--mac-card-border);
+  border-radius: 14px;
+  box-shadow: var(--mac-card-shadow, var(--mac-card-highlight));
+}
+
+html[data-platform="macos"] .settings-group__card > * + *::before {
+  left: 16px;
+  right: 16px;
+  border-top-color: var(--mac-divider);
+}
+
+html[data-platform="macos"] .settings-row {
+  min-height: 48px;
+  padding: 11px 16px;
+}
+
+html[data-platform="macos"] .settings-row--indent {
+  padding-left: 36px;
+  background: rgba(var(--overlay-rgb), 0.02);
+}
+
+html[data-platform="macos"] .settings-row__title {
+  font-weight: 450;
+}
+
+/* Move a wide control to its own line before it can take the label's last word. */
+html[data-platform="macos"] .settings-stage .settings-row__main {
+  flex-wrap: wrap;
+  row-gap: var(--space-sm);
+}
+
+html[data-platform="macos"] .settings-stage .settings-row__text {
+  flex: 1 1 120px;
+  overflow-wrap: anywhere;
+}
+
+html[data-platform="macos"] .settings-stage .settings-row__control {
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+
+html[data-platform="macos"] .settings-stage .settings-choice {
+  max-width: 100%;
+}
+
+html[data-platform="macos"] .settings-stage :is(.settings-choice__option, .settings-link-button) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-platform="macos"] .settings-stage .settings-choice__option {
+  height: auto;
+  min-height: 28px;
+}
+
+/* ---------- Refined Controls ---------- */
+html[data-platform="macos"] .settings-layout .settings-switch input:checked + .settings-switch__track {
+  background: var(--mac-switch-on);
+}
+
+html[data-platform="macos"] .settings-layout .settings-switch__track {
+  background: var(--mac-switch-off);
+}
+
+html[data-platform="macos"] .settings-layout .settings-switch__track::after {
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+}
+
+html[data-platform="macos"] .settings-layout :is(.select-control__trigger, .shortcut-record-button) {
+  border-radius: 8px;
+}
+
+/* ---------- Compact Embedded Island Mode ---------- */
+html[data-platform="macos"] .island-settings .settings-sidebar__item {
+  min-height: 27px;
+  padding: 4px 8px;
+  border-radius: 7px;
+}
+
+html[data-platform="macos"] .island-settings .settings-group__card,
+html[data-platform="macos"] .island-settings .settings-section:not(.settings-section--list) {
+  border-radius: 11px;
+}
+
+html[data-platform="macos"] .island-settings .settings-row {
+  min-height: 40px;
+  padding: 8px 12px;
+}
+
+html[data-platform="macos"] .island-settings .settings-row--indent {
+  padding-left: 28px;
+}
