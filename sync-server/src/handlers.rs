@@ -47,17 +47,17 @@ pub struct PutSyncRequest {
 }
 
 #[derive(Serialize)]
-struct AuthUser {
-    id: i64,
-    email: String,
+pub(crate) struct AuthUser {
+    pub(crate) id: i64,
+    pub(crate) email: String,
 }
 
-struct AuthSession {
-    user: AuthUser,
-    token_hash: String,
+pub(crate) struct AuthSession {
+    pub(crate) user: AuthUser,
+    pub(crate) token_hash: String,
 }
 
-fn json_response<T: Serialize>(status: StatusCode, body: T) -> Response {
+pub(crate) fn json_response<T: Serialize>(status: StatusCode, body: T) -> Response {
     let mut response = (status, Json(body)).into_response();
     response.headers_mut().insert(
         header::CACHE_CONTROL,
@@ -66,7 +66,7 @@ fn json_response<T: Serialize>(status: StatusCode, body: T) -> Response {
     response
 }
 
-fn empty_response(status: StatusCode) -> Response {
+pub(crate) fn empty_response(status: StatusCode) -> Response {
     let mut response = status.into_response();
     response.headers_mut().insert(
         header::CACHE_CONTROL,
@@ -75,7 +75,9 @@ fn empty_response(status: StatusCode) -> Response {
     response
 }
 
-fn parse_json<T: DeserializeOwned>(payload: Result<Json<T>, JsonRejection>) -> Result<T, ApiError> {
+pub(crate) fn parse_json<T: DeserializeOwned>(
+    payload: Result<Json<T>, JsonRejection>,
+) -> Result<T, ApiError> {
     match payload {
         Ok(Json(value)) => Ok(value),
         Err(rejection) => {
@@ -91,7 +93,7 @@ fn parse_json<T: DeserializeOwned>(payload: Result<Json<T>, JsonRejection>) -> R
     }
 }
 
-fn bearer_token(headers: &HeaderMap) -> Result<String, ApiError> {
+pub(crate) fn bearer_token(headers: &HeaderMap) -> Result<String, ApiError> {
     let value = headers
         .get(header::AUTHORIZATION)
         .and_then(|header| header.to_str().ok())
@@ -104,7 +106,10 @@ fn bearer_token(headers: &HeaderMap) -> Result<String, ApiError> {
     Ok(token.to_string())
 }
 
-async fn authenticate(state: &AppState, headers: &HeaderMap) -> Result<AuthSession, ApiError> {
+pub(crate) async fn authenticate(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<AuthSession, ApiError> {
     let token = bearer_token(headers)?;
     let token_hash = hash_token(&token);
     let lookup_hash = token_hash.clone();
@@ -433,12 +438,37 @@ pub async fn put_sync(
     }
     let user_id = session.user.id;
     let base_revision = request.base_revision;
+    let is_v2 = crate::mobile::is_valid_v2_doc(&request.data);
+    let has_conflict_cap = headers
+        .get(crate::mobile::DESKTOP_CAPABILITY_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|raw| {
+            raw.split(',')
+                .any(|item| item.trim() == crate::mobile::DESKTOP_CAPABILITY_FIELD_CONFLICT)
+        });
+    let protect_desktop_writes = state.mobile.protect_desktop_writes;
     let (revision, updated_at) = state
         .db
         .run(move |conn| {
             let transaction = conn
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(|_| ApiError::internal())?;
+            if protect_desktop_writes {
+                let mobile_enabled: Option<i64> = transaction
+                    .query_row(
+                        "SELECT enabled FROM mobile_accounts WHERE user_id = ?1",
+                        params![user_id],
+                        |row| row.get(0),
+                    )
+                    .optional()
+                    .map_err(|_| ApiError::internal())?;
+                if mobile_enabled == Some(1) && (!has_conflict_cap || !is_v2) {
+                    return Err(ApiError::status(
+                        StatusCode::UPGRADE_REQUIRED,
+                        "upgrade_required",
+                    ));
+                }
+            }
             let existing = transaction
                 .query_row(
                     "SELECT revision, updated_at, data FROM sync_docs WHERE user_id = ?1",

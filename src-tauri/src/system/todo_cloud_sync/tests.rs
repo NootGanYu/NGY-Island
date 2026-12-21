@@ -423,3 +423,29 @@ async fn timeout_is_reported_and_redirects_are_not_followed() {
     );
     assert_eq!(redirect.requests.lock().unwrap().len(), 1);
 }
+
+#[tokio::test]
+async fn mobile_authorization_before_first_login_uses_milliseconds() {
+    let server = MockServer::start(Arc::new(|method, path, _| {
+        let (status, response) = match (method, path) {
+            ("GET", "/ngy-sync/api/v1/mobile/access") => (200, json!({
+                "serverEnabled": true, "eligible": true, "enabled": false,
+                "activeSessions": 0, "timezone": "Asia/Shanghai", "blockReason": null,
+            })),
+            ("POST", "/ngy-sync/api/v1/mobile/login-codes") => (201, json!({
+                "code": "012345", "ttlSeconds": 60, "expiresAt": 1_800_000_000_000_i64,
+                "timezone": "Asia/Shanghai",
+            })),
+            _ => (404, Value::Null),
+        };
+        (status, serde_json::to_vec(&response).unwrap())
+    }));
+    let stored = session(&server.base_url, "test");
+    let client = test_client(2000);
+    let status = super::mobile::fetch_access(&client, &stored).await.unwrap();
+    assert!(status.eligible && !status.enabled && status.active_sessions == 0);
+    let code = super::mobile::create_login_code(&client, &stored, None).await.unwrap();
+    assert_eq!(code.expires_at, 1_800_000_000_000);
+    assert_eq!(code.ttl_seconds, 60);
+    assert_eq!(code.code, "012345");
+}

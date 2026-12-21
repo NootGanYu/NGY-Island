@@ -1,0 +1,285 @@
+import {
+  getEtag,
+  loadSession,
+  saveSession,
+  setEtag,
+  wipeAllAccountData,
+} from "./cache";
+import { normalizeServerUrl, REQUEST_TIMEOUT_MS } from "./config";
+import type {
+  HomeOverview,
+  LedgerResponse,
+  MobileOperation,
+  MobileSession,
+  ProjectDetailResponse,
+  ProjectsResponse,
+  TodosResponse,
+} from "./types";
+
+export type RawConflictEntry = {
+  field: string;
+  serverValue?: unknown;
+  server?: unknown;
+};
+
+export class ApiError extends Error {
+  statusCode: number;
+  code: string;
+  revision?: number;
+  conflicts?: RawConflictEntry[];
+
+  constructor(
+    statusCode: number,
+    code: string,
+    extra?: {
+      revision?: number;
+      conflicts?: RawConflictEntry[];
+    },
+  ) {
+    super(code);
+    this.statusCode = statusCode;
+    this.code = code;
+    this.revision = extra?.revision;
+    this.conflicts = extra?.conflicts;
+  }
+}
+
+export type FetchResult<T> = {
+  notModified: boolean;
+  data: T | null;
+};
+
+function findHeader(headers: Record<string, string> | undefined, target: string): string | null {
+  if (!headers) return null;
+  const lower = target.toLowerCase();
+  for (const key of Object.keys(headers)) {
+    if (key.toLowerCase() === lower) return headers[key];
+  }
+  return null;
+}
+
+function rawRequest<T>(options: {
+  serverUrl: string;
+  path: string;
+  method?: "GET" | "POST" | "DELETE";
+  data?: unknown;
+  token?: string;
+  useEtag?: boolean;
+}): Promise<{ statusCode: number; data: T; headers: Record<string, string> }> {
+  return new Promise((resolve, reject) => {
+    const header: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    if (options.token) {
+      header.Authorization = `Bearer ${options.token}`;
+    }
+    if (options.useEtag) {
+      const etag = getEtag(options.path);
+      if (etag) header["If-None-Match"] = etag;
+    }
+
+    wx.request({
+      url: `${normalizeServerUrl(options.serverUrl)}${options.path}`,
+      method: options.method || "GET",
+      data: options.data,
+      header,
+      timeout: REQUEST_TIMEOUT_MS,
+      success(res) {
+        resolve({
+          statusCode: res.statusCode,
+          data: res.data as T,
+          headers: res.header || {},
+        });
+      },
+      fail() {
+        reject(new ApiError(0, "network_error"));
+      },
+    });
+  });
+}
+
+function requireSession(): MobileSession {
+  const session = loadSession();
+  if (!session) {
+    throw new ApiError(401, "unauthorized");
+  }
+  return session;
+}
+
+function handleRevokedSession(): never {
+  wipeAllAccountData();
+  try {
+    wx.reLaunch({ url: "/pages/login/index?reason=revoked" });
+  } catch {
+    // Ignore navigation errors outside mini program runtime.
+  }
+  throw new ApiError(401, "unauthorized");
+}
+
+function parseErrorBody(data: unknown): {
+  error: string;
+  revision?: number;
+  conflicts?: RawConflictEntry[];
+} {
+  if (data && typeof data === "object") {
+    const obj = data as Record<string, unknown>;
+    return {
+      error: typeof obj.error === "string" ? obj.error : "request_failed",
+      revision: typeof obj.revision === "number" ? obj.revision : undefined,
+      conflicts: Array.isArray(obj.conflicts) ? (obj.conflicts as RawConflictEntry[]) : undefined,
+    };
+  }
+  return { error: "request_failed" };
+}
+
+async function authedGet<T>(path: string, useEtag = true): Promise<FetchResult<T>> {
+  const session = requireSession();
+  const res = await rawRequest<T>({
+    serverUrl: session.serverUrl,
+    path,
+    method: "GET",
+    token: session.token,
+    useEtag,
+  });
+  if (loadSession()?.token !== session.token) throw new ApiError(401, "session_changed");
+  if (res.statusCode === 304) {
+    return { notModified: true, data: null };
+  }
+  if (res.statusCode === 401) {
+    handleRevokedSession();
+  }
+  if (res.statusCode < 200 || res.statusCode >= 300) {
+    const err = parseErrorBody(res.data);
+    throw new ApiError(res.statusCode, err.error, err);
+  }
+  const etag = findHeader(res.headers, "etag");
+  if (useEtag && etag) {
+    setEtag(path, etag);
+  }
+  return { notModified: false, data: res.data };
+}
+
+export async function loginWithCode(serverUrl: string, code: string): Promise<MobileSession> {
+  const normalized = normalizeServerUrl(serverUrl);
+  if (!/^https:\/\/[^/?#@\s]+(?:\/[^?#\s]*)?$/i.test(normalized)
+      && !/^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?(?:\/[^?#\s]*)?$/i.test(normalized)) {
+    throw new ApiError(400, "invalid_server");
+  }
+  const res = await rawRequest<{
+    token: string;
+    expiresAt: number;
+    account?: MobileSession["user"];
+    user?: MobileSession["user"];
+    timezone: string;
+  }>({
+    serverUrl: normalized,
+    path: "/api/mobile/v1/session",
+    method: "POST",
+    data: { code: code.trim() },
+  });
+  if (res.statusCode < 200 || res.statusCode >= 300) {
+    const err = parseErrorBody(res.data);
+    throw new ApiError(res.statusCode, err.error, err);
+  }
+  const account = res.data.account ?? res.data.user;
+  if (!account || !account.id || typeof account.email !== "string" || !account.email) {
+    throw new ApiError(502, "invalid_session");
+  }
+  const session: MobileSession = {
+    token: res.data.token,
+    expiresAt: res.data.expiresAt,
+    user: { id: account.id, email: account.email },
+    timezone: res.data.timezone || "Asia/Shanghai",
+    serverUrl: normalized,
+  };
+  wipeAllAccountData();
+  saveSession(session);
+  return session;
+}
+
+export async function logoutSession(): Promise<void> {
+  const session = loadSession();
+  if (session) {
+    try {
+      await rawRequest({
+        serverUrl: session.serverUrl,
+        path: "/api/mobile/v1/session",
+        method: "DELETE",
+        token: session.token,
+      });
+    } catch {
+      // Always wipe local state even if offline.
+    }
+  }
+  wipeAllAccountData();
+}
+
+export function fetchHome(): Promise<FetchResult<HomeOverview>> {
+  return authedGet<HomeOverview>("/api/mobile/v1/home", true);
+}
+
+export function fetchLedgerMonth(month: string, cursor?: number): Promise<FetchResult<LedgerResponse>> {
+  const suffix = typeof cursor === "number" ? `&cursor=${cursor}&limit=50` : "&limit=50";
+  return authedGet<LedgerResponse>(`/api/mobile/v1/ledger?month=${encodeURIComponent(month)}${suffix}`, cursor === undefined);
+}
+
+export function fetchLedgerYear(year: string): Promise<FetchResult<LedgerResponse>> {
+  return authedGet<LedgerResponse>(`/api/mobile/v1/ledger?year=${encodeURIComponent(year)}`, true);
+}
+
+export function fetchTodos(
+  view: "today" | "scheduled" | "yesterday-open" | "history",
+  cursor?: number,
+): Promise<FetchResult<TodosResponse>> {
+  const query = typeof cursor === "number"
+    ? `/api/mobile/v1/todos?view=${encodeURIComponent(view)}&cursor=${cursor}&limit=20`
+    : `/api/mobile/v1/todos?view=${encodeURIComponent(view)}`;
+  return authedGet<TodosResponse>(query, view !== "history" || cursor === undefined);
+}
+
+export function fetchProjects(): Promise<FetchResult<ProjectsResponse>> {
+  return authedGet<ProjectsResponse>("/api/mobile/v1/projects?limit=50", true);
+}
+
+export function fetchProjectDetail(projectId: string): Promise<FetchResult<ProjectDetailResponse>> {
+  return authedGet<ProjectDetailResponse>(
+    `/api/mobile/v1/projects/${encodeURIComponent(projectId)}?limit=50`,
+    true,
+  );
+}
+
+export async function submitOperation(op: MobileOperation): Promise<{
+  revision: number;
+  updatedAt: number;
+  entity: string;
+}> {
+  const session = requireSession();
+  const res = await rawRequest<{
+    revision: number;
+    updatedAt: number;
+    entity: string;
+  }>({
+    serverUrl: session.serverUrl,
+    path: "/api/mobile/v1/operations",
+    method: "POST",
+    token: session.token,
+    data: {
+      operationId: op.operationId,
+      entity: op.entity,
+      action: op.action,
+      id: op.id,
+      ...(op.date ? { date: op.date } : {}),
+      ...(op.projectId ? { projectId: op.projectId } : {}),
+      base: op.base || {},
+      changes: op.changes || {},
+    },
+  });
+  if (res.statusCode === 401) {
+    handleRevokedSession();
+  }
+  if (res.statusCode < 200 || res.statusCode >= 300) {
+    const err = parseErrorBody(res.data);
+    throw new ApiError(res.statusCode, err.error, err);
+  }
+  return res.data;
+}

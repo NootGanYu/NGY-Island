@@ -61,12 +61,12 @@ pub fn normalize_server_url(raw: &str) -> Result<String, String> {
     Ok(normalized)
 }
 
-fn endpoint(base_url: &str, path: &str) -> Result<reqwest::Url, String> {
+pub(super) fn endpoint(base_url: &str, path: &str) -> Result<reqwest::Url, String> {
     let raw = format!("{}{}", base_url.trim_end_matches('/'), path);
     reqwest::Url::parse(&raw).map_err(|_| "todo-sync:invalid_url".to_string())
 }
 
-fn network_error(error: reqwest::Error) -> String {
+pub(super) fn network_error(error: reqwest::Error) -> String {
     if error.is_timeout() {
         "todo-sync:timeout".to_string()
     } else {
@@ -74,7 +74,7 @@ fn network_error(error: reqwest::Error) -> String {
     }
 }
 
-async fn read_body(mut response: Response) -> Result<Vec<u8>, String> {
+pub(super) async fn read_body(mut response: Response) -> Result<Vec<u8>, String> {
     let mut body = Vec::new();
     loop {
         let chunk = response.chunk().await.map_err(network_error)?;
@@ -94,7 +94,7 @@ fn error_code(body: &[u8]) -> Option<String> {
     value.get("error")?.as_str().map(str::to_string)
 }
 
-fn map_error(status: StatusCode, body: &[u8]) -> String {
+pub(super) fn map_error(status: StatusCode, body: &[u8]) -> String {
     if let Some(code) = error_code(body) {
         if matches!(
             code.as_str(),
@@ -105,6 +105,10 @@ fn map_error(status: StatusCode, body: &[u8]) -> String {
                 | "payload_too_large"
                 | "invalid_request"
                 | "unauthorized"
+                | "upgrade_required"
+                | "mobile_disabled"
+                | "v2_sync_required"
+                | "rate_limited"
         ) {
             return format!("todo-sync:{code}");
         }
@@ -115,10 +119,13 @@ fn map_error(status: StatusCode, body: &[u8]) -> String {
     if status == StatusCode::PAYLOAD_TOO_LARGE {
         return "todo-sync:payload_too_large".to_string();
     }
+    if status == StatusCode::UPGRADE_REQUIRED {
+        return "todo-sync:upgrade_required".to_string();
+    }
     format!("todo-sync:http:{}", status.as_u16())
 }
 
-fn auth_headers(token: &str) -> Result<HeaderMap, String> {
+pub(super) fn auth_headers(token: &str) -> Result<HeaderMap, String> {
     let mut value = HeaderValue::from_str(&format!("Bearer {token}"))
         .map_err(|_| "todo-sync:storage".to_string())?;
     value.set_sensitive(true);
@@ -325,6 +332,7 @@ pub async fn push(
     let response = client
         .put(endpoint(&session.server_url, "/api/v1/sync")?)
         .headers(auth_headers(&session.token)?)
+        .header("X-Sync-Capabilities", "field-conflict-v1")
         .header(CONTENT_TYPE, "application/json")
         .json(&PushRequest {
             base_revision,

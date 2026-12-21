@@ -1,0 +1,73 @@
+.conflict-desc {
+  margin-bottom: 24rpx;
+}
+
+.conflict-card {
+  background: #f3f6f7;
+  border-radius: 28rpx;
+  padding: 24rpx;
+  margin-bottom: 20rpx;
+}
+
+.conflict-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16rpx;
+}
+
+.conflict-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #162c33;
+}
+
+.conflict-reason {
+  font-size: 22rpx;
+  color: #bc473a;
+  background: rgba(188, 71, 58, 0.1);
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+}
+
+.conflict-field-row {
+  margin-bottom: 16rpx;
+}
+
+.conflict-field-name {
+  font-size: 22rpx;
+  color: #64777e;
+  margin-bottom: 8rpx;
+  display: block;
+}
+
+.conflict-pair {
+  display: flex;
+  gap: 16rpx;
+}
+
+.conflict-col {
+  flex: 1;
+  background: #ffffff;
+  border-radius: 18rpx;
+  padding: 14rpx 18rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.conflict-val {
+  font-size: 26rpx;
+  color: #162c33;
+  word-break: break-all;
+}
+
+.conflict-actions {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 12rpx;
+}
+
+.conflict-btn {
+  flex: 1;
+}

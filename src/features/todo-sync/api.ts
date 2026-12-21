@@ -52,6 +52,34 @@ export function todoSyncFetch(sinceRevision: number, accountKey: string) {
   return invoke<TodoSyncFetchResult>("todo_sync_fetch", { sinceRevision, accountKey });
 }
 
+export type MobileAccessStatus = {
+  serverEnabled: boolean;
+  eligible: boolean;
+  enabled: boolean;
+  blockReason: string | null;
+  activeSessions: number;
+  timezone: string;
+};
+
+export type MobileLoginCodeResult = {
+  code: string;
+  expiresAt: number;
+  ttlSeconds: number;
+  timezone: string;
+};
+
 export function todoSyncPush(baseRevision: number, data: unknown, accountKey: string) {
   return invoke<TodoSyncPushResult>("todo_sync_push", { baseRevision, data, accountKey });
+}
+
+export function todoSyncMobileAccess(accountKey?: string) {
+  return invoke<MobileAccessStatus>("todo_sync_mobile_access", { accountKey });
+}
+
+export function todoSyncMobileCreateCode(timezone?: string, accountKey?: string) {
+  return invoke<MobileLoginCodeResult>("todo_sync_mobile_create_code", { timezone, accountKey });
+}
+
+export function todoSyncMobileRevokeAccess(accountKey?: string) {
+  return invoke<void>("todo_sync_mobile_revoke_access", { accountKey });
 }

@@ -5,11 +5,15 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use rusqlite::Connection;
+use rusqlite::{params, Connection};
 
+use crate::auth::now_ms;
 use crate::error::ApiError;
 
-const MIGRATION: &str = include_str!("../migrations/001_init.sql");
+const MIGRATIONS: &[(&str, &str)] = &[
+    ("001_init", include_str!("../migrations/001_init.sql")),
+    ("002_mobile", include_str!("../migrations/002_mobile.sql")),
+];
 
 pub struct Db {
     conn: Arc<Mutex<Connection>>,
@@ -22,13 +26,12 @@ impl Db {
                 fs::create_dir_all(parent).map_err(|_| ApiError::internal())?;
             }
         }
-        let conn = Connection::open(path).map_err(|_| ApiError::internal())?;
+        let mut conn = Connection::open(path).map_err(|_| ApiError::internal())?;
         conn.busy_timeout(Duration::from_secs(5))
             .map_err(|_| ApiError::internal())?;
         conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;")
             .map_err(|_| ApiError::internal())?;
-        conn.execute_batch(MIGRATION)
-            .map_err(|_| ApiError::internal())?;
+        apply_migrations(&mut conn)?;
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
         })
@@ -47,6 +50,38 @@ impl Db {
         .await
         .map_err(|_| ApiError::internal())?
     }
+}
+
+fn apply_migrations(conn: &mut Connection) -> Result<(), ApiError> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS schema_migrations (\
+            version TEXT PRIMARY KEY,\
+            applied_at INTEGER NOT NULL\
+        );",
+    )
+    .map_err(|_| ApiError::internal())?;
+
+    for &(version, sql) in MIGRATIONS {
+        let applied: i64 = conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = ?1)",
+                params![version],
+                |row| row.get(0),
+            )
+            .map_err(|_| ApiError::internal())?;
+        if applied != 0 {
+            continue;
+        }
+        let tx = conn.transaction().map_err(|_| ApiError::internal())?;
+        tx.execute_batch(sql).map_err(|_| ApiError::internal())?;
+        tx.execute(
+            "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?1, ?2)",
+            params![version, now_ms()],
+        )
+        .map_err(|_| ApiError::internal())?;
+        tx.commit().map_err(|_| ApiError::internal())?;
+    }
+    Ok(())
 }
 
 pub fn backup_database(source: &Path, destination: &Path) -> Result<(), String> {

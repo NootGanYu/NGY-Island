@@ -6,7 +6,6 @@ import { SettingsLinkButton } from "../../components/settings/SettingsLinkButton
 import { SettingsRow } from "../../components/settings/SettingsRow";
 import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { useLocale, useTranslation } from "../../i18n";
-import type { SettingsTodoSyncText } from "../../i18n/sections/settings/todoSync";
 import {
   DEFAULT_TODO_SYNC_SERVER_URL,
   todoSyncLogin,
@@ -17,6 +16,7 @@ import {
   type TodoSyncState,
   accountKeyFor,
   clearSyncBaseline,
+  clearSyncConflicts,
   clearSyncPending,
   EMPTY_SYNC_STATE,
   loadTodoSyncEnabled,
@@ -32,48 +32,11 @@ import {
   TODO_SYNC_STATE_CHANGED_EVENT,
   TODO_SYNC_STATE_KEY,
 } from "../todo-sync";
+import { MobileAccessSection } from "./MobileAccessSection";
+import { SyncConflictsSection } from "./SyncConflictsSection";
 import { setSyncAccount, syncAccount, SYNC_SCOPE_KEY } from "./storage.ts";
+import { errorCodeOf, syncErrorText } from "./syncErrorText.ts";
 import "./SyncSettingsPage.css";
-
-function errorCodeOf(error: unknown) {
-  const message = error instanceof Error ? error.message : String(error ?? "");
-  return message.startsWith("todo-sync:") ? message : "todo-sync:response";
-}
-
-function syncErrorText(code: string, text: SettingsTodoSyncText) {
-  const normalized = code.startsWith("todo-sync:") ? code.slice("todo-sync:".length) : code;
-  switch (normalized) {
-    case "network":
-    case "timeout":
-      return text.errorNetwork;
-    case "invalid_credentials":
-      return text.errorCredentials;
-    case "invalid_invite":
-    case "registration_closed":
-      return text.errorInvite;
-    case "email_taken":
-      return text.errorEmailTaken;
-    case "unauthorized":
-    case "not_signed_in":
-      return text.errorUnauthorized;
-    case "payload_too_large":
-      return text.errorPayloadTooLarge;
-    case "version":
-      return text.errorVersion;
-    case "no_saved_account":
-      return text.noSavedAccount;
-    case "credential_access":
-      return text.errorCredential;
-    case "storage":
-      return text.errorStorage;
-    case "conflict":
-      return text.errorConflict;
-    case "invalid_url":
-      return text.errorInvalidUrl;
-    default:
-      return text.errorGeneric;
-  }
-}
 
 /** Settings → Cross-device sync: account session and manual sync controls. */
 export function SyncSettingsPage() {
@@ -203,6 +166,7 @@ export function SyncSettingsPage() {
     setSyncAccount(null);
     setScope(null);
     clearSyncBaseline();
+    clearSyncConflicts();
     clearSyncPending();
     saveTodoSyncState({ ...EMPTY_SYNC_STATE });
     signalTodoSyncSessionChanged();
@@ -378,6 +342,21 @@ export function SyncSettingsPage() {
           <p className="todo-sync-error" role="alert">{syncErrorText(visibleError, text)}</p>
         ) : null}
       </SettingsGroup>
+      {session && typeof session === "object" ? (
+        <>
+          <MobileAccessSection
+            key={accountKeyFor(session.serverUrl, session.userId)}
+            accountKey={accountKeyFor(session.serverUrl, session.userId)}
+            extended={Boolean(extended)}
+            text={text}
+            errorText={(code) => syncErrorText(code, text)}
+          />
+          <SyncConflictsSection
+            accountKey={accountKeyFor(session.serverUrl, session.userId)}
+            text={text}
+          />
+        </>
+      ) : null}
     </div>
   );
 }

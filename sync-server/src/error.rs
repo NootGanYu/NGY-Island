@@ -13,6 +13,7 @@ pub enum ApiError {
         updated_at: Option<i64>,
         data: Value,
     },
+    CustomJson(StatusCode, Value),
 }
 
 impl ApiError {
@@ -30,6 +31,10 @@ impl ApiError {
 
     pub fn internal() -> Self {
         Self::Status(StatusCode::INTERNAL_SERVER_ERROR, "internal")
+    }
+
+    pub fn custom(status: StatusCode, body: Value) -> Self {
+        Self::CustomJson(status, body)
     }
 }
 
@@ -50,6 +55,7 @@ impl IntoResponse for ApiError {
                     "data": data,
                 }),
             ),
+            ApiError::CustomJson(status, body) => (status, body),
         };
         let mut response = (status, Json(body)).into_response();
         response.headers_mut().insert(

@@ -1,0 +1,44 @@
+<view wx:if="{{visible}}" class="sheet-mask" bindtap="onClose">
+  <view class="sheet-panel" catchtap="noop">
+    <view class="card-title-row">
+      <text class="card-title">同步冲突处理 ({{conflicts.length}})</text>
+      <text class="muted" bindtap="onClose">关闭</text>
+    </view>
+    <view class="muted conflict-desc">同一记录的相同字段在桌面端与小程序同时修改，请逐项选择保留哪一侧。</view>
+    <view wx:if="{{conflicts.length === 0}}" class="empty-state">暂无待处理冲突</view>
+    <view wx:for="{{conflicts}}" wx:key="index" class="conflict-card">
+      <view class="conflict-head">
+        <text class="conflict-title">{{item.operation.label || item.operation.id}}</text>
+        <text class="conflict-reason">{{item.reason === 'deleted' ? '云端已删除' : '字段冲突'}}</text>
+      </view>
+      <view wx:for="{{item.conflicts}}" wx:for-item="fieldItem" wx:key="field" class="conflict-field-row">
+        <text class="conflict-field-name">{{fieldItem.field}}</text>
+        <view class="conflict-pair">
+          <view class="conflict-col">
+            <text class="muted">本机修改</text>
+            <text class="conflict-val">{{fieldItem.client}}</text>
+          </view>
+          <view class="conflict-col">
+            <text class="muted">云端最新</text>
+            <text class="conflict-val">{{fieldItem.server}}</text>
+          </view>
+        </view>
+      </view>
+      <view class="conflict-actions">
+        <view
+          wx:if="{{item.reason !== 'deleted'}}"
+          class="btn-primary conflict-btn"
+          data-index="{{index}}"
+          data-choice="client"
+          bindtap="onResolve"
+        >保留本机</view>
+        <view
+          class="btn-ghost conflict-btn"
+          data-index="{{index}}"
+          data-choice="server"
+          bindtap="onResolve"
+        >保留云端</view>
+      </view>
+    </view>
+  </view>
+</view>

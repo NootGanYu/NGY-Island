@@ -1,0 +1,51 @@
+<view class="page-wrap">
+  <view class="card">
+    <view class="card-title-row">
+      <text class="card-title">当前账号</text>
+      <sync-badge
+        state="{{syncBadge}}"
+        pendingCount="{{pendingCount}}"
+        conflictCount="{{conflictCount}}"
+        bindtapbadge="onSyncNow"
+      />
+    </view>
+    <view class="mine-email">{{email || '未登录'}}</view>
+    <view class="muted">服务器：{{serverUrl}}</view>
+    <view class="muted">时区：{{timezone}}</view>
+  </view>
+
+  <view class="card">
+    <view class="card-title-row">
+      <text class="card-title">同步队列与冲突</text>
+      <text class="mine-action" bindtap="onSyncNow">立即同步</text>
+    </view>
+    <view class="mine-row">
+      <text>待上传离线操作</text>
+      <text class="mine-val">{{pendingCount}} 条</text>
+    </view>
+    <view class="mine-row" bindtap="onOpenConflicts">
+      <text>待处理字段冲突</text>
+      <text class="mine-val {{conflictCount > 0 ? 'mine-val-danger' : ''}}">
+        {{conflictCount}} 条 {{conflictCount > 0 ? '→ 处理' : ''}}
+      </text>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title-row">
+      <text class="card-title">隐私边界</text>
+    </view>
+    <view class="muted">
+      小程序仅读写账单、待办与项目数据；桌面端的每日笔记、薪资倒计时、剪贴板、插件开关与本机路径不会被服务端下发。
+    </view>
+  </view>
+
+  <view class="btn-danger" bindtap="onLogout">退出登录并清除本地缓存</view>
+
+  <conflict-sheet
+    visible="{{showConflicts}}"
+    conflicts="{{conflicts}}"
+    bindclose="onCloseConflicts"
+    bindresolve="onResolveConflict"
+  />
+</view>

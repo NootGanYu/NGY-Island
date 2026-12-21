@@ -1,4 +1,5 @@
 export * from "./api.ts";
+export * from "./conflicts.ts";
 export * from "./storage.ts";
 export { canonicalSnapshot, type FutureDays, type TodoSyncState } from "./types.ts";
 export { runTodoSync, type SyncTransport } from "./syncEngine.ts";

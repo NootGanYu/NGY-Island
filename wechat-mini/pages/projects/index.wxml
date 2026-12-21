@@ -1,0 +1,140 @@
+<view class="page-wrap">
+  <view class="top-bar">
+    <view class="top-left">
+      <text wx:if="{{activeProject}}" class="back-link" bindtap="onBackToList">← 返回项目列表</text>
+      <text class="top-title">{{activeProject ? activeProject.name : '项目看板'}}</text>
+    </view>
+    <sync-badge
+      state="{{syncBadge}}"
+      pendingCount="{{pendingCount}}"
+      conflictCount="{{conflictCount}}"
+      bind:tapbadge="onManualSync"
+    />
+  </view>
+
+  <!-- Project list view -->
+  <view wx:if="{{!activeProject}}">
+    <view class="card">
+      <view class="card-title-row">
+        <text class="card-title">全部项目 ({{projects.length}})</text>
+        <view class="btn-ghost add-btn" bindtap="onOpenCreateProject">+ 新建项目</view>
+      </view>
+      <view wx:if="{{projects.length === 0}}" class="empty-state">暂无项目，点击右上角新建</view>
+      <view
+        wx:for="{{projects}}"
+        wx:key="id"
+        class="project-card"
+        data-id="{{item.id}}"
+        bindtap="onSelectProject"
+      >
+        <view class="project-row-head">
+          <text class="project-name">{{item.name}}</text>
+          <text class="project-count">{{item.doneCount}} / {{item.totalCount}}</text>
+        </view>
+        <view class="progress-track">
+          <view class="progress-fill" style="width: {{item.progressPct}}%;"></view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- Project detail view -->
+  <view wx:if="{{activeProject}}">
+    <view class="card">
+      <view class="card-title-row">
+        <text class="card-title">项目信息</text>
+        <view class="btn-ghost add-btn" bindtap="onOpenEditProject">编辑项目</view>
+      </view>
+      <text class="project-desc">{{activeProject.description || '暂无项目简介'}}</text>
+      <view class="muted project-tip">整项目删除仅限桌面端操作，移动端支持新增与维护事项。</view>
+    </view>
+
+    <view class="pill-row filter-bar">
+      <view
+        wx:for="{{statusFilters}}"
+        wx:key="value"
+        class="pill {{statusFilter === item.value ? 'pill-active' : ''}}"
+        data-status="{{item.value}}"
+        bindtap="onSwitchStatusFilter"
+      >{{item.label}}</view>
+    </view>
+
+    <view class="card">
+      <view class="card-title-row">
+        <text class="card-title">项目事项 ({{filteredItems.length}})</text>
+        <view class="btn-ghost add-btn" bindtap="onOpenCreateItem">+ 新增事项</view>
+      </view>
+      <view wx:if="{{filteredItems.length === 0}}" class="empty-state">当前筛选下暂无事项</view>
+      <view wx:for="{{filteredItems}}" wx:key="id" class="item-row">
+        <view class="item-main" data-id="{{item.id}}" bindtap="onOpenEditItem">
+          <text class="item-title {{item.status === 'done' ? 'item-title--done' : ''}}">{{item.title}}</text>
+          <text wx:if="{{item.note}}" class="muted item-note">{{item.note}}</text>
+        </view>
+        <view
+          class="status-chip status-chip--{{item.status}}"
+          data-id="{{item.id}}"
+          catchtap="onCycleItemStatus"
+        >{{item.statusLabel}}</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- Project editor sheet -->
+  <view wx:if="{{showProjectEditor}}" class="sheet-mask" bindtap="onCloseProjectEditor">
+    <view class="sheet-panel" catchtap="noop">
+      <view class="card-title-row">
+        <text class="card-title">{{editingProjectId ? '编辑项目' : '新建项目'}}</text>
+        <text class="muted" bindtap="onCloseProjectEditor">取消</text>
+      </view>
+      <input
+        class="input-box"
+        placeholder="项目名称"
+        value="{{projectFormName}}"
+        bindinput="onProjectNameInput"
+      />
+      <textarea
+        class="input-box textarea-box"
+        placeholder="项目简介（选填）"
+        value="{{projectFormDesc}}"
+        bindinput="onProjectDescInput"
+      />
+      <view class="btn-primary" bindtap="onSaveProject">保存</view>
+    </view>
+  </view>
+
+  <!-- Project item editor sheet -->
+  <view wx:if="{{showItemEditor}}" class="sheet-mask" bindtap="onCloseItemEditor">
+    <view class="sheet-panel" catchtap="noop">
+      <view class="card-title-row">
+        <text class="card-title">{{editingItemId ? '编辑事项' : '新增事项'}}</text>
+        <text class="muted" bindtap="onCloseItemEditor">取消</text>
+      </view>
+      <input
+        class="input-box"
+        placeholder="事项标题"
+        value="{{itemFormTitle}}"
+        bindinput="onItemTitleInput"
+      />
+      <textarea
+        class="input-box textarea-box"
+        placeholder="备注说明（选填）"
+        value="{{itemFormNote}}"
+        bindinput="onItemNoteInput"
+      />
+      <text class="field-label">当前状态</text>
+      <view class="pill-row status-picker">
+        <view
+          wx:for="{{statusOptions}}"
+          wx:key="value"
+          class="pill {{itemFormStatus === item.value ? 'pill-active' : ''}}"
+          data-status="{{item.value}}"
+          bindtap="onItemStatusPick"
+        >{{item.label}}</view>
+      </view>
+      <view class="sheet-actions">
+        <view wx:if="{{editingItemId}}" class="btn-danger sheet-btn" bindtap="onDeleteItem">删除</view>
+        <view class="btn-primary sheet-btn" bindtap="onSaveItem">保存</view>
+      </view>
+    </view>
+  </view>
+</view>

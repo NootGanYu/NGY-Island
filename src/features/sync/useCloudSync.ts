@@ -14,6 +14,7 @@ import {
   loadSyncPending,
   loadTodoSyncEnabled,
   loadTodoSyncState,
+  mergeSyncConflicts,
   saveSyncBaseline,
   saveSyncPending,
   saveTodoSyncState,
@@ -234,6 +235,7 @@ export function useCloudSync(options: TodoCloudSyncOptions) {
         loadPending: loadSyncPending,
         savePending: saveSyncPending,
         clearPending: clearSyncPending,
+        saveConflicts: (conflicts) => mergeSyncConflicts(accountKey, conflicts),
         isEditing: notebookIsEditing,
         isCancelled,
       });

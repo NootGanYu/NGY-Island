@@ -1,0 +1,115 @@
+<view class="page-wrap">
+  <view class="ledger-top">
+    <view class="pill-row">
+      <view class="pill {{scope === 'month' ? 'pill-active' : ''}}" data-scope="month" bindtap="onSwitchScope">月视图</view>
+      <view class="pill {{scope === 'year' ? 'pill-active' : ''}}" data-scope="year" bindtap="onSwitchScope">年总览</view>
+    </view>
+    <sync-badge state="{{syncBadge}}" pendingCount="{{pendingCount}}" conflictCount="{{conflictCount}}" />
+  </view>
+
+  <view class="card">
+    <view class="ledger-period-bar">
+      <view class="ledger-nav" bindtap="onPrevPeriod">‹</view>
+      <text class="ledger-period-text">{{periodLabel}}</text>
+      <view class="ledger-nav" bindtap="onNextPeriod">›</view>
+    </view>
+    <view class="ledger-summary">
+      <view class="ledger-stat">
+        <text class="muted">支出</text>
+        <text class="ledger-expense">¥{{expenseText}}</text>
+      </view>
+      <view class="ledger-stat">
+        <text class="muted">收入</text>
+        <text class="ledger-income">¥{{incomeText}}</text>
+      </view>
+      <view class="ledger-stat">
+        <text class="muted">结余</text>
+        <text class="ledger-net">¥{{netText}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{scope === 'year'}}" class="card">
+    <view class="card-title-row">
+      <text class="card-title">月度汇总</text>
+      <text class="muted">点击月份查看明细</text>
+    </view>
+    <view wx:if="{{months.length === 0}}" class="empty-state">本年暂无账单记录</view>
+    <view
+      wx:for="{{months}}"
+      wx:key="month"
+      class="ledger-month-row"
+      data-month="{{item.month}}"
+      bindtap="onJumpMonth"
+    >
+      <text class="ledger-month-name">{{item.month}}</text>
+      <view class="ledger-month-nums">
+        <text class="ledger-expense">-¥{{item.expenseText}}</text>
+        <text class="ledger-income">+¥{{item.incomeText}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{scope === 'month'}}" class="card">
+    <view class="card-title-row">
+      <text class="card-title">本月明细 ({{records.length}})</text>
+      <view class="btn-ghost ledger-add-btn" bindtap="onOpenCreate">+ 记一笔</view>
+    </view>
+    <view wx:if="{{records.length === 0}}" class="empty-state">本月暂无账单记录</view>
+    <view
+      wx:for="{{records}}"
+      wx:key="id"
+      class="ledger-item"
+      data-id="{{item.id}}"
+      bindtap="onOpenEdit"
+    >
+      <view class="ledger-item-main">
+        <text class="ledger-item-cat">{{item.category}}</text>
+        <text class="muted">{{item.timeText}} {{item.note}}</text>
+      </view>
+      <text class="{{item.kind === 'income' ? 'ledger-income' : 'ledger-expense'}} ledger-item-amt">
+        {{item.amountText}}
+      </text>
+    </view>
+  </view>
+
+  <view wx:if="{{showEditor}}" class="sheet-mask" bindtap="onCloseEditor">
+    <view class="sheet-panel" catchtap="noop">
+      <view class="card-title-row">
+        <text class="card-title">{{editingId ? '编辑账单' : '新增账单'}}</text>
+        <text class="muted" bindtap="onCloseEditor">取消</text>
+      </view>
+      <view class="pill-row ledger-kind-row">
+        <view class="pill {{formKind === 'expense' ? 'pill-active' : ''}}" data-kind="expense" bindtap="onFormKind">支出</view>
+        <view class="pill {{formKind === 'income' ? 'pill-active' : ''}}" data-kind="income" bindtap="onFormKind">收入</view>
+      </view>
+      <input
+        class="input-box"
+        type="digit"
+        placeholder="金额（元，如 28.50）"
+        value="{{formAmount}}"
+        bindinput="onFormAmount"
+      />
+      <view class="pill-row ledger-cat-row">
+        <view
+          wx:for="{{activeCategories}}"
+          wx:key="*this"
+          class="pill {{formCategory === item ? 'pill-active' : ''}}"
+          data-category="{{item}}"
+          bindtap="onFormCategory"
+        >{{item}}</view>
+      </view>
+      <input
+        class="input-box"
+        type="text"
+        placeholder="备注（可选）"
+        value="{{formNote}}"
+        bindinput="onFormNote"
+      />
+      <view class="ledger-editor-actions">
+        <view wx:if="{{editingId}}" class="btn-danger ledger-editor-btn" bindtap="onDeleteRecord">删除</view>
+        <view class="btn-primary ledger-editor-btn" bindtap="onSaveRecord">保存</view>
+      </view>
+    </view>
+  </view>
+</view>

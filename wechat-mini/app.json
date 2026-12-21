@@ -1,0 +1,35 @@
+{
+  "pages": [
+    "pages/home/index",
+    "pages/mine/index",
+    "pages/login/index",
+    "pages/ledger/index",
+    "pages/todos/index",
+    "pages/projects/index"
+  ],
+  "window": {
+    "backgroundColor": "#f3f6f7",
+    "backgroundTextStyle": "dark",
+    "navigationBarBackgroundColor": "#f3f6f7",
+    "navigationBarTitleText": "灵动岛",
+    "navigationBarTextStyle": "black"
+  },
+  "tabBar": {
+    "color": "#64777e",
+    "selectedColor": "#087d71",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/home/index",
+        "text": "首页"
+      },
+      {
+        "pagePath": "pages/mine/index",
+        "text": "我的"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

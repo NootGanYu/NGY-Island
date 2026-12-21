@@ -1,0 +1,10 @@
+{
+  "name": "ngy-island-wechat-mini",
+  "version": "0.1.0",
+  "private": true,
+  "description": "NGY-Island WeChat Mini Program (Phase 1: Ledger, Todos, Projects)",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --experimental-strip-types --test tests/core.test.mjs"
+  }
+}

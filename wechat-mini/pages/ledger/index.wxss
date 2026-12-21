@@ -1,0 +1,113 @@
+.ledger-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20rpx;
+}
+
+.ledger-period-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24rpx;
+}
+
+.ledger-nav {
+  width: 60rpx;
+  height: 60rpx;
+  border-radius: 50%;
+  background: #f3f6f7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 34rpx;
+  color: #162c33;
+}
+
+.ledger-period-text {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #162c33;
+}
+
+.ledger-summary {
+  display: flex;
+  gap: 16rpx;
+}
+
+.ledger-stat {
+  flex: 1;
+  background: #f3f6f7;
+  border-radius: 22rpx;
+  padding: 18rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.ledger-expense {
+  color: #aa5c19;
+  font-weight: 700;
+}
+
+.ledger-income {
+  color: #087d71;
+  font-weight: 700;
+}
+
+.ledger-net {
+  color: #162c33;
+  font-weight: 700;
+}
+
+.ledger-add-btn {
+  padding: 10rpx 22rpx;
+  font-size: 24rpx;
+}
+
+.ledger-month-row,
+.ledger-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20rpx 0;
+  border-top: 1rpx solid rgba(22, 44, 51, 0.06);
+}
+
+.ledger-month-name,
+.ledger-item-cat {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #162c33;
+}
+
+.ledger-month-nums {
+  display: flex;
+  gap: 20rpx;
+  font-size: 26rpx;
+}
+
+.ledger-item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.ledger-item-amt {
+  font-size: 30rpx;
+}
+
+.ledger-kind-row,
+.ledger-cat-row {
+  margin-bottom: 20rpx;
+}
+
+.ledger-editor-actions {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 12rpx;
+}
+
+.ledger-editor-btn {
+  flex: 1;
+}

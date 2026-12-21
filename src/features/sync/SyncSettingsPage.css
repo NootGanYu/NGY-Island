@@ -1,5 +1,8 @@
 .todo-sync-panel {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
 }
 
 .todo-sync-description {
@@ -14,6 +17,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-lg);
+  flex-wrap: wrap;
 }
 
 .todo-sync-note,
@@ -30,4 +34,72 @@
 
 .todo-sync-error {
   color: var(--color-error-text);
+}
+
+.todo-sync-mobile-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: calc(15px * var(--island-font-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--color-surface-subtle, rgba(128, 128, 128, 0.12));
+}
+
+.todo-sync-conflicts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 14px var(--space-lg);
+}
+
+.todo-sync-conflict-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--color-surface-subtle, rgba(128, 128, 128, 0.08));
+}
+
+.todo-sync-conflict-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: calc(12px * var(--island-font-scale, 1));
+}
+
+.todo-sync-conflict-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: calc(11px * var(--island-font-scale, 1));
+  background: var(--color-accent-soft, rgba(8, 125, 113, 0.14));
+  color: var(--color-text);
+}
+
+.todo-sync-conflict-label {
+  font-weight: 600;
+}
+
+.todo-sync-conflict-field {
+  font-size: calc(11px * var(--island-font-scale, 1));
+  color: var(--color-text-subtle);
+}
+
+.todo-sync-conflict-values {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  font-size: calc(12px * var(--island-font-scale, 1));
+}
+
+.todo-sync-conflict-key {
+  display: block;
+  font-size: calc(11px * var(--island-font-scale, 1));
+  color: var(--color-text-subtle);
+}
+
+.todo-sync-conflict-val {
+  word-break: break-word;
 }
