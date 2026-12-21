@@ -8,13 +8,14 @@ import { getCaptureConfig, setCaptureConfig } from "../../features/notification-
 import { setNativePluginInstalled, useNativePluginStates } from "../../features/plugins/native";
 import { OWN } from "../../features/plugins/native/catalog";
 import { BASIC_PLUGIN_IDS, type BasicPluginId } from "../../features/plugins/native/storage";
-import { useTranslation } from "../../i18n";
+import { TRANSLATIONS, useTranslation, type Translations } from "../../i18n";
 import { isBasicPluginSupported } from "../../lib/platformCapabilities";
 import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 import type { StaticSettingsCategory } from "./categories";
 import { useLegacySettingsUi } from "./legacyUi";
 import { legacySidebarIcon } from "./legacySidebarIcons";
 import { PluginMarketCard } from "./PluginMarketCard";
+import { matchesPluginCardQuery } from "./pluginMarketSearch.ts";
 
 type Binding = {
   name: string;
@@ -29,18 +30,34 @@ type Binding = {
 
 type ModuleKey = "todoEnabled" | "musicEnabled" | "translationEnabled" | "shelfEnabled" | "mailEnabled" | "agentStatusEnabled";
 
+function basicCardLabels(id: BasicPluginId, t: Translations): { name: string; description: string } {
+  const { categories, modules, messageSources: messages } = t.settings;
+  switch (id) {
+    case "base-todo": return { name: categories.todos, description: modules.todo };
+    case "base-music": return { name: categories.music, description: modules.music };
+    case "base-translation": return { name: categories.translation, description: modules.translation };
+    case "base-clipboard": return { name: t.island.pageNames.clipboard, description: modules.clipboard };
+    case "base-shelf": return { name: categories.shelf, description: modules.shelf };
+    case "base-qq": return { name: messages.qqTitle, description: t.qq.receive };
+    case "base-wechat": return { name: messages.wechatTitle, description: t.wechat.receive };
+    case "base-mail": return { name: categories.mail, description: modules.mail };
+    case "base-capture": return { name: messages.captureTitle, description: messages.captureLocalHint };
+    case "base-agents": return { name: categories.agents, description: modules.agents };
+  }
+}
+
 /** Use each module's real controller. A second enable flag would drift from the original settings pages. */
-export function BasicPluginCards({ settings, onSettingsChange, qq, wechat, onOpen }: {
+export function BasicPluginCards({ settings, onSettingsChange, qq, wechat, onOpen, searchQuery = "" }: {
   settings: IslandSettings;
   onSettingsChange: (next: IslandSettings) => void;
   qq: QQNotificationsController;
   wechat: WeChatRemindersController;
   onOpen: (page: StaticSettingsCategory) => void;
+  searchQuery?: string;
 }) {
   const t = useTranslation();
   const capabilities = usePlatformCapabilities();
   const classic = useLegacySettingsUi();
-  const { categories, modules, messageSources: messages } = t.settings;
   const { basics } = useNativePluginStates();
   const [clipboard, setClipboard] = useClipboardSettings();
   const capture = useCaptureSwitch(capabilities.notificationCapture);
@@ -49,22 +66,28 @@ export function BasicPluginCards({ settings, onSettingsChange, qq, wechat, onOpe
     change: (enabled: boolean) => onSettingsChange({ ...settings, [key]: enabled }),
   });
   const cards: Record<BasicPluginId, Binding> = {
-    "base-todo": { name: categories.todos, description: modules.todo, page: "todos", ...bind("todoEnabled") },
-    "base-music": { name: categories.music, description: modules.music, page: "music", ...bind("musicEnabled") },
-    "base-translation": { name: categories.translation, description: modules.translation, page: "translation", ...bind("translationEnabled") },
-    "base-clipboard": { name: t.island.pageNames.clipboard, description: modules.clipboard, page: "clipboard",
+    "base-todo": { ...basicCardLabels("base-todo", t), page: "todos", ...bind("todoEnabled") },
+    "base-music": { ...basicCardLabels("base-music", t), page: "music", ...bind("musicEnabled") },
+    "base-translation": { ...basicCardLabels("base-translation", t), page: "translation", ...bind("translationEnabled") },
+    "base-clipboard": { ...basicCardLabels("base-clipboard", t), page: "clipboard",
       enabled: clipboard.enabled, change: (enabled) => void setClipboard({ ...clipboard, enabled }) },
-    "base-shelf": { name: categories.shelf, description: modules.shelf, page: "clipboard", icon: FolderOpen, ...bind("shelfEnabled") },
-    "base-qq": { name: messages.qqTitle, description: t.qq.receive, page: "messages",
+    "base-shelf": { ...basicCardLabels("base-shelf", t), page: "clipboard", icon: FolderOpen, ...bind("shelfEnabled") },
+    "base-qq": { ...basicCardLabels("base-qq", t), page: "messages",
       enabled: qq.snapshot.enabled, change: qq.setEnabled, busy: qq.busy, error: qq.actionError },
-    "base-wechat": { name: messages.wechatTitle, description: t.wechat.receive, page: "messages", icon: MessagesSquare,
+    "base-wechat": { ...basicCardLabels("base-wechat", t), page: "messages", icon: MessagesSquare,
       enabled: wechat.snapshot.enabled, change: wechat.setEnabled, busy: wechat.busy, error: wechat.actionError },
-    "base-mail": { name: categories.mail, description: modules.mail, page: "messages", icon: Mail, ...bind("mailEnabled") },
-    "base-capture": { name: messages.captureTitle, description: messages.captureLocalHint, page: "messages", icon: Bell, ...capture },
-    "base-agents": { name: categories.agents, description: modules.agents, page: "agents", ...bind("agentStatusEnabled") },
+    "base-mail": { ...basicCardLabels("base-mail", t), page: "messages", icon: Mail, ...bind("mailEnabled") },
+    "base-capture": { ...basicCardLabels("base-capture", t), page: "messages", icon: Bell, ...capture },
+    "base-agents": { ...basicCardLabels("base-agents", t), page: "agents", ...bind("agentStatusEnabled") },
   };
 
-  return BASIC_PLUGIN_IDS.filter((id) => isBasicPluginSupported(id, capabilities)).map((id) => {
+  return BASIC_PLUGIN_IDS.filter((id) => isBasicPluginSupported(id, capabilities) && matchesPluginCardQuery({
+    name: cards[id].name,
+    description: cards[id].description,
+    zhName: basicCardLabels(id, TRANSLATIONS["zh-CN"]).name,
+    enName: basicCardLabels(id, TRANSLATIONS.en).name,
+    authors: OWN,
+  }, searchQuery)).map((id) => {
     const card = cards[id];
     const Icon = card.icon ?? legacySidebarIcon(card.page);
     const installed = card.enabled || basics.has(id);

@@ -114,6 +114,7 @@ export function SettingsPanel({
   const saveDirectory = useSaveDirectorySetting();
   const [category, setCategory] = useState<SettingsCategory>(DEFAULT_SETTINGS_CATEGORY);
   const [searchTarget, setSearchTarget] = useState<SettingsSearchTarget | null>(null);
+  const [pluginSearchQuery, setPluginSearchQuery] = useState("");
   const capabilities = usePlatformCapabilities();
   const placed = usePlacedPlugins();
   const categoryTitle = useCategoryTitle();
@@ -125,6 +126,7 @@ export function SettingsPanel({
   const revealSetting = useCallback((target: SettingsSearchTarget) => {
     const tool = classic && target.category === "agents" && /^(builtin|native|package):/.test(target.anchor ?? "");
     const page = tool ? "agentConnect" : target.category;
+    if (page === "plugins" && target.anchor?.startsWith("plugin-card:")) setPluginSearchQuery("");
     setSearchTarget({ ...target, category: page });
     setCategory(page);
   }, [classic]);
@@ -169,9 +171,10 @@ export function SettingsPanel({
           onReveal={revealSetting} onOpenMarket={() => changeCategory("plugins")} />}
         {pluginPage && CustomPage && <CustomPage settings={settings} onSettingsChange={setSettings} onPreview={onPreview} liveBarState={liveBarState} />}
         {pluginPage && <PluginPageGroups page={pluginPage.category} />}
-        {entry === "plugins" && <PluginsSettingsPage embedded={!standalone} settings={settings} onSettingsChange={setSettings} onOpenSettings={openPluginSettings}>
-          {!indexing && <BasicPluginCards settings={settings} onSettingsChange={updateFeatureSettings}
-            qq={qqNotifications} wechat={wechatReminders} onOpen={setCategory} />}
+        {entry === "plugins" && <PluginsSettingsPage embedded={!standalone} settings={settings} onSettingsChange={setSettings} onOpenSettings={openPluginSettings}
+          searchQuery={pluginSearchQuery} onSearchQueryChange={setPluginSearchQuery}>
+          {!indexing ? (query: string) => <BasicPluginCards settings={settings} onSettingsChange={updateFeatureSettings}
+            qq={qqNotifications} wechat={wechatReminders} onOpen={setCategory} searchQuery={query} /> : null}
         </PluginsSettingsPage>}
         {entry === "about" && <AboutSettingsPage />}
       </>

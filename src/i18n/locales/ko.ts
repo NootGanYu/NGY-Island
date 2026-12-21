@@ -1469,6 +1469,10 @@ const ko: Translations = {
         updateAvailable: (version) => `버전 ${version}`,
         updateNamed: (name) => `${name} 업데이트`,
         upToDate: "모두 최신 상태",
+        searchPlaceholder: "플러그인 검색",
+        searchLabel: "플러그인 검색",
+        searchClear: "검색 지우기",
+        searchEmpty: "일치하는 플러그인이 없습니다",
         failure: {
           plugin_index_unavailable: "플러그인 카탈로그가 게시되지 않았거나 일시적으로 연결할 수 없습니다. 나중에 다시 시도하세요.",
           plugin_index_incompatible: "카탈로그 형식이 지원되지 않거나 플러그인에 최신 버전의 ngy-island가 필요합니다.",

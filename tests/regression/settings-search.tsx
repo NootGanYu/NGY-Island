@@ -150,6 +150,34 @@ try {
   await waitFor(() => document.querySelector(".settings-search__empty") || findProject("新项目乙"), "after deletion");
   check(!findProject("新项目乙"), "Deleted project disappears from cached search");
 
+  await typeInto(input(), "钉钉");
+  await waitFor(() => findProject("钉钉"), "plugin card search result");
+  await act(async () => findProject("钉钉")!.click());
+  await waitFor(() => document.querySelector("[data-settings-anchor='plugin-card:dingtalk'].settings-row--found"), "plugin card highlight");
+  check(element(".settings-sidebar__item--active").getAttribute("data-category") === "plugins"
+    && document.querySelector("[data-settings-anchor='plugin-card:dingtalk']")?.classList.contains("settings-row--found"),
+  "Searching a plugin card opens the plugins page and highlights the card");
+
+  // Local filter on the plugins page also filters basic plugin cards and clears on global jump.
+  const marketInput = () => element<HTMLInputElement>(".plugin-market-search__input");
+  await typeInto(marketInput(), "no-match-xyz");
+  check(document.querySelectorAll(".plugin-market__grid .plugin-card").length === 0
+    && getComputedStyle(element(".plugin-market__empty")).display === "block",
+  "Empty state appears when market and basic cards both match nothing");
+  await typeInto(marketInput(), "待办");
+  check([...document.querySelectorAll(".plugin-market__grid .plugin-card__name")].some((node) => node.textContent === "待办"),
+    "Local search filters basic plugin cards as well");
+  await typeInto(marketInput(), "no-match-xyz");
+  await typeInto(input(), "钉钉");
+  await waitFor(() => findProject("钉钉"), "plugin card search while local filter is active");
+  await act(async () => findProject("钉钉")!.click());
+  await waitFor(() => document.querySelector("[data-settings-anchor='plugin-card:dingtalk'].settings-row--found"), "cleared filter highlight");
+  check(marketInput().value === "", "Global search clears the local plugin filter before revealing the card");
+
+  await typeInto(input(), "NootGanYu");
+  await waitFor(() => findProject("实时金价"), "plugin card author search result");
+  check(Boolean(findProject("实时金价")), "Global settings search matches plugin cards by author");
+
   document.documentElement.dataset.testResult = "passed";
 } catch (error) {
   document.documentElement.dataset.testResult = "failed";

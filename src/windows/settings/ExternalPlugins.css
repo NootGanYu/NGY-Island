@@ -1,3 +1,19 @@
+.external-plugins .settings-group__header {
+  flex-wrap: wrap;
+  gap: var(--space-sm) var(--space-md);
+}
+.external-plugins .settings-group__title {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.external-plugins__actions {
+  display: contents;
+}
+.external-plugins .settings-group__header > .external-plugins__actions > .settings-link-button {
+  flex: 0 0 auto;
+  margin-left: auto;
+  white-space: nowrap;
+}
 .external-plugins__form,
 .external-plugins__review {
   display: grid;

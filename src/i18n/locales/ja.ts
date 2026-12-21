@@ -1469,6 +1469,10 @@ const ja: Translations = {
         updateAvailable: (version) => `バージョン ${version}`,
         updateNamed: (name) => `${name}を更新`,
         upToDate: "すべて最新です",
+        searchPlaceholder: "プラグインを検索",
+        searchLabel: "プラグインを検索",
+        searchClear: "検索をクリア",
+        searchEmpty: "一致するプラグインがありません",
         failure: {
           plugin_index_unavailable: "プラグイン カタログが公開されていないか、一時的にアクセスできません。後でもう一度試してください。",
           plugin_index_incompatible: "カタログ形式がサポートされていないか、プラグインには ngy-island の新しいバージョンが必要です。",

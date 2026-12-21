@@ -18,6 +18,7 @@ import type { IslandSettings } from "../../src/features/appearance/types";
 import { OFFICE_IM_ENABLED_KEY } from "../../src/features/messages/office-im/storage";
 import { MARKET_PACKAGES, PACKAGED_MARKET_PLUGINS } from "../../src/features/plugins/native/catalog";
 import { checkPackagedMarketAvailability, marketPluginFixtures } from "./pluginMarketPackages";
+import { checkPluginMarketSearch } from "./pluginMarketSearchCheck";
 import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
 import "../../src/windows/settings/LayoutEditor.css";
@@ -196,10 +197,11 @@ try {
     await act(async () => batterySwitch.click());
     check(!batterySidebar(), "关闭电池插件隐藏它的栏目");
     await act(async () => document.querySelector<HTMLButtonElement>(`button[aria-label='${market.uninstallNamed(batteryName)}']`)!.click());
+    await checkPluginMarketSearch(market, fixture, check);
   }
   if (!PLUGINS_ENABLED) {
     if (PLUGIN_MARKET_ENABLED) await checkPackagedMarketAvailability({
-      cards, market: t.market, installed: registry.installed, check, wait,
+      cards: [...document.querySelectorAll<HTMLElement>(".plugin-card")], market: t.market, installed: registry.installed, check, wait,
       installCalls: () => hostCalls.filter((command) => command === "install_plugin").length,
     });
     if (PLUGIN_MARKET_ENABLED && MARKET_PACKAGES.some(({ id }) => id === "eye-care")) {
