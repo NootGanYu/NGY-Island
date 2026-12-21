@@ -32,6 +32,7 @@
 
 ## 设计、排查与档案
 
+- [微信小程序交互原型](prototypes/wechat-mini/index.html)与[交互蓝图](prototypes/wechat-mini/blueprint.md)，可离线体验首页、我的及账单、待办、项目三个子菜单。
 - [设计约定](../DESIGN.md) 与 `docs/design/` 下各区域设计文档。
 - `docs/investigations/`：专项排查记录与手册。
 - [历史档案](archive/README.md)：旧方案与已归档资料。

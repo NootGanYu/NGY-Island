@@ -1,0 +1,72 @@
+/* Keep the date navigator and full-period totals together while the list is filtered. */
+.ledger {container-type:inline-size}
+.ledger-head {background:linear-gradient(118deg,var(--strong),var(--brand) 60%,var(--teal-low)); color:var(--card); padding:var(--s3) var(--s3) var(--s4)}
+.ledger-nav {display:flex; align-items:center}
+.ledger-nav strong {min-width:90px; font-size:var(--head); text-align:center; font-variant-numeric:tabular-nums; white-space:nowrap}
+.ledger-nav button {color:var(--card)!important; height:36px; font-weight:500; border-radius:var(--r-small)}
+.ledger-nav button:focus-visible {outline-color:var(--teal-pale)}
+.ledger-nav .step {width:34px}
+.ledger-nav .jump-current {font-size:var(--small); padding:0 var(--s2); margin-right:var(--s2)}
+.ledger-mode {display:flex; border-radius:var(--r-small); padding:3px; background:var(--sheen)}
+.ledger-mode button {width:42px; height:30px; font-size:var(--sub); border-radius:calc(var(--r-small) - 3px)}
+.ledger-mode button[aria-pressed=true] {background:var(--card); color:var(--strong)!important; font-weight:650; box-shadow:var(--shadow)}
+.ledger-cols {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin:var(--s3) -6px 0; text-align:center; font-size:var(--small)}
+.ledger-cols span {padding:0 var(--s1)}
+.ledger-cols span+span {border-left:1px solid var(--sheen)}
+.ledger-cols b {display:block; margin-top:2px; line-height:1.35; font-size:var(--label); overflow-wrap:anywhere; letter-spacing:-.25px}
+.ledger-cols.vertical {grid-template-columns:1fr; margin:var(--s2) var(--s1) 0; gap:var(--s1)}
+.ledger-cols.vertical span {display:flex; align-items:center; justify-content:space-between; border:0}
+.calendar-days,.calendar-months {display:grid; padding:var(--s2); gap:2px}
+.calendar-days {grid-template-columns:repeat(7,minmax(0,1fr))}
+.calendar-days>span {text-align:center; color:var(--muted); font-size:var(--small); line-height:28px}
+.cal-day,.cal-month {position:relative; border-radius:var(--r-small); flex-direction:column; gap:1px; line-height:1.22; font-size:var(--body)}
+.cal-day {height:44px; color:var(--muted)}
+.cal-day b {font-weight:500}
+.cal-day.populated {background:var(--tint); color:var(--ink)}
+.cal-day.populated b {font-weight:600}
+.cal-value {font-weight:500; font-size:var(--tiny); min-height:1.22em; letter-spacing:-.2px; white-space:nowrap}
+.cal-value.cost {color:var(--amber)}
+.cal-day .compact {font-size:10px; letter-spacing:-.35px}
+.calendar-months {grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--s1)}
+.cal-month {height:65px; background:var(--tint)}
+.cal-month b {font-size:var(--sub); margin-bottom:2px}
+.cal-month .cal-value {font-size:var(--small)}
+.cal-month .quiet {padding:0}
+.ledger [aria-current=date] {background:var(--mint); color:var(--strong); box-shadow:inset 0 0 0 1px var(--teal-pale)}
+.ledger [aria-current=date]::after {content:""; width:4px; height:4px; background:var(--teal); border-radius:50%; position:absolute; top:6px; right:6px}
+@media (hover:hover) {
+  .ledger .step:not(:disabled):hover,.ledger .jump-current:hover {background:var(--sheen)}
+  .cal-day:not(:disabled):hover,.cal-month:not(:disabled):hover {background:var(--mint)}
+}
+.ledger .cal-day[aria-pressed=true] {background:var(--brand); color:var(--card); box-shadow:none}
+.cal-day[aria-pressed=true] .cal-value {color:var(--card)}
+.cal-day[aria-pressed=true]::after {background:var(--card)}
+.clear-day {font-size:var(--sub); padding:0 var(--s3); margin:-7px 0}
+.monthly-list {padding:0 var(--s3)}
+.summary-row {display:grid; grid-template-columns:38px repeat(3,minmax(0,1fr)) 14px; width:100%; gap:var(--s1); align-items:center; font-size:var(--sub)}
+.single .summary-row {grid-template-columns:38px repeat(2,minmax(0,1fr)) 14px}
+.summary-row>* {text-align:right; overflow-wrap:anywhere}
+.summary-row>:first-child {text-align:left}
+div.summary-row {color:var(--muted); font-size:var(--small); height:36px}
+button.summary-row {min-height:50px; border-top:1px solid var(--line); font-weight:500}
+.summary-row .icon {color:var(--soft)}
+.monthly-list.vertical div.summary-row {display:none}
+.vertical button.summary-row {grid-template-columns:40px 1fr 14px; padding:var(--s3) 0; gap:var(--s1) var(--s3)}
+.vertical .summary-row b,.vertical .summary-row .icon {grid-row:1 / span 3}
+.vertical.single .summary-row b,.vertical.single .summary-row .icon {grid-row:1 / span 2}
+.vertical .summary-row .icon {grid-column:3}
+.vertical .summary-row span {display:flex; justify-content:space-between}
+.vertical .summary-row span::before {content:attr(data-label); color:var(--muted)}
+@container (max-width:323px) {
+  .ledger-head {padding-inline:var(--s2)}
+  .ledger-nav .step {width:29px}
+  .ledger-nav .jump-current {margin-right:0}
+  .ledger-mode button {width:35px}
+  .ledger-cols b {font-size:var(--sub)}
+  .calendar-days {padding-inline:var(--s1)}
+  .cal-day .cal-value {font-size:10px; letter-spacing:-.4px}
+}
+@media (max-width:354px) {
+  .summary-row {font-size:var(--small); gap:2px}
+}
+.device[data-size=narrow] .summary-row {font-size:var(--small); gap:2px}

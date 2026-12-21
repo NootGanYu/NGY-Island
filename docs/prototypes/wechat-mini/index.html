@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>灵动岛 · 微信小程序交互原型</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="views.css">
+  <link rel="stylesheet" href="ledger.css">
+</head>
+<body>
+  <div class="device" id="device">
+    <div id="screen">
+      <div class="system" aria-hidden="true">
+        <strong>9:41</strong><i></i>
+        <svg viewBox="0 0 73 14" width="70" height="14" fill="currentColor">
+          <rect x="0" y="8" width="3.5" height="5" rx="1"/><rect x="5" y="6" width="3.5" height="7" rx="1"/>
+          <rect x="10" y="3" width="3.5" height="10" rx="1"/><rect x="15" width="3.5" height="13" rx="1"/>
+          <path d="M23 4Q31.5 -3.5 40 4L38.1 6Q31.5 0 24.9 6ZM26 7Q31.5 2 37 7L35.2 9Q31.5 5.7 27.8 9ZM29 10Q31.5 7.7 34 10L31.5 13Z"/>
+          <rect x="45" y="1" width="24" height="12" rx="3" fill="none" stroke="currentColor" opacity=".45"/>
+          <rect x="46.6" y="2.6" width="20.8" height="8.8" rx="1.8"/><path d="M70 5q4 2 0 4" opacity=".45"/>
+        </svg>
+      </div>
+      <header id="nav"></header>
+      <main id="page" tabindex="-1"></main>
+      <div id="dock" hidden></div>
+      <nav id="tabs" aria-label="主导航"></nav>
+      <div class="indicator" aria-hidden="true"></div>
+    </div>
+    <div id="layer"></div>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </div>
+  <aside id="tools" aria-label="原型检查条"></aside>
+  <script src="art.js"></script>
+  <script src="mock-data.js"></script>
+  <script src="ledger.js"></script>
+  <script src="pages.js"></script>
+  <script src="sheets.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
