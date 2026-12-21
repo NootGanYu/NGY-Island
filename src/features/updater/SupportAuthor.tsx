@@ -1,23 +1,18 @@
 import { useId, useState } from "react";
 import { ChevronDown, Coffee } from "lucide-react";
 import { useTranslation } from "../../i18n";
-import wechatPayUrl from "../../assets/donate/wechat-pay.webp";
-import alipayUrl from "../../assets/donate/alipay.webp";
 import "./SupportAuthor.css";
 
 /**
  * Settings → About → the last row: tipping the author. The two payment codes are bundled with the
  * app (no network), and open in place under the row rather than in a dialog, so the same thing
  * works in the island's settings page and the standalone window. Clicking the row again closes it.
+ * The payment images are filled in once the new ones are ready.
  */
 export function SupportAuthor() {
   const text = useTranslation().settings.project;
   const [open, setOpen] = useState(false);
   const panelId = useId();
-  const codes = [
-    { src: wechatPayUrl, label: text.supportWechat },
-    { src: alipayUrl, label: text.supportAlipay },
-  ];
 
   return (
     <div className={`support-author${open ? " support-author--open" : ""}`}>
@@ -37,15 +32,7 @@ export function SupportAuthor() {
       </button>
       {open && (
         <div className="support-author__panel" id={panelId}>
-          <div className="support-author__codes">
-            {codes.map((code) => (
-              <figure className="support-author__code" key={code.label}>
-                <img src={code.src} alt={text.supportCodeAlt(code.label)} width={172} height={172} draggable={false} />
-                <figcaption>{code.label}</figcaption>
-              </figure>
-            ))}
-          </div>
-          <p className="support-author__thanks">{text.supportThanks}</p>
+          <p className="support-author__thanks">{text.supportPending}</p>
         </div>
       )}
     </div>

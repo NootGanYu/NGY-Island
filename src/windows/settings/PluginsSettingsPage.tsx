@@ -12,6 +12,7 @@ import { usePlacedPlugins } from "../../features/plugins/usePlacedPlugins";
 import { usePlugins, refreshPlugins } from "../../features/plugins/usePlugins";
 import { PLUGINS_ENABLED } from "../../features/plugins";
 import { PLUGIN_MARKET_ENABLED } from "../../features/releaseFlags.ts";
+import { PROJECT_REPO_URL } from "../../features/updater/projectLinks";
 import { configurePlugins, getPluginsIndex, installPlugin, loadDevelopmentPlugin, setPluginEnabled, uninstallPlugin, type PluginIndexEntry } from "../../features/plugins/api";
 import { pluginFailureCode, type PluginFailure } from "../../features/plugins/errors";
 import { useLocale, useTranslation } from "../../i18n";
@@ -122,7 +123,7 @@ function EnabledPluginsSettingsPage({ onOpenSettings }: { onOpenSettings: OpenSe
         <SettingsRow title={t.index} control={<SettingsLinkButton disabled={busy} onClick={() => { void perform(async () => { await configurePlugins(true, index ?? registry.indexUrl); setIndex(null); }); }}>{t.save}</SettingsLinkButton>}><SettingsInput aria-label={t.index} value={index ?? registry.indexUrl} onChange={(e) => setIndex(e.target.value)} /></SettingsRow>
         <SettingsRow title={t.directory} control={<SettingsLinkButton disabled={busy || !directory} onClick={() => { void perform(() => loadDevelopmentPlugin(directory)); }}>{t.load}</SettingsLinkButton>}><SettingsInput aria-label={t.directory} value={directory} onChange={(e) => setDirectory(e.target.value)} /></SettingsRow>
       </>}
-      <SettingsRow title={t.develop} control={<SettingsLinkButton ariaLabel={t.develop} onClick={() => { void openUrl("https://github.com/flyl1u/fly-island/blob/main/docs/plugins/README.md").catch(console.error); }}><ArrowUpRight size={16} aria-hidden="true" /></SettingsLinkButton>} />
+      <SettingsRow title={t.develop} control={<SettingsLinkButton ariaLabel={t.develop} onClick={() => { void openUrl(`${PROJECT_REPO_URL}/blob/main/docs/plugins/README.md`).catch(console.error); }}><ArrowUpRight size={16} aria-hidden="true" /></SettingsLinkButton>} />
     </SettingsGroup></details>}
   </section>;
 }

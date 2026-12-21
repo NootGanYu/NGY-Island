@@ -8,7 +8,8 @@ import "./SupportAuthor.css";
 /**
  * Settings → About → the community group: opens the WeChat group's code in place, as tipping the
  * author does. The code expires every week, so it is loaded from the website (replaced there)
- * rather than bundled, and asked for afresh each time the row opens.
+ * rather than bundled, and asked for afresh each time the row opens. The new code is filled in
+ * once it is ready.
  */
 export function CommunityGroup() {
   const text = useTranslation().settings.project;
@@ -39,15 +40,17 @@ export function CommunityGroup() {
       </button>
       {open && (
         <div className="support-author__panel" id={panelId}>
-          {failed ? (
-            <p className="community-group__error" role="alert">{text.communityLoadFailed}</p>
-          ) : (
+          {COMMUNITY_GROUP_QR_URL && !failed ? (
             <>
               <figure className="support-author__code community-group__code">
                 <img src={`${COMMUNITY_GROUP_QR_URL}?t=${openedAt}`} alt={text.communityCodeAlt} width={220} draggable={false} onError={() => setFailed(true)} />
               </figure>
               <p className="support-author__thanks">{text.communityScan}</p>
             </>
+          ) : failed ? (
+            <p className="community-group__error" role="alert">{text.communityLoadFailed}</p>
+          ) : (
+            <p className="support-author__thanks">{text.communityPending}</p>
           )}
         </div>
       )}

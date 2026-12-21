@@ -267,7 +267,7 @@ const ja: Translations = {
     clipboard: (text) => `クリップボード: ${text}`,
   },
   island: {
-    appName: "フライアイランド",
+    appName: "ngy-island",
     focusing: (taskTitle) => `フォーカシング: ${taskTitle}`,
     pendingTodos: (count) => (count === 1 ? "残り 1 つの Todo" : `${count} 残りのタスク`),
     allTodosDone: "すべてのタスクが完了しました",
@@ -1728,9 +1728,9 @@ const ja: Translations = {
     },
     project: {
       title: "島について",
-      appName: "フライアイランド",
+      appName: "ngy-island",
       versionChip: (version) => `v${version}`,
-      description: "Todo、クリップボード、音楽、クイック翻訳、AI ステータス、メッセージ アラートが画面上部にまとめられています。",
+      description: "Todo、クリップボード、音楽、クイック翻訳、AI ステータス、メッセージ アラートを画面上部にまとめ、リアルタイム金価格、家計簿、プロジェクト、デバイス間同期にも対応します。",
       quit: "島から出て行け",
       quitHint: "トレイ メニューの [終了] と同じです。 [スタート] メニューまたはデスクトップのショートカットから再度起動してください。",
       quitAction: "やめる",
@@ -1740,9 +1740,10 @@ const ja: Translations = {
       community: "コミュニティグループ",
       communityHint: "質問、アイデア、問題がありますか?グループで質問したりチャットしたりしてください",
       communityNew: "新しい",
-      communityCodeAlt: "フライアイランドコミュニティグループのWeChat QRコード",
+      communityCodeAlt: "ngy-islandコミュニティグループのWeChat QRコード",
       communityScan: "WeChat でスキャンして参加します。コードは毎週変更されます。有効期限が切れている場合は、これを再度開いて新しいものを入手します。",
       communityLoadFailed: "QRコードを読み込めませんでした。接続を確認して、もう一度開きます。",
+      communityPending: "新しいグループの QR コードを準備中です。後でもう一度ご確認ください。",
       star: "小さな島を楽しんでいますか？",
       starHint: "GitHub でスターを付けてください",
       author: "著者について",
@@ -1752,6 +1753,7 @@ const ja: Translations = {
       supportAlipay: "アリペイ",
       supportCodeAlt: (app) => `${app} 支払いコード`,
       supportThanks: "携帯電話でスキャンします。いくらでも役に立ちます。ありがとうございます!",
+      supportPending: "新しい支払いコードを準備中です。後でもう一度ご確認ください。",
       openFailed: "ブラウザを開けませんでした。もう一度試してください。",
       update: {
         downloadingUnknown: "ダウンロード中…",
@@ -1863,7 +1865,7 @@ const ja: Translations = {
         expanded: "拡張された",
         sessions: {
           needs: {
-            project: "フライアイランド",
+            project: "ngy-island",
             title: "設定ページ遷移",
           },
           yourTurn: {
@@ -1902,8 +1904,8 @@ const ja: Translations = {
         showCoverHint: "歌詞の前にある曲のカバー",
         idleText: {
           title: "アイドルテキスト",
-          hint: "他に何もない場合に表示されます（最大40文字）。番組タイトルの設定に従って、Empty はフライアイランドを維持します。",
-          placeholder: "フライアイランド",
+          hint: "他に何もない場合に表示されます（最大40文字）。番組タイトルの設定に従って、Empty はngy-islandを維持します。",
+          placeholder: "ngy-island",
           pendingTitle: "Todo が保留中だが何も開始されていない場合",
           pendingHint: "todo はあるがまだ開始していないときに島が表示するもの。",
           pendingCount: "残りカウント",

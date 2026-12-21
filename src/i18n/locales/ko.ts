@@ -267,7 +267,7 @@ const ko: Translations = {
     clipboard: (text) => `클립보드: ${text}`,
   },
   island: {
-    appName: "파리섬",
+    appName: "ngy-island",
     focusing: (taskTitle) => `포커싱: ${taskTitle}`,
     pendingTodos: (count) => (count === 1 ? "할 일 1개 남음" : `${count} 남은 할 일`),
     allTodosDone: "모든 할 일을 완료했습니다",
@@ -1728,9 +1728,9 @@ const ko: Translations = {
     },
     project: {
       title: "섬에 대하여",
-      appName: "파리섬",
+      appName: "ngy-island",
       versionChip: (version) => `v${version}`,
-      description: "할 일, 클립보드, 음악, 빠른 번역, AI 상태, 메시지 알림 등을 화면 상단에 모아두었습니다.",
+      description: "할 일, 클립보드, 음악, 빠른 번역, AI 상태, 메시지 알림을 화면 상단에 모아두었으며 실시간 금 가격, 가계부, 프로젝트, 기기 간 동기화도 지원합니다.",
       quit: "섬을 떠나라",
       quitHint: "트레이 메뉴의 종료와 동일합니다. 시작 메뉴나 바탕 화면 바로 가기에서 다시 시작하세요.",
       quitAction: "종료",
@@ -1743,6 +1743,7 @@ const ko: Translations = {
       communityCodeAlt: "플라이 아일랜드 커뮤니티 그룹의 WeChat QR 코드",
       communityScan: "가입하려면 WeChat으로 스캔하세요. 코드는 매주 변경됩니다. 만료된 경우 새 항목을 위해 다시 엽니다.",
       communityLoadFailed: "QR 코드를 로드할 수 없습니다. 연결을 확인하고 다시 열어보세요.",
+      communityPending: "새 그룹 QR 코드를 준비 중입니다. 잠시 후 다시 확인해 주세요.",
       star: "작은 섬을 즐기고 계시나요?",
       starHint: "GitHub에서 별점을 주세요",
       author: "저자 소개",
@@ -1752,6 +1753,7 @@ const ko: Translations = {
       supportAlipay: "알리페이",
       supportCodeAlt: (app) => `${app} 결제 코드`,
       supportThanks: "휴대폰으로 스캔하세요. 어떤 금액이든 도움이 됩니다 — 감사합니다!",
+      supportPending: "새 결제 코드를 준비 중입니다. 잠시 후 다시 확인해 주세요.",
       openFailed: "브라우저를 열 수 없습니다. 다시 시도해 주세요.",
       update: {
         downloadingUnknown: "다운로드 중…",
@@ -1863,7 +1865,7 @@ const ko: Translations = {
         expanded: "확장됨",
         sessions: {
           needs: {
-            project: "파리섬",
+            project: "ngy-island",
             title: "설정 페이지 전환",
           },
           yourTurn: {
@@ -1903,7 +1905,7 @@ const ko: Translations = {
         idleText: {
           title: "유휴 텍스트",
           hint: "아무것도 없을 때 표시됩니다(최대 40자). 비어 있음은 표시 제목 설정에 따라 플라이 아일랜드를 유지합니다.",
-          placeholder: "파리섬",
+          placeholder: "ngy-island",
           pendingTitle: "할 일이 대기 중이지만 시작된 일이 없는 경우",
           pendingHint: "할 일이 있지만 아직 시작하지 않은 경우 섬에 표시되는 내용입니다.",
           pendingCount: "남은 수",
