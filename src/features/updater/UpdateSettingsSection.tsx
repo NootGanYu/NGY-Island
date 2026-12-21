@@ -41,7 +41,8 @@ function statusText(state: UpdateState, text: AutoUpdateText) {
  */
 export function UpdateSettingsSection() {
   const text = useTranslation().settings.project.autoUpdate;
-  const state = useSyncExternalStore(subscribeToUpdate, getUpdateState);
+  // Settings search renders this page to static markup in the same window.
+  const state = useSyncExternalStore(subscribeToUpdate, getUpdateState, getUpdateState);
   const { stage, autoUpdate, nextVersion, version } = state;
   const onBeta = isPrereleaseVersion(version);
   const working = stage === "checking" || stage === "downloading" || stage === "installing";

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { isMacOs } from "../../lib/platformCapabilities";
 import { STORAGE_KEY, loadSettings } from "./storage";
 import { resolveColorScheme, type ResolvedScheme } from "./theme";
 import type { ColorScheme, IslandSettings, Material } from "./types";
@@ -16,6 +17,7 @@ function writeTheme(scheme: ResolvedScheme, material: Material) {
   const root = document.documentElement;
   root.dataset.theme = scheme;
   root.dataset.material = material;
+  root.dataset.platform = isMacOs() ? "macos" : "windows";
 }
 
 /**

@@ -95,6 +95,19 @@ try {
     "Picking a result opens the page that holds the setting");
   check(!!document.querySelector(".editor-panel .settings-row--found"), "The found row is brought into view and marked");
 
+  await typeInto(input(), "自动更新");
+  await waitFor(() => document.querySelector(".settings-search__item, .settings-search__empty"), "About search results");
+  const updateResult = [...document.querySelectorAll<HTMLElement>(".settings-search__item")]
+    .find((item) => item.querySelector(".settings-search__item-title")?.textContent === "自动更新");
+  check(updateResult && !consoleErrors.some((error) => error.includes("Failed to index the about settings page")),
+    "The About page indexes the automatic update switch without a rendering error");
+  await act(async () => updateResult!.click());
+  await waitFor(() => document.querySelector(".settings-row--found .settings-row__title")?.textContent === "自动更新",
+    "automatic update highlight");
+  check(element(".settings-sidebar__item--active").getAttribute("data-category") === "about"
+    && document.querySelector(".settings-row--found .settings-switch input"),
+    "Picking the update result opens About and highlights its switch");
+
   await typeInto(input(), "图标栏最多显示");
   await waitFor(() => [...document.querySelectorAll(".settings-search__item")].some((item) => item.textContent?.includes("图标栏最多显示")), "icon-bar maximum search result");
   const barResult = [...document.querySelectorAll<HTMLElement>(".settings-search__item")].find((item) => item.textContent?.includes("图标栏最多显示"))!;

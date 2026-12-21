@@ -17,6 +17,7 @@ import { restoreConfigBeforeMount } from "./features/config-transfer/bootstrap";
 import { initHolidayOverrides } from "./features/todos/calendar-marks/holidayOverrides";
 import { migrateSyncPlugin } from "./features/sync/storage";
 import { initPlatformCapabilities } from "./lib/api";
+import { isMacOs } from "./lib/platformCapabilities";
 
 const windowKind = new URLSearchParams(window.location.search).get("window");
 const TranslationWindow = React.lazy(() => import("./windows/translation/TranslationWindow").then((module) => ({ default: module.TranslationWindow })));
@@ -52,6 +53,13 @@ class ScreenshotErrorBoundary extends React.Component<{ children: React.ReactNod
 
 async function mountApp() {
   await initPlatformCapabilities();
+  if (isMacOs() && (windowKind === "settings" || windowKind === null)) {
+    const styles = import("./styles/settings-macos.css").catch((error) => {
+      console.warn("Using the standard settings styles", error);
+    });
+    // Only the standalone window needs the settings skin for its first paint.
+    if (windowKind === "settings") await styles;
+  }
   await restoreConfigBeforeMount();
   await initializeFirstLaunchDefaults(windowKind === null);
   if (windowKind === null) migrateSyncPlugin();

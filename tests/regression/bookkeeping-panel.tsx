@@ -11,7 +11,12 @@ import { DISABLED_NATIVE_PLUGINS_KEY, NATIVE_PLUGINS_KEY, setNativePluginInstall
 
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: true });
 const query = new URLSearchParams(location.search);
-const locale = query.get("lang") === "en" ? "en" : "zh-CN";
+const rawLang = query.get("lang");
+const locale = rawLang === "en" || rawLang === "es" || rawLang === "ja" || rawLang === "ko" ? rawLang : "zh-CN";
+const fontScale = Number(query.get("font") || "100");
+if (Number.isFinite(fontScale) && fontScale > 0 && fontScale !== 100) {
+  document.documentElement.style.setProperty("--island-font-scale", String(fontScale / 100));
+}
 localStorage.setItem(LOCALE_STORAGE_KEY, locale);
 localStorage.removeItem(BOOKKEEPING_STORAGE_KEY);
 localStorage.removeItem(NATIVE_PLUGINS_KEY);
@@ -247,6 +252,73 @@ async function run() {
     && records()[0].note === "签到奖励", "Deleting the last entry clears only its day and keeps it selected");
   await click(fixture.querySelector(`.bookkeeping-calendar__header button[aria-label="${s.nextMonth}"]`));
   check(month() === current, "Next month returns to this month");
+
+  // Seed multi-month/year records to verify monthly summary, year view, income-only month (P2-1),
+  // amount truncation across locales/120% font scale (P2-2), and repeated Year button click (P3-1).
+  const [curYear, curMonth] = current!.split("-").map(Number);
+  const incomeOnlyMonth = curMonth === 5 ? 4 : 5;
+  const emptyMonthIdx = curMonth === 2 ? 3 : 2;
+  const seeded = JSON.parse(localStorage.getItem(BOOKKEEPING_STORAGE_KEY)!);
+  seeded.records.push(
+    { id: "seed-cur-exp", kind: "expense", amountCents: 123456, category: "餐饮", note: "大餐", occurredAt: new Date(curYear, curMonth - 1, 10, 12, 0).getTime() },
+    { id: "seed-inc-only", kind: "income", amountCents: 1200000, category: "工资", note: "月薪", occurredAt: new Date(curYear, incomeOnlyMonth - 1, 15, 9, 0).getTime() },
+    { id: "seed-prev-yr", kind: "expense", amountCents: 45678, category: "购物", note: "去年", occurredAt: new Date(curYear - 1, 0, 12, 14, 0).getTime() },
+  );
+  localStorage.setItem(BOOKKEEPING_STORAGE_KEY, JSON.stringify(seeded));
+  await act(async () => {
+    window.dispatchEvent(new StorageEvent("storage", { key: BOOKKEEPING_STORAGE_KEY, newValue: JSON.stringify(seeded) }));
+  });
+
+  const checkSummaryAmountsFit = (label: string) => {
+    const strongs = [...fixture.querySelectorAll<HTMLElement>(".bookkeeping-calendar__month-stat strong")];
+    check(strongs.length === 2, `${label} renders expense and income summary amounts`);
+    for (const el of strongs) {
+      check(el.scrollWidth <= el.clientWidth + 1, `${label} amount "${el.textContent}" is not truncated (${el.scrollWidth} <= ${el.clientWidth})`);
+      check(el.getAttribute("title") === el.textContent, `${label} amount exposes full value in title`);
+    }
+  };
+
+  checkSummaryAmountsFit(`Month view (${locale}, ${fontScale}%)`);
+  const monthCardBox = fixture.querySelector<HTMLElement>(".bookkeeping-calendar__month")!.getBoundingClientRect();
+  const dayCells = [...fixture.querySelectorAll<HTMLElement>(".bookkeeping-calendar__day")];
+  check(dayCells.every((cell) => cell.getBoundingClientRect().bottom <= monthCardBox.bottom + 1),
+    "All month calendar cells stay within the card bounds without vertical clipping");
+
+  // Switch to Year view via the Year button
+  const yearBtn = () => [...fixture.querySelectorAll<HTMLButtonElement>(".bookkeeping-calendar__mode button")][1];
+  const monthBtn = () => [...fixture.querySelectorAll<HTMLButtonElement>(".bookkeeping-calendar__mode button")][0];
+  await click(yearBtn());
+  check(fixture.querySelector(".bookkeeping-year__grid") !== null && month() === String(curYear),
+    "Year button switches to the year overview");
+  checkSummaryAmountsFit(`Year view (${locale}, ${fontScale}%)`);
+
+  // P2-1: Income-only month must not show emptyMonth and must render income category breakdown
+  const yearCells = () => [...fixture.querySelectorAll<HTMLButtonElement>(".bookkeeping-year__cell")];
+  await click(yearCells()[incomeOnlyMonth - 1]);
+  check(!details().includes(t.emptyMonth) && details().includes(s.incomeByCategory) && details().includes("工资")
+    && details().includes("¥12000.00") && fixture.querySelector(".bookkeeping-year__bar-fill--income") !== null,
+    "Income-only month shows income category breakdown instead of emptyMonth");
+
+  // Empty month still shows emptyMonth
+  await click(yearCells()[emptyMonthIdx - 1]);
+  check(details().includes(t.emptyMonth), "Truly empty month shows emptyMonth");
+
+  // Mixed month shows both expense and income category breakdowns
+  await click(yearCells()[curMonth - 1]);
+  check(details().includes(s.expenseByCategory) && details().includes(s.incomeByCategory),
+    "Mixed month shows both expense and income category groups");
+
+  // P3-1: Clicking already-selected Year button on a previous year keeps the viewed year
+  await click(fixture.querySelector(`.bookkeeping-calendar__header button[aria-label="${t.prevYear}"]`));
+  check(month() === String(curYear - 1), "Previous year switches to last year");
+  await click(yearBtn());
+  check(month() === String(curYear - 1), "Clicking already-selected Year button preserves viewed historical year");
+
+  // Pending-confirmation interaction preserved: Month button returns to month view
+  await click(monthBtn());
+  check(fixture.querySelector(".bookkeeping-calendar__grid") !== null && month() === current,
+    "Month button returns to month view");
+
   await click(fixture.querySelector(".bookkeeping-calendar__back"));
   check(fixture.querySelector<HTMLInputElement>(".bookkeeping-panel__amount-input")?.value === "35"
     && fixture.querySelector<HTMLInputElement>(".bookkeeping-panel__note-input")?.value === "未提交",
