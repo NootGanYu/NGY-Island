@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
 import { SettingsRow } from "../../components/settings/SettingsRow";
 import { SettingsInput } from "../../components/settings/SettingsInput";
@@ -55,7 +55,7 @@ function AccountForm({ id, inbox }: { id: string; inbox?: PluginInbox }) {
 }
 
 /** Local signing identities and device accounts stay separate from the market and sync settings. */
-export function ExternalPlugins({ embedded = false }: { embedded?: boolean }) {
+export function ExternalPlugins({ embedded = false, search }: { embedded?: boolean; search?: ReactNode }) {
   const { registry, live } = usePlugins();
   const t = useTranslation().settings.plugins;
   const lang = useLocale().locale === "zh-CN" ? "zh-CN" : "en";
@@ -73,8 +73,11 @@ export function ExternalPlugins({ embedded = false }: { embedded?: boolean }) {
   };
   // Bundle selection and account entry are owned by the settings window.
   if (embedded) return <section className="settings-section settings-section--list external-plugins">
-    <SettingsGroup title={t.externalTitle} action={<SettingsLinkButton disabled={busy}
-      onClick={() => void work(() => openStandaloneSettingsWindow("plugins"))}>{t.openSettings}</SettingsLinkButton>}>
+    <SettingsGroup title={t.externalTitle} action={<div className="external-plugins__actions">
+      {search}
+      <SettingsLinkButton disabled={busy}
+        onClick={() => void work(() => openStandaloneSettingsWindow("plugins"))}>{t.openSettings}</SettingsLinkButton>
+    </div>}>
       {error && <p role="alert" className="plugins-settings__error">{error}</p>}
     </SettingsGroup>
   </section>;
@@ -90,7 +93,10 @@ export function ExternalPlugins({ embedded = false }: { embedded?: boolean }) {
     setKey("");
   });
   return <section className="settings-section settings-section--list external-plugins">
-    <SettingsGroup title={t.externalTitle} action={<SettingsLinkButton disabled={busy} onClick={open}>{t.selectBundle}</SettingsLinkButton>}>
+    <SettingsGroup title={t.externalTitle} action={<div className="external-plugins__actions">
+      {search}
+      <SettingsLinkButton disabled={busy} onClick={open}>{t.selectBundle}</SettingsLinkButton>
+    </div>}>
       {offer && <div className="external-plugins__review">
         <SettingsRow title={offer.manifest.name[lang]} description={offer.manifest.description[lang]} />
         <p>{offer.manifest.id} · {offer.previousVersion && offer.previousVersion + " → "}{offer.manifest.version}</p>

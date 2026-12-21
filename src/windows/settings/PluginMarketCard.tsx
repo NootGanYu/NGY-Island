@@ -11,7 +11,7 @@ import { useTranslation } from "../../i18n";
 
 /** One square market card: icon and name, the authors, a short pitch, and the installation controls. */
 export function PluginMarketCard({
-  classic, name, description, accent, authors, icon, installed, enabled, inDevelopment, comingSoon, job, switching, reason, onRetry, onToggle, onChangeInstallation, onOpenSettings, update,
+  classic, name, description, accent, authors, icon, installed, enabled, inDevelopment, comingSoon, job, switching, reason, onRetry, onToggle, onChangeInstallation, onOpenSettings, update, searchId, searchLabels,
 }: {
   classic?: boolean;
   name: string;
@@ -35,11 +35,17 @@ export function PluginMarketCard({
   onOpenSettings?: () => void;
   /** A newer published version, found by checking for updates. */
   update?: { version: string; onUpdate: () => void };
+  /** Stable settings-search destination and searchable aliases for this card. */
+  searchId?: string;
+  searchLabels?: readonly string[];
 }) {
   const { market: t, update: updateLabel } = useTranslation().settings.plugins;
   const removing = job?.phase === "uninstalling";
   const stateClass = installed ? ` plugin-card--installed${enabled ? "" : " plugin-card--disabled"}` : "";
-  return <li className={`plugin-card${stateClass}${reason || (update && !job) ? " plugin-card--with-error" : ""}`} style={{ "--plugin-accent": accent } as CSSProperties}>
+  return <li className={`plugin-card${stateClass}${reason || (update && !job) ? " plugin-card--with-error" : ""}`}
+    data-settings-anchor={searchId}
+    data-settings-search-labels={searchLabels?.length ? JSON.stringify(searchLabels) : undefined}
+    style={{ "--plugin-accent": accent } as CSSProperties}>
     <div className="plugin-card__top">
       <span className="plugin-card__icon">
         {icon}

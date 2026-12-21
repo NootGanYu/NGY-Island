@@ -99,6 +99,24 @@ async function buildIndex(
         });
       }
     }
+
+    const market = doc.querySelector(".plugin-market");
+    const marketTitle = market?.getAttribute("aria-label")?.trim() || undefined;
+    for (const card of doc.querySelectorAll(".plugin-market .plugin-card[data-settings-anchor]")) {
+      const anchor = card.getAttribute("data-settings-anchor") ?? undefined;
+      const title = textOf(card.querySelector(".plugin-card__name"));
+      if (!anchor || !title || seen.has(`plugin:${anchor}`)) continue;
+      seen.add(`plugin:${anchor}`);
+      entries.push({
+        id: `plugin:${category}:${anchor}`,
+        kind: "group",
+        category,
+        title,
+        group: marketTitle,
+        anchor,
+        keywords: searchLabels(card),
+      });
+    }
   }
 
   return entries;

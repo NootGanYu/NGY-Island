@@ -27,6 +27,7 @@ export type SettingsPluginMarketText = {
   downloaded: (done: string, total: string) => string; progressNamed: (name: string) => string;
   openSettingsNamed: (name: string) => string; updateAvailable: (version: string) => string; updateNamed: (name: string) => string;
   upToDate: string;
+  searchPlaceholder: string; searchLabel: string; searchClear: string; searchEmpty: string;
   failure: Record<PluginFailure, string>;
   items: Record<MarketPluginId, { name: string; description: string }>;
 };
@@ -67,6 +68,7 @@ export const zhCN: SettingsPluginsText = {
     downloaded: (done, total) => `已下载 ${done} / ${total} MB`, progressNamed: (name) => `${name} 的安装进度`,
     openSettingsNamed: (name) => `打开 ${name} 的设置`, updateAvailable: (version) => `有新版本 ${version}`, updateNamed: (name) => `更新 ${name}`,
     upToDate: "已是最新版本",
+    searchPlaceholder: "搜索插件", searchLabel: "搜索插件", searchClear: "清除搜索", searchEmpty: "没有找到匹配的插件",
     failure: {
       plugin_index_unavailable: "插件目录尚未发布或暂时无法连接，请稍后重试。",
       plugin_index_incompatible: "插件目录格式不受支持，或插件需要更新版本的 ngy-island。",
@@ -155,6 +157,7 @@ export const en: SettingsPluginsText = {
     downloaded: (done, total) => `${done} / ${total} MB`, progressNamed: (name) => `Install progress of ${name}`,
     openSettingsNamed: (name) => `Open ${name} settings`, updateAvailable: (version) => `Version ${version}`, updateNamed: (name) => `Update ${name}`,
     upToDate: "All up to date",
+    searchPlaceholder: "Search plugins", searchLabel: "Search plugins", searchClear: "Clear search", searchEmpty: "No matching plugins",
     failure: {
       plugin_index_unavailable: "The plugin catalog is not published or temporarily unreachable. Try again later.",
       plugin_index_incompatible: "The catalog format is unsupported, or the plugin needs a newer version of ngy-island.",

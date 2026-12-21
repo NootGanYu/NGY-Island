@@ -17,6 +17,7 @@ import { pluginFailureCode, type PluginFailure } from "../../features/plugins/er
 import { useLocale, useTranslation } from "../../i18n";
 import { PluginDevelopmentPage } from "./PluginDevelopmentPage";
 import { PluginMarket } from "./PluginMarket";
+import { PluginMarketSearchField } from "./PluginMarketSearchField";
 import type { IslandSettings } from "../../features/appearance/types";
 import { ExternalPlugins } from "./ExternalPlugins";
 import "./PluginsSettingsPage.css";
@@ -27,16 +28,24 @@ type OpenSettings = (plugin: PlacedPlugin) => void;
  * The built-in plugin market comes first; the external data host below follows the release flag.
  * Only installing and managing happen here: a plugin's settings live on the page its catalog entry names.
  */
-export function PluginsSettingsPage({ settings, onSettingsChange, onOpenSettings, children, embedded }: {
+export function PluginsSettingsPage({ settings, onSettingsChange, onOpenSettings, children, embedded, searchQuery: controlledQuery, onSearchQueryChange }: {
   embedded?: boolean;
-  children?: ReactNode;
+  children?: ReactNode | ((searchQuery: string) => ReactNode);
   settings: IslandSettings;
   onSettingsChange: (settings: IslandSettings) => void;
   onOpenSettings: OpenSettings;
+  searchQuery?: string;
+  onSearchQueryChange?: (query: string) => void;
 }) {
+  const [localQuery, setLocalQuery] = useState("");
+  const searchQuery = controlledQuery ?? localQuery;
+  const setSearchQuery = onSearchQueryChange ?? setLocalQuery;
+  const search = PLUGIN_MARKET_ENABLED ? <PluginMarketSearchField value={searchQuery} onChange={setSearchQuery} /> : null;
   return <div className="plugins-page">
-    {(PLUGINS_ENABLED || PLUGIN_MARKET_ENABLED) && <ExternalPlugins embedded={embedded} />}
-    {PLUGIN_MARKET_ENABLED && <PluginMarket settings={settings} onSettingsChange={onSettingsChange} onOpenSettings={onOpenSettings}>{children}</PluginMarket>}
+    {(PLUGINS_ENABLED || PLUGIN_MARKET_ENABLED) && <ExternalPlugins embedded={embedded} search={search} />}
+    {PLUGIN_MARKET_ENABLED && <PluginMarket settings={settings} onSettingsChange={onSettingsChange} onOpenSettings={onOpenSettings} searchQuery={searchQuery}>
+      {typeof children === "function" ? children(searchQuery) : children}
+    </PluginMarket>}
     {(PLUGINS_ENABLED || PLUGIN_MARKET_ENABLED) && <EnabledPluginsSettingsPage onOpenSettings={onOpenSettings} />}
     {!PLUGINS_ENABLED && <PluginDevelopmentPage />}
   </div>;

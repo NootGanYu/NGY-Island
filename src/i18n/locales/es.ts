@@ -1469,6 +1469,10 @@ const es: Translations = {
         updateAvailable: (version) => `Versión ${version}`,
         updateNamed: (name) => `Actualización ${name}`,
         upToDate: "Todo al día",
+        searchPlaceholder: "Buscar complementos",
+        searchLabel: "Buscar complementos",
+        searchClear: "Borrar búsqueda",
+        searchEmpty: "No hay complementos que coincidan",
         failure: {
           plugin_index_unavailable: "El catálogo de complementos no está publicado o es temporalmente inaccesible. Vuelve a intentarlo más tarde.",
           plugin_index_incompatible: "El formato del catálogo no es compatible o el complemento necesita una versión más reciente de ngy-island.",

@@ -25,10 +25,11 @@ import { refreshPlugins, usePlugins } from "../../features/plugins/usePlugins";
 import { clearPluginJob, runPluginJob, usePluginJobs } from "../../features/plugins/usePluginJobs";
 import { isJobActive } from "../../features/plugins/jobs.ts";
 import { listedMarketCards, orderMarketCards } from "../../features/plugins/marketOrder.ts";
-import { useTranslation } from "../../i18n";
+import { TRANSLATIONS, useTranslation } from "../../i18n";
 import { isNativePluginSupported, isPackagedPluginSupported } from "../../lib/platformCapabilities";
 import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
 import { PluginMarketCard } from "./PluginMarketCard";
+import { filterPluginCards, pluginSearchKeywords } from "./pluginMarketSearch.ts";
 import { useLegacySettingsUi } from "./legacyUi";
 import "./PluginMarket.css";
 
@@ -43,6 +44,7 @@ const MARKET_CARDS = [
 ];
 type PluginMarketProps = {
   children?: ReactNode;
+  searchQuery?: string;
   settings: IslandSettings;
   onSettingsChange: (settings: IslandSettings) => void;
   /** Goes to the page, and group, a plugin's settings were placed on. */
@@ -53,7 +55,7 @@ type PluginMarketProps = {
  * The built-in plugins as square cards, installed ones first: icon and name, the authors, a short
  * pitch and installation controls. No plugin's settings are drawn here; each card links to where they were placed.
  */
-export function PluginMarket({ settings, onSettingsChange, onOpenSettings, children }: PluginMarketProps) {
+export function PluginMarket({ settings, onSettingsChange, onOpenSettings, children, searchQuery = "" }: PluginMarketProps) {
   const capabilities = usePlatformCapabilities();
   const classic = useLegacySettingsUi();
   const text = useTranslation().settings.plugins;
@@ -135,6 +137,14 @@ export function PluginMarket({ settings, onSettingsChange, onOpenSettings, child
     isNativePluginId(id) ? isNativePluginSupported(id, capabilities) : isPackagedPluginSupported(id, capabilities));
   const cards = orderMarketCards(listedMarketCards(supportedCards, isCardInstalled), isCardInstalled, activeIds, shown);
   if (cards.map(({ id }) => id).join() !== shown.join()) setShown(cards.map(({ id }) => id));
+  const searchableFor = (id: (typeof MARKET_CARDS)[number]["id"], authors: (typeof MARKET_CARDS)[number]["authors"]) => ({
+    name: t.items[id].name,
+    description: t.items[id].description,
+    zhName: TRANSLATIONS["zh-CN"].settings.plugins.market.items[id].name,
+    enName: TRANSLATIONS.en.settings.plugins.market.items[id].name,
+    authors,
+  });
+  const visibleCards = filterPluginCards(cards, ({ id, authors }) => searchableFor(id, authors), searchQuery);
   return <section className={classic ? "plugin-market plugin-market--classic" : "plugin-market"} aria-label={t.title}>
     <header className="plugin-market__header">
       <p className="plugin-market__hint">{t.hint}</p>
@@ -145,8 +155,9 @@ export function PluginMarket({ settings, onSettingsChange, onOpenSettings, child
       </p>}
     </header>
     <ul className="plugin-market__grid">
-      {cards.map(({ id, accent, authors }) => {
+      {visibleCards.map(({ id, accent, authors }) => {
         const item = t.items[id];
+        const keywords = pluginSearchKeywords(searchableFor(id, authors));
         const isNative = isNativePluginId(id);
         const p = registry.installed[id];
         const isInstalled = isCardInstalled(id);
@@ -182,6 +193,7 @@ export function PluginMarket({ settings, onSettingsChange, onOpenSettings, child
           else install(id);
         };
         return <PluginMarketCard classic={classic} key={id} name={item.name} description={item.description} accent={accent} authors={authors}
+          searchId={`plugin-card:${id}`} searchLabels={keywords}
           icon={<NativePluginIcon id={id} classic={classic} size={44} className="plugin-card__tile" />}
           onOpenSettings={target && isInstalled ? () => onOpenSettings(target) : undefined}
           update={!isNative && version ? { version, onUpdate: () => updatePackage(id) } : undefined}
@@ -193,5 +205,6 @@ export function PluginMarket({ settings, onSettingsChange, onOpenSettings, child
       })}
       {children}
     </ul>
+    <p className="plugin-market__empty" role="status">{t.searchEmpty}</p>
   </section>;
 }
