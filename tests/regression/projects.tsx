@@ -1,5 +1,6 @@
 import { withPluginDataLock } from "../../src/lib/pluginDataLock";
 import { checkProjectSelection } from "./projectItemSelection";
+import { checkProjectSwitcherScroll } from "./projectSwitcherScroll";
 import { barPageClass, PAGE_ICONS } from "../../src/features/appearance/pageIcons";
 import { IslandPageButton } from "../../src/windows/island/IslandPageButton";
 import "../../src/windows/island/IslandHeader.css";
@@ -11,10 +12,8 @@ import { PROJECT_FILTERS_STORAGE_KEY } from "../../src/features/projects/storage
 import { NATIVE_PLUGINS_KEY, DISABLED_NATIVE_PLUGINS_KEY } from "../../src/features/plugins";
 import { createProjectsExport } from "../../src/features/projects/transfer";
 import type { ProjectsState } from "../../src/features/projects/types";
-import "../../src/styles/tokens.css";
-import "../../src/styles/base.css";
-const key = PROJECTS_STORAGE_KEY;
-const t = TRANSLATIONS["zh-CN"].projects;
+import "../../src/styles/tokens.css"; import "../../src/styles/base.css";
+const key = PROJECTS_STORAGE_KEY; const t = TRANSLATIONS["zh-CN"].projects;
 const fixture = document.getElementById("fixture")!;
 const root = createRoot(fixture);
 const settings = location.search === "?settings";
@@ -255,6 +254,7 @@ async function run(peer: Document) {
   html.style.removeProperty("--island-font-scale");
   check(getComputedStyle(get(".projects-panel__card")).backgroundColor === "rgba(255, 255, 255, 0.06)" &&
     getComputedStyle(get(".projects-switcher__count")).fontSize === "11px", "Dark and default scale");
+  await checkProjectSwitcherScroll(fixture, key, check, until);
   await navigator.locks.request(key, async () => {
     get(tab("B")).click();
     await tick();

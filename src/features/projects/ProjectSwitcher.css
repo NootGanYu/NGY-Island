@@ -1,0 +1,42 @@
+/* Overflow navigation and soft edge fade for the compact island project tab strip. */
+.projects-switcher__nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 18px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--corner-sm);
+  corner-shape: var(--corner-shape);
+  color: var(--text-2);
+  background: transparent;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+
+.projects-switcher__nav:hover:not(:disabled) {
+  color: var(--text-1);
+  background: var(--color-white-a12);
+}
+
+.projects-switcher__nav:disabled {
+  opacity: .28;
+  cursor: default;
+}
+
+.projects-switcher__tabs[data-fade="right"] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
+}
+
+.projects-switcher__tabs[data-fade="left"] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 16px);
+  mask-image: linear-gradient(to right, transparent, #000 16px);
+}
+
+.projects-switcher__tabs[data-fade="both"] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+}

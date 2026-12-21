@@ -12,6 +12,7 @@
 ## 功能专题
 
 - [跨设备同步插件](todo-sync.md)：账号、快照模型与三方合并、客户端/服务端协议、自部署与安全边界。
+- [微信小程序一期开发计划](wechat-mini-plan.md)，列出小程序、灵动岛同步插件与京东云服务端的改动、联调顺序和验收用例。
 - [配置备份与迁移](config-transfer.md)：配置导出/导入范围、恢复与回滚。
 - [待办倒计时](todo-timer.md)：计时状态与提醒。
 - [自定义待办图标 SVG](todo-icon-svg.md)：SVG 校验与渲染。
@@ -32,6 +33,7 @@
 
 ## 设计、排查与档案
 
+- [微信小程序交互原型](prototypes/wechat-mini/index.html)与[交互蓝图](prototypes/wechat-mini/blueprint.md)，可离线体验首页、我的及账单、待办、项目三个子菜单。
 - [设计约定](../DESIGN.md) 与 `docs/design/` 下各区域设计文档。
 - `docs/investigations/`：专项排查记录与手册。
 - [历史档案](archive/README.md)：旧方案与已归档资料。
