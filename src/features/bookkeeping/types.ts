@@ -79,6 +79,16 @@ export type MonthlySummary = {
   recordCount: number;
 };
 
+export type YearlySummary = {
+  year: number;
+  expenseCents: number;
+  incomeCents: number;
+  balanceCents: number;
+  recordCount: number;
+  /** Ordered 12 monthly summaries for months 1..12 (index 0 = January). */
+  months: MonthlySummary[];
+};
+
 export type DailyRecordGroup = {
   dateKey: string;
   records: BookkeepingRecord[];
