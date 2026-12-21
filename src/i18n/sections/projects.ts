@@ -21,6 +21,8 @@ export type ProjectsText = {
   confirmDelete: string;
   editProject: string;
   deleteProject: string;
+  scrollProjectsLeft: string;
+  scrollProjectsRight: string;
   deleteProjectWarning: (name: string) => string;
   addItem: string;
   itemTitle: string;
@@ -97,6 +99,8 @@ export const zhCN: ProjectsText = {
   confirmDelete: "确认删除",
   editProject: "编辑项目",
   deleteProject: "删除项目",
+  scrollProjectsLeft: "向左查看项目",
+  scrollProjectsRight: "向右查看项目",
   deleteProjectWarning: (name) => `删除项目「${name}」及其下所有事项？`,
   addItem: "添加事项",
   itemTitle: "事项标题",
@@ -173,6 +177,8 @@ export const en: ProjectsText = {
   confirmDelete: "Confirm delete",
   editProject: "Edit project",
   deleteProject: "Delete project",
+  scrollProjectsLeft: "Scroll projects left",
+  scrollProjectsRight: "Scroll projects right",
   deleteProjectWarning: (name) => `Delete project "${name}" and all its items?`,
   addItem: "Add item",
   itemTitle: "Item title",
@@ -249,6 +255,8 @@ export const es: ProjectsText = {
   confirmDelete: "Confirmar eliminación",
   editProject: "Editar proyecto",
   deleteProject: "Eliminar proyecto",
+  scrollProjectsLeft: "Desplazar proyectos a la izquierda",
+  scrollProjectsRight: "Desplazar proyectos a la derecha",
   deleteProjectWarning: (name) => `¿Eliminar el proyecto «${name}» y todas sus tareas?`,
   addItem: "Añadir tarea",
   itemTitle: "Título de la tarea",
@@ -325,6 +333,8 @@ export const ja: ProjectsText = {
   confirmDelete: "削除を確認",
   editProject: "プロジェクトを編集",
   deleteProject: "プロジェクトを削除",
+  scrollProjectsLeft: "プロジェクトを左へスクロール",
+  scrollProjectsRight: "プロジェクトを右へスクロール",
   deleteProjectWarning: (name) => `プロジェクト「${name}」とそのすべての項目を削除しますか？`,
   addItem: "項目を追加",
   itemTitle: "項目名",
@@ -401,6 +411,8 @@ export const ko: ProjectsText = {
   confirmDelete: "삭제 확인",
   editProject: "프로젝트 편집",
   deleteProject: "프로젝트 삭제",
+  scrollProjectsLeft: "프로젝트 왼쪽으로 스크롤",
+  scrollProjectsRight: "프로젝트 오른쪽으로 스크롤",
   deleteProjectWarning: (name) => `프로젝트 "${name}"과 모든 항목을 삭제할까요?`,
   addItem: "항목 추가",
   itemTitle: "항목 제목",
