@@ -34,7 +34,7 @@ function sampleData(scene='normal') {
     ['2025-12-31','19:00','餐饮',16800,'跨年晚餐'], ['2025-12-10','10:00','工资',820000,'十二月薪资']
   ].map(([day,time,category,cents,note],i)=>({
     id:'b'+i,date:day.length===2?'2026-12-'+day:day.length===5?'2026-'+day:day,time,category,cents,note,
-    kind:category==='工资'?'income':'expense'
+    kind:category==='工资'||category==='兼职'?'income':'expense'
   }));
   const todos = [
     ['确认新版首页设计稿','10:30'],['寄出朋友的生日礼物','14:00'],['晚饭后散步半小时',''],

@@ -51,8 +51,18 @@ function ledgerHeader(rows) {
       <div class="ledger-mode" role="group" aria-label="账单周期">${mode('month','月',!annual)}${mode('year','年',annual)}</div>
     </div>
     <div class="ledger-cols mono${long?' vertical':''}">${values.map(([name,n])=>
-      `<span>${name}<b>¥${amount(n)}</b></span>`).join('')}</div>
+      `<span>${name}<b>${signedAmount(n,'¥')}</b></span>`).join('')}</div>
   </header>`;
+}
+function signedAmount(cents,prefix='') {
+  return (cents<0?'−':'')+prefix+amount(Math.abs(cents));
+}
+function periodLabel(name,rows,exp,inc,future,futureText) {
+  if(future) return name+'，'+futureText;
+  if(!rows.length) return name+'，暂无记录';
+  if(state.kind===1) return name+'，支出 '+amount(exp);
+  if(state.kind===2) return name+'，收入 '+amount(inc);
+  return name+'，支出 '+amount(exp)+'，收入 '+amount(inc);
 }
 function conciseAmount(cents) {
   const value=cents/100;
@@ -78,7 +88,7 @@ function monthlyGrid(groups) {
     const exp=sum(rows),inc=sum(rows,'income');
     const current=date===today?'aria-current="date"':'';
     const attrs=`aria-pressed="${state.day===date}" ${current} ${date>today?'disabled':''}`;
-    const label=dateText(date)+(rows.length?`，支出 ${amount(exp)}，收入 ${amount(inc)}`:'，暂无记录');
+    const label=periodLabel(dateText(date),rows,exp,inc,date>today,'未到日期');
     return action('calendar:day:'+date,`<b>${i+1}</b>${calendarValue(exp||inc,!exp)}`,
       'cal-day'+(rows.length?' populated':''),label,attrs);
   });
@@ -94,7 +104,7 @@ function annualGrid(groups) {
       (exp?calendarValue(exp):'')+(inc?calendarValue(inc,true):''):'<span class="quiet">—</span>');
     const attrs=today.startsWith(month)?'aria-current="date"':month>today.slice(0,7)?'disabled':'';
     return action('calendar:month:'+month,contents,'cal-month',
-      label+(rows.length?`，支出 ${amount(exp)}，收入 ${amount(inc)}`:'，暂无记录'),attrs);
+      periodLabel(label,rows,exp,inc,month>today.slice(0,7),'未到月份'),attrs);
   });
   return `<div class="calendar-months">${cells.join('')}</div>`;
 }
@@ -116,7 +126,7 @@ function monthlyList(groups) {
   const rows=[...groups].map(([month,records])=>{
     const exp=sum(records),inc=sum(records,'income');
     const label=Number(month.slice(5))+'月';
-    const values=single?[records.length+' 笔',amount(exp||inc)]:[amount(exp),amount(inc),amount(inc-exp)];
+    const values=single?[records.length+' 笔',amount(exp||inc)]:[amount(exp),amount(inc),signedAmount(inc-exp)];
     if(values.some(n=>n.length>9)) vertical=true;
     return action('calendar:month:'+month,
       `<b>${label}</b>${values.map((value,i)=>`<span data-label="${labels[i+1]}" class="mono ${i===1&&state.kind!==1?'positive':''}">${value}</span>`).join('')}${icon('go',14)}`,

@@ -24,11 +24,8 @@
   --blue-top: #94afff;
   --blue-low: #647edf;
   --blue-ice: #ebf0ff;
-  --lilac: #8062b1;
-  --violet-ice: #f2edff;
   --danger: #bc473a;
   --rose: #ffede8;
-  --dark: #0e1921;
   --phone: #101719;
   --rim: #445254;
   --desk: #e4eeec;
@@ -36,6 +33,7 @@
   --desk-glow: #f5f8f4;
   --glass: rgb(255 255 255 / 68%);
   --sheen: rgb(255 255 255 / 26%);
+  --ledger-track: rgb(0 0 0 / 18%);
   --hairline: rgb(25 67 69 / 12%);
   --overlay: rgb(17 36 42 / 37%);
   --floating: rgb(26 45 49 / 94%);
@@ -75,7 +73,6 @@
   --title: 19px;
   --hero: 25px;
   --number: 29px;
-  --sum: 36px;
   --s1: 4px;
   --s2: 8px;
   --s3: 12px;

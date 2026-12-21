@@ -9,7 +9,7 @@
 .link {color:var(--brand); min-height:38px; font-size:var(--body); font-weight:600}
 .square {flex:none; width:42px; height:42px; border-radius:var(--r-btn)}
 .pad {padding:var(--inside)}
-.wrap,.line-text,.info-row,.dialog p,.balance,.ledger-cols b {overflow-wrap:anywhere}
+.wrap,.line-text,.info-row,.dialog p,.ledger-cols b {overflow-wrap:anywhere}
 .notice {background:var(--cream); color:var(--amber); padding:10px; border-radius:var(--r-btn); font-weight:500; font-size:var(--sub)}
 .seg {display:flex; gap:2px; width:100%; padding:var(--s1); background:var(--line); border-radius:var(--r-btn)}
 .seg button {font-weight:500; flex:1; min-height:35px; padding:0 1px; font-size:var(--sub); color:var(--muted); border-radius:var(--r-small)}

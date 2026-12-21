@@ -19,7 +19,6 @@ button:not(:disabled):active {filter:var(--pressed)}
 .green {--accent:var(--brand); --wash:var(--mint); --bar:var(--teal); --a:var(--teal-top); --b:var(--teal-low)}
 .orange {--accent:var(--amber); --wash:var(--cream); --bar:var(--honey); --a:var(--honey-top); --b:var(--honey-low)}
 .blue {--accent:var(--blue); --wash:var(--blue-ice); --bar:var(--blue-low); --a:var(--blue-top); --b:var(--blue-low)}
-.purple {--accent:var(--lilac); --wash:var(--violet-ice)}
 .neutral {--accent:var(--muted); --wash:var(--tint)}
 .red {--accent:var(--danger); --wash:var(--rose)}
 .device {width:390px; height:min(844px, 100dvh - 42px); position:relative; isolation:isolate; box-shadow:0 0 0 7px var(--phone),0 0 0 9px var(--rim),var(--shadow-phone); border-radius:42px; overflow:hidden; background:var(--paper)}

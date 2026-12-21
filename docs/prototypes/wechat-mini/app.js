@@ -13,12 +13,18 @@ function inspector() {
 }
 function render(reset=false) {
   const before=page.scrollTop;
+  const active=document.activeElement;
+  const keepFocus=!reset&&page.contains(active)?active.dataset.do:null;
   $('#screen').dataset.page=state.page;
   topBar();
   const pages={home,me,money:()=>moneyPage(),todos:()=>todoPage(),projects:()=>projectPage()};
   page.innerHTML=(!state.signedIn||state.view!=='normal')?fallback():pages[state.page]();
   renderDock();
   if(reset) page.focus({preventScroll:true});
+  else if(keepFocus) {
+    const target=Array.from(page.querySelectorAll('button[data-do]:not(:disabled)')).find(el=>el.dataset.do===keepFocus);
+    target?.focus({preventScroll:true});
+  }
   page.scrollTop=reset?0:before;
   inspector();
 }
@@ -82,7 +88,7 @@ function sync(message='同步完成') {
     if(beforeConflict) Object.assign(synced.records.find(r=>r.id==='b0'),beforeConflict);
     state.pending=0;
     state.last='09:42';
-    if(!state.conflict) state.scene='normal';
+    if(!state.conflict&&!['empty','long'].includes(state.scene)) state.scene='normal';
     render();
     if(message) toast(message);
   },420);
@@ -247,8 +253,8 @@ document.addEventListener('click',event=>{
   else if(!tools.contains(event.target)&&inspectorOpen) {inspectorOpen=false;inspector();}
 });
 layer.addEventListener('submit',e=>{ e.preventDefault(); submitForm(e.target); });
-layer.addEventListener('input',()=>{
-  dirty=true;
+layer.addEventListener('input',e=>{
+  if(e.target.closest('form')?.dataset.form!=='login') dirty=true;
   if($('.err',layer)) $('.err',layer).hidden=true;
 });
 layer.addEventListener('change',e=>{
@@ -258,7 +264,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape') {
     if(inspectorOpen) {inspectorOpen=false;inspector();}
     else if(layer.childElementCount) tryClose();
-    else if(!$('#dock').hidden) go('home');
+    else if(state.signedIn&&!['home','me'].includes(state.page)) go('home');
   }
   if(e.key==='Tab'&&layer.childElementCount&&!inspectorOpen) {
     const top=layer.lastElementChild;

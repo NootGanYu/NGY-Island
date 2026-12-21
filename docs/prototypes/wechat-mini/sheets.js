@@ -2,6 +2,7 @@
 
 let dirty=false, confirmFn, lastControl;
 function popup(title,body,form='',id='') {
+  clearTimeout(timerMsg);
   $('#toast').textContent='';
   if(!layer.firstElementChild) focusReturn=document.activeElement;
   $('#screen').inert=true;
@@ -25,6 +26,7 @@ function closeSheet() {
   focusReturn=null;
 }
 function confirmAction(title,detail,cta,fn) {
+  clearTimeout(timerMsg);
   $('#toast').textContent='';
   confirmFn=fn;
   lastControl=document.activeElement;
