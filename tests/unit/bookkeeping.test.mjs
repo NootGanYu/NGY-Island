@@ -24,6 +24,7 @@ import {
   shouldShowCollapsedBookkeeping,
   summarizeMonth,
   summarizeTodayAndMonth,
+  summarizeYear,
   updateRecord,
 } from "../../src/features/bookkeeping/model.ts";
 import {
@@ -345,4 +346,53 @@ test("datetime-local formatting, collapsed display visibility and cross-platform
     assert.equal(isSettingsCategorySupported("plugin:bookkeeping", capabilities), true);
     assert.equal(isCollapsedSlotSupported("bookkeeping", capabilities), true);
   }
+});
+
+test("summarizeYear buckets 12 months in one pass and matches summarizeMonth across boundaries", () => {
+  let state = createDefaultBookkeepingState();
+  const entries = [
+    { kind: "expense", amount: "99.99", category: "购物", time: new Date(2025, 11, 31, 23, 59, 59, 999).getTime() },
+    { kind: "expense", amount: "12.50", category: "交通", time: new Date(2026, 0, 1, 0, 0, 0, 0).getTime() },
+    { kind: "income", amount: "12000.00", category: "工资", time: new Date(2026, 4, 15, 9, 0, 0).getTime() },
+    { kind: "income", amount: "500.00", category: "理财", time: new Date(2026, 4, 20, 10, 0, 0).getTime() },
+    { kind: "income", amount: "500.00", category: "奖金", time: new Date(2026, 4, 21, 10, 0, 0).getTime() },
+    { kind: "expense", amount: "888.00", category: "餐饮", time: new Date(2025, 4, 15, 12, 0, 0).getTime() },
+    { kind: "expense", amount: "35.25", category: "餐饮", time: new Date(2026, 11, 10, 12, 0, 0).getTime() },
+    { kind: "income", amount: "200.00", category: "其他", time: new Date(2026, 11, 31, 23, 59, 59, 999).getTime() },
+    { kind: "expense", amount: "40.00", category: "餐饮", time: new Date(2027, 0, 1, 0, 0, 0, 0).getTime() },
+    { kind: "expense", amount: "29.00", category: "餐饮", time: new Date(2024, 1, 29, 18, 0, 0).getTime() },
+  ];
+  for (const item of entries) {
+    const res = addRecord(state, { kind: item.kind, amount: item.amount, category: item.category, note: "" }, item.time);
+    assert.equal(res.ok, true);
+    state = res.state;
+  }
+
+  for (const year of [2024, 2025, 2026, 2027, 2028]) {
+    const yearly = summarizeYear(state.records, year);
+    assert.equal(yearly.year, year);
+    assert.equal(yearly.months.length, 12);
+    let expectedExpense = 0;
+    let expectedIncome = 0;
+    let expectedCount = 0;
+    for (let month = 1; month <= 12; month += 1) {
+      const expected = summarizeMonth(state.records, { year, month });
+      assert.deepEqual(yearly.months[month - 1], expected);
+      expectedExpense += expected.expenseCents;
+      expectedIncome += expected.incomeCents;
+      expectedCount += expected.recordCount;
+    }
+    assert.equal(yearly.expenseCents, expectedExpense);
+    assert.equal(yearly.incomeCents, expectedIncome);
+    assert.equal(yearly.balanceCents, expectedIncome - expectedExpense);
+    assert.equal(yearly.recordCount, expectedCount);
+  }
+
+  const y2026 = summarizeYear(state.records, 2026);
+  assert.equal(y2026.months[4].expenseCents, 0);
+  assert.equal(y2026.months[4].incomeCents, 1300000);
+  assert.equal(y2026.months[4].recordCount, 3);
+  assert.deepEqual(y2026.months[4].incomeByCategory.map((c) => c.category), ["工资", "奖金", "理财"]);
+  assert.equal(summarizeYear(state.records, 2024).months[1].expenseCents, 2900);
+  assert.equal(summarizeYear(state.records, 2028).recordCount, 0);
 });

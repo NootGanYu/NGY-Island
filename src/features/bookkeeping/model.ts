@@ -10,6 +10,7 @@ import type {
   RecordDraft,
   RecordKind,
   TodayAndMonthSummary,
+  YearlySummary,
 } from "./types.ts";
 
 export const DEFAULT_EXPENSE_CATEGORIES: readonly string[] = [
@@ -215,6 +216,42 @@ export function summarizeMonth(records: readonly BookkeepingRecord[], target: Mo
     incomeByCategory: sortCategoryTotals(incomeMap),
     recordCount,
   };
+}
+
+/** Buckets a year's records into 12 ordered monthly summaries and yearly totals in a single pass. */
+export function summarizeYear(records: readonly BookkeepingRecord[], year: number): YearlySummary {
+  const yearStart = new Date(year, 0, 1).getTime();
+  const nextYearStart = new Date(year + 1, 0, 1).getTime();
+  const buckets = Array.from({ length: 12 }, () => ({
+    expenseCents: 0, incomeCents: 0, recordCount: 0,
+    expenseMap: new Map<string, number>(), incomeMap: new Map<string, number>(),
+  }));
+  for (const record of records) {
+    if (record.occurredAt < yearStart || record.occurredAt >= nextYearStart) continue;
+    const bucket = buckets[new Date(record.occurredAt).getMonth()];
+    bucket.recordCount += 1;
+    if (record.kind === "expense") {
+      bucket.expenseCents += record.amountCents;
+      bucket.expenseMap.set(record.category, (bucket.expenseMap.get(record.category) ?? 0) + record.amountCents);
+    } else {
+      bucket.incomeCents += record.amountCents;
+      bucket.incomeMap.set(record.category, (bucket.incomeMap.get(record.category) ?? 0) + record.amountCents);
+    }
+  }
+  let expenseCents = 0;
+  let incomeCents = 0;
+  let recordCount = 0;
+  const months: MonthlySummary[] = buckets.map((b) => {
+    expenseCents += b.expenseCents;
+    incomeCents += b.incomeCents;
+    recordCount += b.recordCount;
+    return {
+      expenseCents: b.expenseCents, incomeCents: b.incomeCents, balanceCents: b.incomeCents - b.expenseCents,
+      expenseByCategory: sortCategoryTotals(b.expenseMap), incomeByCategory: sortCategoryTotals(b.incomeMap),
+      recordCount: b.recordCount,
+    };
+  });
+  return { year, expenseCents, incomeCents, balanceCents: incomeCents - expenseCents, recordCount, months };
 }
 
 export function createRecordId(existing: readonly BookkeepingRecord[], now = Date.now()): string {

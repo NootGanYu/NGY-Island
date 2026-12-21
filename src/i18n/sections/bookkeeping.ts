@@ -22,7 +22,18 @@ export type BookkeepingText = {
   addRecord: string;
   description: string;
   emptyDay: string;
+  emptyMonth: string;
   calendarHint: string;
+  yearHint: string;
+  monthView: string;
+  yearView: string;
+  thisYear: string;
+  yearExpense: string;
+  yearIncome: string;
+  viewDetails: string;
+  prevYear: string;
+  nextYear: string;
+  yearLabel: (year: number) => string;
   recentRecords: string;
   noRecords: string;
   noCategoriesHint: string;
@@ -91,7 +102,18 @@ export const zhCN: BookkeepingText = {
   addRecord: "记一笔",
   description: "描述（选填）",
   emptyDay: "当天暂无记录",
+  emptyMonth: "该月暂无记录",
   calendarHint: "悬停查看，点击固定日期",
+  yearHint: "悬停查看，点击固定，双击进入该月",
+  monthView: "月",
+  yearView: "年",
+  thisYear: "今年",
+  yearExpense: "本年支出",
+  yearIncome: "本年收入",
+  viewDetails: "明细",
+  prevYear: "上一年",
+  nextYear: "下一年",
+  yearLabel: (year) => `${year}年`,
   recentRecords: "最近记录",
   noRecords: "还没有记账记录",
   noCategoriesHint: "当前类型暂无分类，请先到设置页添加分类",
@@ -160,7 +182,18 @@ export const en: BookkeepingText = {
   addRecord: "Record",
   description: "Description (optional)",
   emptyDay: "No records for this day",
+  emptyMonth: "No records for this month",
   calendarHint: "Hover to preview, click to pin",
+  yearHint: "Hover to preview, click to pin, double-click to open",
+  monthView: "Month",
+  yearView: "Year",
+  thisYear: "This year",
+  yearExpense: "Yearly expense",
+  yearIncome: "Yearly income",
+  viewDetails: "Details",
+  prevYear: "Previous year",
+  nextYear: "Next year",
+  yearLabel: (year) => `${year}`,
   recentRecords: "Recent records",
   noRecords: "No records yet",
   noCategoriesHint: "No categories for this type. Add one in Settings first.",
@@ -229,7 +262,18 @@ export const es: BookkeepingText = {
   addRecord: "Registrar",
   description: "Descripción (opcional)",
   emptyDay: "Sin registros este día",
+  emptyMonth: "Sin registros este mes",
   calendarHint: "Pasa el cursor para ver y haz clic para fijar",
+  yearHint: "Pasa para ver, clic para fijar, doble clic para abrir",
+  monthView: "Mes",
+  yearView: "Año",
+  thisYear: "Este año",
+  yearExpense: "Gasto anual",
+  yearIncome: "Ingreso anual",
+  viewDetails: "Detalles",
+  prevYear: "Año anterior",
+  nextYear: "Año siguiente",
+  yearLabel: (year) => `${year}`,
   recentRecords: "Registros recientes",
   noRecords: "Aún no hay registros",
   noCategoriesHint: "No hay categorías para este tipo. Añade una en Ajustes.",
@@ -298,7 +342,18 @@ export const ja: BookkeepingText = {
   addRecord: "記録する",
   description: "説明（任意）",
   emptyDay: "この日の記録はありません",
+  emptyMonth: "この月の記録はありません",
   calendarHint: "カーソルを合わせて確認、クリックで固定",
+  yearHint: "ホバーで確認、クリックで固定、ダブルクリックで開く",
+  monthView: "月",
+  yearView: "年",
+  thisYear: "今年",
+  yearExpense: "今年の支出",
+  yearIncome: "今年の収入",
+  viewDetails: "詳細",
+  prevYear: "前年",
+  nextYear: "翌年",
+  yearLabel: (year) => `${year}年`,
   recentRecords: "最近の記録",
   noRecords: "まだ記録がありません",
   noCategoriesHint: "この種別にカテゴリがありません。設定画面で追加してください。",
@@ -367,7 +422,18 @@ export const ko: BookkeepingText = {
   addRecord: "기록하기",
   description: "설명 (선택)",
   emptyDay: "이 날의 기록이 없습니다",
+  emptyMonth: "이 달의 기록이 없습니다",
   calendarHint: "마우스를 올려 확인하고 클릭해 고정하세요",
+  yearHint: "올려서 보기, 클릭으로 고정, 더블클릭으로 열기",
+  monthView: "월",
+  yearView: "년",
+  thisYear: "올해",
+  yearExpense: "올해 지출",
+  yearIncome: "올해 수입",
+  viewDetails: "상세",
+  prevYear: "이전 연도",
+  nextYear: "다음 연도",
+  yearLabel: (year) => `${year}년`,
   recentRecords: "최근 기록",
   noRecords: "아직 기록이 없습니다",
   noCategoriesHint: "이 유형에 카테고리가 없습니다. 설정에서 먼저 추가하세요.",
