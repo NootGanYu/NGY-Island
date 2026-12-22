@@ -1,0 +1,137 @@
+/* Design tokens aligned with src/styles/tokens.css (NGY-Island). */
+:root {
+  --font-system: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+  --font-ui: var(--font-system);
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Radii & Spacing */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-island-collapsed: 20px;
+  --radius-island-expanded: 28px;
+  --radius-pill: 999px;
+
+  --space-1: 4px;
+  --space-2: 6px;
+  --space-3: 8px;
+  --space-4: 10px;
+  --space-5: 12px;
+  --space-6: 16px;
+  --space-7: 20px;
+
+  /* Type scale */
+  --text-2xs: 10px;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 18px;
+
+  /* Brand accent for 店管家 (warm amber/storefront orange paired with host semantic hues) */
+  --dgj-accent: #f59e0b;
+  --dgj-accent-soft: rgba(245, 158, 11, 0.16);
+  --dgj-accent-border: rgba(245, 158, 11, 0.34);
+  --dgj-accent-text: #fbbf24;
+}
+
+/* Dark theme (default, matching NGY-Island [data-tone="dark"]) */
+:root,
+[data-theme="dark"] {
+  --ink-rgb: 248, 246, 240;
+  --overlay-rgb: 255, 255, 255;
+
+  --bg-desk: radial-gradient(1200px 520px at 50% -60px, #1e2433 0%, #101319 52%, #0a0c10 100%);
+  --bg-desk-grid: rgba(255, 255, 255, 0.03);
+  --bg-island: #0d0e11;
+  --bg-island-elevated: rgba(255, 255, 255, 0.055);
+  --bg-island-hover: rgba(255, 255, 255, 0.09);
+  --bg-island-active: rgba(255, 255, 255, 0.13);
+  --bg-window: #17191d;
+  --bg-window-sidebar: #111317;
+  --bg-card: rgba(255, 255, 255, 0.04);
+  --bg-card-hover: rgba(255, 255, 255, 0.07);
+  --bg-popover: #22252c;
+  --bg-backdrop: rgba(0, 0, 0, 0.56);
+
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-default: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.2);
+
+  --text-1: rgba(248, 246, 240, 0.96);
+  --text-2: rgba(248, 246, 240, 0.68);
+  --text-3: rgba(248, 246, 240, 0.52);
+  --text-placeholder: rgba(248, 246, 240, 0.4);
+
+  --color-inverse: #ffffff;
+  --color-inverse-ink: #101013;
+
+  --color-accent: #74d6ff;
+  --color-info: #60a5fa;
+  --color-info-soft: rgba(96, 165, 250, 0.15);
+  --color-success: #34c759;
+  --color-success-soft: rgba(52, 199, 89, 0.15);
+  --color-warning: #ffd166;
+  --color-warning-soft: rgba(255, 209, 102, 0.16);
+  --color-danger: #ff5c6c;
+  --color-danger-soft: rgba(255, 92, 108, 0.16);
+  --color-error-text: #ff9aa9;
+
+  --shadow-island: 0 22px 60px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --shadow-window: 0 20px 56px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 255, 255, 0.07);
+  --shadow-float: 0 14px 36px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+/* Light theme (separately tuned, not inverted) */
+[data-theme="light"] {
+  --ink-rgb: 23, 25, 30;
+  --overlay-rgb: 0, 0, 0;
+
+  --bg-desk: radial-gradient(1200px 520px at 50% -60px, #ffffff 0%, #eef1f6 58%, #e4e8f0 100%);
+  --bg-desk-grid: rgba(15, 23, 42, 0.035);
+  --bg-island: #f7f8fa;
+  --bg-island-elevated: rgba(15, 23, 42, 0.045);
+  --bg-island-hover: rgba(15, 23, 42, 0.075);
+  --bg-island-active: rgba(15, 23, 42, 0.11);
+  --bg-window: #f4f5f8;
+  --bg-window-sidebar: #eaecf1;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f9fafb;
+  --bg-popover: #ffffff;
+  --bg-backdrop: rgba(15, 23, 42, 0.34);
+
+  --border-subtle: rgba(15, 23, 42, 0.08);
+  --border-default: rgba(15, 23, 42, 0.13);
+  --border-strong: rgba(15, 23, 42, 0.22);
+
+  --text-1: rgba(23, 25, 30, 0.94);
+  --text-2: rgba(23, 25, 30, 0.66);
+  --text-3: rgba(23, 25, 30, 0.5);
+  --text-placeholder: rgba(23, 25, 30, 0.38);
+
+  --color-inverse: #14171d;
+  --color-inverse-ink: #ffffff;
+
+  --dgj-accent: #d97706;
+  --dgj-accent-soft: rgba(217, 119, 6, 0.12);
+  --dgj-accent-border: rgba(217, 119, 6, 0.3);
+  --dgj-accent-text: #b45309;
+
+  --color-accent: #0284c7;
+  --color-info: #2563eb;
+  --color-info-soft: rgba(37, 99, 235, 0.1);
+  --color-success: #15803d;
+  --color-success-soft: rgba(21, 128, 61, 0.1);
+  --color-warning: #b45309;
+  --color-warning-soft: rgba(180, 83, 9, 0.11);
+  --color-danger: #dc2626;
+  --color-danger-soft: rgba(220, 38, 38, 0.1);
+  --color-error-text: #b91c1c;
+
+  --shadow-island: 0 20px 50px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(15, 23, 42, 0.08);
+  --shadow-window: 0 18px 46px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(15, 23, 42, 0.07);
+  --shadow-float: 0 14px 34px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(15, 23, 42, 0.09);
+}

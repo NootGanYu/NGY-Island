@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>店管家 · 灵动岛插件交互原型</title>
+  <link rel="stylesheet" href="./tokens.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="desk-shell">
+    <!-- Top Dynamic Island stage -->
+    <section class="island-stage" aria-label="灵动岛舞台预览">
+      <div id="island-root" class="island-notch is-expanded"></div>
+      <div id="stage-hint" class="stage-hint"></div>
+    </section>
+
+    <!-- Detached Settings Window preview -->
+    <section id="settings-root" class="settings-window" aria-label="设置窗口预览"></section>
+  </div>
+
+  <!-- Modal / Toast / Prototype Inspector -->
+  <div id="modal-root"></div>
+  <div id="toast-root"></div>
+  <div id="inspector-root"></div>
+
+  <script src="./mock-data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
