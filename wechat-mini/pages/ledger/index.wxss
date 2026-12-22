@@ -42,3 +42,7 @@
 .stacked .entries { display: block; padding: 18rpx; }
 .stacked .entry { display: flex; justify-content: space-between; }
 .money-input { font-size: 38rpx; font-weight: 600; }
+.ledger-cat-scroll { width: 100%; white-space: nowrap; margin-bottom: 24rpx; }
+.ledger-cat-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.ledger-cat-pill { display: inline-block; margin-right: 14rpx; vertical-align: middle; }
+.ledger-cat-pill:last-child { margin-right: 0; }

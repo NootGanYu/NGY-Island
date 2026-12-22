@@ -101,10 +101,10 @@
     </view>
     <input class="input-box money-input" type="digit" placeholder="金额（元）" value="{{formAmount}}" bindinput="onFormAmount"/>
     <view wx:if="{{!activeCategories.length}}" class="notice">请先在电脑上设置分类并同步</view>
-    <view class="pill-row">
-      <view wx:for="{{activeCategories}}" wx:key="*this" class="pill {{formCategory === item ? 'pill-active' : ''}}"
+    <scroll-view wx:if="{{activeCategories.length}}" scroll-x="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}" class="ledger-cat-scroll">
+      <view wx:for="{{activeCategories}}" wx:key="*this" class="pill ledger-cat-pill {{formCategory === item ? 'pill-active' : ''}}"
         data-category="{{item}}" bindtap="onFormCategory">{{item}}</view>
-    </view>
+    </scroll-view>
     <view class="row picker-row">
       <picker class="grow" mode="date" end="{{today}}" value="{{formDate}}" bindchange="onFormDate">
         <view class="row input-box"><image class="icon" src="/assets/calendar.svg"/>{{formDate}}</view>
