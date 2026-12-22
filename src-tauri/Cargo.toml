@@ -1,6 +1,6 @@
 [package]
 name = "ngy-island"
-version = "3.7.0"
+version = "1.0.0"
 description = "A compact floating island shell for Windows."
 authors = ["you"]
 edition = "2021"

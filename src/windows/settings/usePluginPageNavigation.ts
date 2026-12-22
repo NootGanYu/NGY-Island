@@ -14,15 +14,21 @@ export function useAvailableCategory(
   category: SettingsCategory,
   placed: readonly PlacedPlugin[],
   setCategory: (category: SettingsCategory) => void,
+  hiddenCategories?: ReadonlySet<SettingsCategory>,
 ): SettingsCategory {
   const capabilities = usePlatformCapabilities();
   const supported = isSettingsCategorySupported(category, capabilities);
-  const available = supported && (!isPluginPage(category) || standalonePages(placed).some((plugin) => plugin.category === category));
+  const hidden = hiddenCategories?.has(category) === true
+    || (category === "agentConnect" && hiddenCategories?.has("agents") === true);
+  const available = supported && !hidden
+    && (!isPluginPage(category) || standalonePages(placed).some((plugin) => plugin.category === category));
   const shown = useRef<SettingsCategory | null>(null);
   useEffect(() => {
     if (available) shown.current = category;
-    else if (!supported || shown.current === category || isNativePluginPage(category)) setCategory(supported ? "plugins" : "general");
-  }, [available, supported, category, setCategory]);
+    else if (!supported || hidden || shown.current === category || isNativePluginPage(category)) {
+      setCategory(supported ? "plugins" : "general");
+    }
+  }, [available, supported, hidden, category, setCategory]);
   return available ? category : (supported ? "plugins" : "general");
 }
 

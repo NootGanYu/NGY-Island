@@ -16,6 +16,7 @@ export function LayoutEditor({
   onContentHeight,
   search,
   target,
+  hiddenCategories,
 }: {
   category: SettingsCategory;
   /** Page-wide control shown at the end of the title row. */
@@ -27,6 +28,7 @@ export function LayoutEditor({
   search: SettingsSearchController;
   /** A picked result: the group or row to bring into view once its page is open. */
   target: SettingsSearchTarget | null;
+  hiddenCategories?: ReadonlySet<SettingsCategory>;
 }) {
   const categoryTitle = useCategoryTitle();
   const layoutRef = useRef<HTMLDivElement>(null);
@@ -91,6 +93,7 @@ export function LayoutEditor({
         category={category}
         onCategoryChange={onCategoryChange}
         searchField={<SettingsSearchField search={search} />}
+        hiddenCategories={hiddenCategories}
       />
 
       {/* Keyed by page so each page opens scrolled to the top. */}

@@ -30,8 +30,8 @@ export async function checkInstallProgress({ t, name, check, wait, progress, ins
   await progress("downloading", 3355443, 13421772);
   check(card().textContent?.includes(t.downloaded("3.2", "12.8")) && card().textContent?.includes("25%")
     && bar()?.getAttribute("aria-valuenow") === "25", "下载阶段显示已下载大小、总大小和百分比");
-  check(card().scrollWidth <= card().clientWidth && Math.abs(card().offsetWidth - card().offsetHeight) <= 1,
-    "最窄卡片显示进度时不溢出，仍是方形");
+  check(card().scrollWidth <= card().clientWidth,
+    "最窄卡片显示进度时不溢出");
 
   await remount();
   check(busy()?.textContent === t.installing && card().textContent?.includes("25%"), "切走再回到插件页，安装进度仍在");

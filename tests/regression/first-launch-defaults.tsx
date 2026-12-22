@@ -44,7 +44,7 @@ try {
   check(loadSettings().agentQuotaSources.join() === "claudeCode,codex,dsh,antigravity", "Claude, Codex, DSH and Antigravity quota rings start on");
   check(!values.has("fly-island-native-plugins") && !values.has("fly-island-native-plugins-disabled"),
     "no optional market plugins are installed on first launch");
-  check(values.get("fly-island-settings-legacy-ui") === "true", "classic settings open by default");
+  check(!values.has("fly-island-settings-legacy-ui"), "default colored settings icons are kept");
 
   values.set("fly-island-settings", '{"todoTimerEnabled":false}');
   values.set("fly-island-wechat-message-preview-enabled", "true");

@@ -7,7 +7,7 @@ import { loadSigningEnvironment } from "./release-signing.mjs";
 import { assertCleanWorktree, checkReleaseGate } from "./release-gate.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
-const REPO = "flyl1u/fly-island";
+const REPO = "NootGanYu/NGY-Island";
 const TAG = "plugins-channel";
 const BASE_URL = `https://github.com/${REPO}/releases/download/${TAG}`;
 const OUTPUT = join(ROOT, "artifacts", "plugins");

@@ -24,7 +24,7 @@ function fixture({ currentBranch = "main", dirty = "", head = sha, upstream = sh
       if (args[0] === "rev-parse") return `${args.at(-1) === "HEAD" ? head : upstream}\n`;
     }
     if (command === "gh") {
-      assert.deepEqual(args, ["api", `repos/flyl1u/fly-island/commits/${head}/check-runs?check_name=check&filter=latest&per_page=100`,
+      assert.deepEqual(args, ["api", `repos/NootGanYu/NGY-Island/commits/${head}/check-runs?check_name=check&filter=latest&per_page=100`,
         "--hostname", "github.com", "--paginate", "--slurp"]);
       if (ghError) throw new Error(ghError);
       return response;

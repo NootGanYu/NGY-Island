@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 
-const REPO = "flyl1u/fly-island";
+const REPO = "NootGanYu/NGY-Island";
 
 function runCommand(command, args, cwd) {
   const result = spawnSync(command, args, {

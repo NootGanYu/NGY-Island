@@ -148,8 +148,8 @@ try {
     && element("[data-category='agentConnect']").textContent === "接入 AI 工具"
     && items().every((item) => Boolean(item.querySelector(":scope > svg")) && !item.querySelector(".settings-category-icon"))
     && items().every((item) => item.dataset.category === "plugins" || !item.querySelector(":scope > svg.lucide-puzzle"))
-    && Boolean(host.querySelector(".settings-sidebar__item--link > svg:not(.settings-sidebar__external)")),
-    "Enabling classic icons writes storage and renders dedicated SVG line icons across base, plugin and author entries");
+    && !host.querySelector(".settings-sidebar__item--link"),
+    "Enabling classic icons writes storage, renders dedicated SVG line icons, and keeps the author link hidden");
 
   await act(async () => { saveLegacySettingsUi(false); });
   check(localStorage.getItem(LEGACY_SETTINGS_UI_KEY) === "false" && !host.querySelector(".settings-sidebar--legacy")

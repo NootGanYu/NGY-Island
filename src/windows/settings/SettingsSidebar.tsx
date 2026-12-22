@@ -1,9 +1,4 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { ArrowUpRight, UserRound } from "lucide-react";
-import { isTauri } from "@tauri-apps/api/core";
-import { openUrl } from "@tauri-apps/plugin-opener";
-import { PROJECT_AUTHOR_URL } from "../../features/updater/projectLinks";
-import { useCommunityInvite } from "../../features/updater/useCommunityInvite";
 import { standalonePages } from "../../features/plugins/placement.ts";
 import { pluginLineIcon } from "../../features/plugins/pluginLineIcons";
 import { usePlacedPlugins } from "../../features/plugins/usePlacedPlugins";
@@ -18,18 +13,20 @@ import "./SettingsSidebar.css";
 
 /**
  * The settings page list: icon and name per page, the groups set apart by a gap rather than
- * headings. Plugins and About follow the AI Agent pages, and under About is a link to the
- * author's site rather than a page.
+ * headings. Plugins and About follow the AI Agent pages.
  */
 export function SettingsSidebar({
   category,
   onCategoryChange,
   searchField,
+  hiddenCategories,
 }: {
   category: SettingsCategory;
   onCategoryChange: (category: SettingsCategory) => void;
   /** The search field above the page list, when the host offers settings search. */
   searchField?: ReactNode;
+  /** Categories bound to disabled built-in plugins/features, hidden until re-enabled in Plugins. */
+  hiddenCategories?: ReadonlySet<SettingsCategory>;
 }) {
   const t = useTranslation();
   const text = t.settings.categories;
@@ -38,10 +35,12 @@ export function SettingsSidebar({
   const capabilities = usePlatformCapabilities();
   // Plugins with a page of their own follow at the end of Features, as their catalog entry declares.
   const pluginPages = standalonePages(usePlacedPlugins());
-  const groups = settingsGroups(pluginPages.map((plugin) => plugin.category as SettingsCategory), capabilities);
+  const groups = settingsGroups(
+    pluginPages.map((plugin) => plugin.category as SettingsCategory),
+    capabilities,
+    hiddenCategories,
+  );
   const listRef = useRef<HTMLDivElement>(null);
-  // About keeps a red dot until the community group on it has been opened.
-  const community = useCommunityInvite();
   // The list can outgrow a short window or the island; keep the open page in sight.
   useEffect(() => {
     listRef.current?.querySelector(".settings-sidebar__item--active")?.scrollIntoView({ block: "nearest" });
@@ -59,18 +58,13 @@ export function SettingsSidebar({
           type="button"
           aria-current={isActive ? "page" : undefined}
           data-category={entry}
-          onClick={() => {
-            // One click on the dot clears it for good (用户要求 2026-11-18).
-            if (entry === "about" && community.pending) community.markSeen();
-            onCategoryChange(entry);
-          }}
+          onClick={() => onCategoryChange(entry)}
         >
           {legacy ? <LegacyIcon size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
             : (plugin || !hasSettingsIcon(entry)
             ? <SettingsCategoryIcon plugin={{ id: plugin?.id ?? entry, panelIcon: plugin?.external?.manifest.panel?.icon }} />
             : <SettingsCategoryIcon name={entry} />)}
           <span>{label}</span>
-          {entry === "about" && community.pending && <span className="settings-sidebar__dot" role="img" aria-label={t.settings.project.communityNew} />}
         </button>
       </li>
     );
@@ -88,27 +82,7 @@ export function SettingsSidebar({
           >
             <ul>
               {group.categories.map(item)}
-              {legacy && group.label === "agents" && item("agentConnect")}
-              {group.label === null && (
-                // 不是设置页：地址填好后用系统浏览器打开作者的网站；未填写时保留这一行。
-                <li>
-                  <a className="settings-sidebar__item settings-sidebar__item--link" href={PROJECT_AUTHOR_URL || undefined}
-                    aria-disabled={PROJECT_AUTHOR_URL ? undefined : true}
-                    {...(PROJECT_AUTHOR_URL ? { target: "_blank", rel: "noreferrer" } : {})}
-                    onClick={(event) => {
-                      if (!PROJECT_AUTHOR_URL) { event.preventDefault(); return; }
-                      if (!isTauri()) return;
-                      event.preventDefault();
-                      void openUrl(PROJECT_AUTHOR_URL).catch((error) => console.error("Failed to open the author's site", error));
-                    }}>
-                    {legacy
-                      ? <UserRound size={16} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
-                      : <SettingsCategoryIcon name="author" />}
-                    <span>{t.settings.project.author}</span>
-                    <ArrowUpRight className="settings-sidebar__external" size={13} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
-                  </a>
-                </li>
-              )}
+              {legacy && group.label === "agents" && !hiddenCategories?.has("agents") && item("agentConnect")}
             </ul>
           </section>
         ))}

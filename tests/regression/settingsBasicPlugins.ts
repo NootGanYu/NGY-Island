@@ -26,14 +26,21 @@ export async function checkBasicPlugins(
   check(labels.length === BASIC_PLUGIN_IDS.length && labels.every((label) => card(label)), "All ten basic plugins have real market cards");
   check(card().classList.contains("plugin-card--installed"), "Basic todo starts with the original module state");
   await click(market.enableNamed(categories.todos));
-  check(!enabled() && stored().includes("base-todo") && card().classList.contains("plugin-card--disabled"),
-    "Pausing a basic plugin hides its module but retains the installation");
+  check(!enabled() && stored().includes("base-todo") && card().classList.contains("plugin-card--disabled")
+    && !document.querySelector("[data-category=todos]") && !card().querySelector(`[aria-label="${market.openSettingsNamed(categories.todos)}"]`),
+    "Pausing a basic plugin hides its sidebar entry and settings button while retaining the installation");
+  await click(market.enableNamed(categories.todos));
+  check(enabled() && Boolean(document.querySelector("[data-category=todos]"))
+    && Boolean(card().querySelector(`[aria-label="${market.openSettingsNamed(categories.todos)}"]`)),
+    "Re-enabling a basic plugin restores its sidebar entry and settings button");
   await click(market.openSettingsNamed(categories.todos));
   const toggle = document.querySelector<HTMLInputElement>(".editor-panel input[role=switch]")!;
-  check(document.querySelector("[data-category=todos][aria-current=page]") && !toggle.checked, "Card opens the real disabled todo settings");
+  check(document.querySelector("[data-category=todos][aria-current=page]") && toggle.checked, "Card opens the enabled todo settings");
   await act(async () => toggle.click());
-  await open("plugins");
-  check(enabled() && !card().classList.contains("plugin-card--disabled"), "Module switch also updates the card");
+  check(!enabled() && !document.querySelector("[data-category=todos]") && document.querySelector("[data-category=plugins][aria-current=page]"),
+    "Turning off a basic module from its page hides its sidebar entry and falls back to Plugins");
+  await click(market.enableNamed(categories.todos));
+  check(enabled() && !card().classList.contains("plugin-card--disabled"), "Plugin switch re-enables the module and updates the card");
   await click(market.uninstallNamed(categories.todos));
   check(!enabled() && !stored().includes("base-todo") && !card().querySelector("[role=switch]"),
     "Uninstall disables the feature and drops its installed marker");

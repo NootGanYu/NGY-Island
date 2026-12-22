@@ -123,7 +123,14 @@ mod tests {
             .expect("plugins.updater must deserialize or the app aborts at startup");
 
         assert_eq!(parsed.pubkey, "");
-        assert!(parsed.endpoints.is_empty());
+        assert_eq!(
+            parsed.endpoints.iter().map(|url| url.as_str()).collect::<Vec<_>>(),
+            vec![
+                "https://github.com/NootGanYu/NGY-Island/releases/latest/download/latest.json",
+                "https://ghfast.top/https://github.com/NootGanYu/NGY-Island/releases/latest/download/latest.json",
+                "https://gh-proxy.com/https://github.com/NootGanYu/NGY-Island/releases/latest/download/latest.json",
+            ]
+        );
     }
 
     #[test]

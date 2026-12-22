@@ -99,7 +99,15 @@ mod tests {
         assert_eq!(env!("CARGO_PKG_NAME"), "ngy-island");
         assert_eq!(config["productName"], env!("CARGO_PKG_NAME"));
         assert_eq!(config["identifier"], IDENTIFIER);
-        assert_eq!(config["plugins"]["updater"]["endpoints"], serde_json::json!([]));
+        let endpoints = config["plugins"]["updater"]["endpoints"]
+            .as_array()
+            .expect("updater endpoints array");
+        assert!(!endpoints.is_empty());
+        assert!(endpoints.iter().all(|url| {
+            url.as_str().is_some_and(|value| {
+                value.contains("NootGanYu/NGY-Island/releases/") && !value.contains("flyl1u/fly-island")
+            })
+        }));
         assert!(!contains_managed_hook_signature("fly-island-agent-status.ps1"));
         assert!(contains_managed_hook_signature("ngy-island-agent-status.ps1"));
     }

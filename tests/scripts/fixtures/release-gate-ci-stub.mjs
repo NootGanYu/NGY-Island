@@ -12,7 +12,7 @@ childProcess.spawnSync = (command, args, options) => {
   if (command === "gh" && args[0] === "api") {
     const scenario = process.env.RELEASE_GATE_TEST_CI;
     assert.ok(["pending", "success"].includes(scenario), `Unexpected CI query: ${scenario}`);
-    const match = args[1].match(/^repos\/flyl1u\/fly-island\/commits\/([a-f0-9]{40})\/check-runs\?/);
+    const match = args[1].match(/^repos\/NootGanYu\/NGY-Island\/commits\/([a-f0-9]{40})\/check-runs\?/);
     assert.ok(match, "Expected check-runs query for the fixture commit");
     const check = { name: "check", head_sha: match[1], app: { slug: "github-actions" },
       status: scenario === "success" ? "completed" : "in_progress", conclusion: scenario === "success" ? "success" : null };

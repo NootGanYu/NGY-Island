@@ -2,9 +2,7 @@ import { Star } from "lucide-react";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
 import { useTranslation } from "../../i18n";
 import markUrl from "../../../src-tauri/icons/mark.svg";
-import { CommunityGroup } from "./CommunityGroup";
 import { ProjectLink } from "./ProjectLink";
-import { SupportAuthor } from "./SupportAuthor";
 import { PROJECT_REPO_URL, PROJECT_VERSION } from "./projectLinks";
 import "./ProjectSettingsSection.css";
 
@@ -30,17 +28,14 @@ export function ProjectIdentitySection() {
 }
 
 /**
- * Settings → About → one group of three rows: the community group (where questions and problems
- * go now), starring the project, and tipping the author. Updates have their own group above
- * (UpdateSettingsSection), the changelog below lists the current repository's releases, and the
- * author's site is a link in the sidebar, under About.
+ * Settings → About → project link row: starring the project on GitHub. Community group and
+ * tipping rows are hidden for now while keeping their components for future restoration.
  */
 export function ProjectLinksSection() {
   const text = useTranslation().settings.project;
 
   return (
     <SettingsGroup>
-      <CommunityGroup />
       <ProjectLink
         href={PROJECT_REPO_URL}
         tone="star"
@@ -48,7 +43,6 @@ export function ProjectLinksSection() {
         hint={text.starHint}
         icon={<Star className="project-link__icon" size={18} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />}
       />
-      <SupportAuthor />
     </SettingsGroup>
   );
 }

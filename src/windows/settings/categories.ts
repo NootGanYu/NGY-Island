@@ -40,16 +40,17 @@ export const SETTINGS_GROUPS: readonly { label: SettingsGroup | null; categories
   { label: null, categories: ["plugins", "about"] },
 ];
 
-/** The sidebar groups, with the installed plugin pages at the end of Features. */
+/** The sidebar groups, with installed plugin pages at the end of Features and disabled entries hidden. */
 export function settingsGroups(
   pluginCategories: readonly SettingsCategory[] = [],
   capabilities: PlatformCapabilities = getPlatformCapabilities(),
+  hiddenCategories?: ReadonlySet<SettingsCategory>,
 ) {
   return SETTINGS_GROUPS.map((group) => {
     const categories = (group.label === "features"
       ? [...group.categories, ...pluginCategories]
       : group.categories
-    ).filter((category) => isSettingsCategorySupported(category, capabilities));
+    ).filter((category) => isSettingsCategorySupported(category, capabilities) && !hiddenCategories?.has(category));
     return { ...group, categories };
   }).filter((group) => group.categories.length > 0);
 }

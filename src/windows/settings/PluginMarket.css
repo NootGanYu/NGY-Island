@@ -20,33 +20,31 @@
 .plugin-market__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(184px, 100%), 1fr));
-  gap: var(--space-lg);
+  gap: var(--space-md);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* Square tiles; the brand colour only shows as a faint glow behind the icon. */
+/* Compact tiles sized to their content; the brand colour shows as a faint glow behind the icon. */
 .plugin-card {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
-  aspect-ratio: 1;
+  gap: var(--space-sm);
   min-width: 0;
-  min-height: 168px;
-  padding: var(--space-xl);
+  padding: var(--space-lg) var(--space-xl);
   --plugin-card-glow: color-mix(in srgb, var(--plugin-accent) 16%, transparent);
   background:
-    radial-gradient(120px 96px at 34px 30px, var(--plugin-card-glow), transparent 72%),
+    radial-gradient(104px 80px at 28px 24px, var(--plugin-card-glow), transparent 72%),
     var(--color-white-a04);
   border: 1px solid var(--color-white-a06);
-  border-radius: var(--corner-2xl);
+  border-radius: var(--corner-xl);
   corner-shape: var(--corner-shape);
   transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
 }
 
-.plugin-card--with-error { aspect-ratio: auto; }
+.plugin-card--with-error { min-height: 0; }
 
 .plugin-market__updates,
 .plugin-card__update {
@@ -168,7 +166,7 @@
 .plugin-card__top {
   display: flex;
   align-items: center;
-  gap: var(--space-lg);
+  gap: var(--space-md);
   min-width: 0;
 }
 
@@ -178,10 +176,10 @@
 }
 
 .plugin-card__tile {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--corner-lg);
-  box-shadow: 0 0 0 1px var(--color-white-a08), 0 6px 16px rgba(0, 0, 0, 0.22);
+  width: 36px;
+  height: 36px;
+  border-radius: var(--corner-md);
+  box-shadow: 0 0 0 1px var(--color-white-a08), 0 4px 12px rgba(0, 0, 0, 0.2);
 }
 
 .plugin-card__check {
@@ -279,6 +277,7 @@
   justify-content: space-between;
   gap: var(--space-sm);
   margin-top: auto;
+  padding-top: var(--space-xs);
 }
 
 .plugin-card__action {
@@ -353,14 +352,14 @@
   opacity: 1;
 }
 
-/* Fly Island 3.3 card geometry goes with the classic sidebar. */
+/* Classic sidebar keeps compact card spacing as well. */
 .plugin-market--classic .plugin-market__grid {
   grid-template-columns: repeat(auto-fill, minmax(min(168px, 100%), 1fr));
 }
 
 .plugin-market--classic .plugin-card {
-  gap: var(--space-lg);
-  padding: var(--space-2xl);
+  gap: var(--space-sm);
+  padding: var(--space-lg) var(--space-xl);
 }
 
 .plugin-market__empty {

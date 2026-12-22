@@ -47,13 +47,15 @@ function basicCardLabels(id: BasicPluginId, t: Translations): { name: string; de
 }
 
 /** Use each module's real controller. A second enable flag would drift from the original settings pages. */
-export function BasicPluginCards({ settings, onSettingsChange, qq, wechat, onOpen, searchQuery = "" }: {
+export function BasicPluginCards({ settings, onSettingsChange, qq, wechat, onOpen, searchQuery = "", group = "all" }: {
   settings: IslandSettings;
   onSettingsChange: (next: IslandSettings) => void;
   qq: QQNotificationsController;
   wechat: WeChatRemindersController;
   onOpen: (page: StaticSettingsCategory) => void;
   searchQuery?: string;
+  /** Splits non-agent base modules to the front and AI Tools to the agent tier at the end. */
+  group?: "all" | "basic" | "agents";
 }) {
   const t = useTranslation();
   const capabilities = usePlatformCapabilities();
@@ -81,7 +83,13 @@ export function BasicPluginCards({ settings, onSettingsChange, qq, wechat, onOpe
     "base-agents": { ...basicCardLabels("base-agents", t), page: "agents", ...bind("agentStatusEnabled") },
   };
 
-  return BASIC_PLUGIN_IDS.filter((id) => isBasicPluginSupported(id, capabilities) && matchesPluginCardQuery({
+  const groupIds = group === "basic"
+    ? BASIC_PLUGIN_IDS.filter((id) => id !== "base-agents")
+    : group === "agents"
+      ? BASIC_PLUGIN_IDS.filter((id) => id === "base-agents")
+      : BASIC_PLUGIN_IDS;
+
+  return groupIds.filter((id) => isBasicPluginSupported(id, capabilities) && matchesPluginCardQuery({
     name: cards[id].name,
     description: cards[id].description,
     zhName: basicCardLabels(id, TRANSLATIONS["zh-CN"]).name,
@@ -96,9 +104,9 @@ export function BasicPluginCards({ settings, onSettingsChange, qq, wechat, onOpe
       if (enabled !== card.enabled) card.change(enabled);
     };
     return <PluginMarketCard classic={classic} key={id} name={card.name} description={card.description} authors={OWN} accent="#63b9df"
-      icon={<span className="native-plugin-icon native-plugin-icon--weather plugin-card__tile" aria-hidden="true"><Icon size={30} strokeWidth={1.5} /></span>}
+      icon={<span className="native-plugin-icon native-plugin-icon--weather plugin-card__tile" aria-hidden="true"><Icon size={22} strokeWidth={1.5} /></span>}
       installed={installed} enabled={card.enabled} switching={card.busy ?? false} reason={card.error || null}
-      inDevelopment={false} comingSoon={false} onOpenSettings={() => onOpen(card.page)}
+      inDevelopment={false} comingSoon={false} onOpenSettings={card.enabled ? () => onOpen(card.page) : undefined}
       onToggle={(enabled) => update(true, enabled)} onChangeInstallation={() => update(!installed, !installed)} />;
   });
 }
