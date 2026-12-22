@@ -342,3 +342,75 @@ async fn mobile_login_respects_allowlist_and_can_sign_in_again_after_revocation(
         }
     }
 }
+
+#[tokio::test]
+async fn home_project_summary_aggregates_all_projects_and_ignores_orphans() {
+    let dir = tempdir().unwrap();
+    let config = Config::for_mobile_tests(dir.path().join("sync.sqlite"), Some("invite-123"));
+    let app = build_app(&config).unwrap();
+
+    let (status, reg, _) = send_json(
+        &app,
+        Method::POST,
+        "/api/v1/auth/register",
+        None,
+        None,
+        Some(json!({ "email": "summary@example.com", "password": "password123", "inviteCode": "invite-123" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let desktop_token = reg["token"].as_str().unwrap().to_string();
+
+    let mut doc = sample_v2_doc();
+    doc["plugins"]["projects"] = json!([
+        { "id": "p1", "name": "A", "description": "", "createdAt": 1, "updatedAt": 1 },
+        { "id": "p2", "name": "B", "description": "", "createdAt": 2, "updatedAt": 2 },
+        { "id": "p3", "name": "C", "description": "", "createdAt": 3, "updatedAt": 3 }
+    ]);
+    doc["plugins"]["items"] = json!([
+        { "id": "i1", "projectId": "p1", "title": "t1", "note": "", "status": "inProgress", "createdAt": 1, "updatedAt": 1 },
+        { "id": "i2", "projectId": "p2", "title": "t2", "note": "", "status": "done", "createdAt": 2, "updatedAt": 2 },
+        { "id": "i3", "projectId": "p3", "title": "t3", "note": "", "status": "inProgress", "createdAt": 3, "updatedAt": 3 },
+        { "id": "i4", "projectId": "p3", "title": "t4", "note": "", "status": "done", "createdAt": 4, "updatedAt": 4 },
+        { "id": "i5", "projectId": "p3", "title": "t5", "note": "", "status": "verify", "createdAt": 5, "updatedAt": 5 },
+        { "id": "i6", "projectId": "deleted", "title": "orphan", "note": "", "status": "done", "createdAt": 6, "updatedAt": 6 }
+    ]);
+
+    let (status, _, _) = send_json(
+        &app,
+        Method::PUT,
+        "/api/v1/sync",
+        Some(&desktop_token),
+        Some(("x-sync-capabilities", "field-conflict-v1")),
+        Some(json!({ "baseRevision": 0, "data": doc })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    let (status, sess, _) = send_json(
+        &app,
+        Method::POST,
+        "/api/mobile/v1/session",
+        None,
+        None,
+        Some(json!({ "email": "summary@example.com", "password": "password123" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let mobile_token = sess["token"].as_str().unwrap().to_string();
+
+    let (status, home, _) = send_json(
+        &app,
+        Method::GET,
+        "/api/mobile/v1/home",
+        Some(&mobile_token),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(home["projects"].as_array().unwrap().len(), 2);
+    assert_eq!(home["projectSummary"]["projectCount"], 3);
+    assert_eq!(home["projectSummary"]["inProgressCount"], 2);
+    assert_eq!(home["projectSummary"]["doneCount"], 2);
+}

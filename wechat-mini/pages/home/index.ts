@@ -32,6 +32,7 @@ Page({
     bars: [] as { date: string; height: number }[],
     todayTodos: [] as { id: string; title: string; time: string }[],
     completed: 0, total: 0, projectCount: 0, projects: [] as DisplayProject[],
+    projectStats: { projectCount: "—", inProgressCount: "—", doneCount: "—" },
     syncBadge: "synced" as SyncBadgeState,
     pendingCount: 0,
     conflictCount: 0,
@@ -39,8 +40,21 @@ Page({
     conflicts: [] as ConflictItem[],
   },
 
-  applyOverview({ today, timezone, ledger, todos, projects }: HomeOverview) {
+  applyOverview({ today, timezone, ledger, todos, projects, projectSummary }: HomeOverview) {
     const max = Math.max(1, ...ledger.last7Days.map(day => day.expenseCents));
+    const projectStats = projectSummary
+      ? {
+          projectCount: String(projectSummary.projectCount),
+          inProgressCount: String(projectSummary.inProgressCount),
+          doneCount: String(projectSummary.doneCount),
+        }
+      : projects.length
+        ? {
+            projectCount: String(projects.length),
+            inProgressCount: "—",
+            doneCount: String(projects.reduce((sum, item) => sum + item.doneCount, 0)),
+          }
+        : { projectCount: "—", inProgressCount: "—", doneCount: "—" };
     this.setData({
       ready: true, date: longDate(today),
       todayExpense: displayMoney(ledger.todayExpenseCents, "¥"),
@@ -52,6 +66,7 @@ Page({
       })),
       completed: todos.completedCount, total: todos.totalCount, projectCount: projects.length,
       projects: projects.slice(0, 2).map(toDisplayProject),
+      projectStats,
     });
   },
 

@@ -40,7 +40,11 @@
   <view class="sheet-panel" catchtap="noop">
     <view class="card-title-row">
       <text class="card-title">{{editing ? (editing.readOnly ? '历史待办' : '编辑待办') : '新建待办'}}</text>
-      <text class="muted" bindtap="onClose">{{editing && editing.readOnly ? '关闭' : '取消'}}</text>
+      <text wx:if="{{editing && editing.readOnly}}" class="muted" bindtap="onClose">关闭</text>
+      <view wx:else class="row sheet-head-actions">
+        <view class="sheet-save-btn tap" bindtap="onSave">{{busy ? '保存中…' : '保存'}}</view>
+        <text class="muted sheet-cancel" bindtap="onClose">取消</text>
+      </view>
     </view>
     <block wx:if="{{editing && editing.readOnly}}">
       <view class="line-title">{{formTitle}}</view>
@@ -60,9 +64,8 @@
         <text wx:if="{{formTime}}" class="link" bindtap="onClearTime">清除</text>
       </view>
       <view class="muted">提醒由电脑端触发，需保持灵动岛运行。</view>
-      <view class="actions">
-        <view wx:if="{{editing}}" class="btn-danger" bindtap="onDelete">删除</view>
-        <view class="btn-primary" bindtap="onSave">{{busy ? '保存中…' : '保存'}}</view>
+      <view wx:if="{{editing}}" class="actions">
+        <view class="btn-danger grow" bindtap="onDelete">删除</view>
       </view>
     </block>
   </view>

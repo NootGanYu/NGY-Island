@@ -308,6 +308,26 @@ pub async fn get_home(
         .map(Vec::as_slice)
         .unwrap_or(&[]);
 
+    let valid_project_ids: HashSet<&str> = projects_arr
+        .iter()
+        .filter_map(|p| p.get("id").and_then(Value::as_str))
+        .collect();
+    let mut in_progress_total = 0usize;
+    let mut done_total = 0usize;
+    for item in items_arr {
+        if item
+            .get("projectId")
+            .and_then(Value::as_str)
+            .is_some_and(|pid| valid_project_ids.contains(pid))
+        {
+            match item.get("status").and_then(Value::as_str) {
+                Some("inProgress") => in_progress_total += 1,
+                Some("done") => done_total += 1,
+                _ => {}
+            }
+        }
+    }
+
     let mut project_summaries = Vec::new();
     for proj in projects_arr.iter().take(2) {
         let Some(id) = proj.get("id").and_then(Value::as_str) else { continue };
@@ -346,6 +366,11 @@ pub async fn get_home(
             "openItems": open_preview,
         },
         "projects": project_summaries,
+        "projectSummary": {
+            "projectCount": valid_project_ids.len(),
+            "inProgressCount": in_progress_total,
+            "doneCount": done_total,
+        },
     });
     Ok(respond_with_etag(&headers, payload))
 }

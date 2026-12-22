@@ -52,17 +52,28 @@
       </view>
       <view wx:if="{{!todayTodos.length}}" class="preview-line muted">{{total ? '今日待办已全部完成' : '今天还没有待办'}}</view>
     </view>
-    <view class="panel preview tap" bindtap="onOpenProjects">
-      <view class="row">
-        <text class="grow heading">项目进度</text><text class="muted">{{error ? '最近查看' : projectCount === 2 ? '展示 2 个项目' : projectCount + ' 个项目'}}</text><image class="tiny" src="/assets/go.svg"/>
+    <view class="panel preview project-board tap" bindtap="onOpenProjects">
+      <view class="row board-head">
+        <text class="grow heading">项目推进</text>
+        <view class="row board-enter">
+          <text>进入</text>
+          <image class="tiny board-arrow" src="/assets/go.svg"/>
+        </view>
       </view>
-      <view wx:for="{{projects}}" wx:key="id" class="row preview-line {{index ? '' : 'first'}}" data-id="{{item.id}}" catchtap="onOpenProjects">
-        <image class="folder" src="/assets/folder-{{index ? 'green' : 'blue'}}.svg"/>
-        <text class="grow cut">{{item.name}}</text>
-        <view class="progress"><view class="progress-fill" style="width:{{item.progressPct}}%"></view></view>
-        <text class="pct">{{item.progressPct}}%</text>
+      <view class="board-stats mono">
+        <view class="board-stat">
+          <text class="board-label">项目数</text>
+          <text class="board-value">{{projectStats.projectCount}}</text>
+        </view>
+        <view class="board-stat">
+          <text class="board-label">进行中事项</text>
+          <text class="board-value accent">{{projectStats.inProgressCount}}</text>
+        </view>
+        <view class="board-stat">
+          <text class="board-label">已完成</text>
+          <text class="board-value">{{projectStats.doneCount}}</text>
+        </view>
       </view>
-      <view wx:if="{{!projects.length}}" class="preview-line muted">{{error ? '联网后查看' : '创建第一个项目'}}</view>
     </view>
   </block>
 </view>

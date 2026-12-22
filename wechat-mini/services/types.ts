@@ -56,6 +56,12 @@ export type ProjectItem = {
   status: ProjectStatus;
 };
 
+export type HomeProjectSummary = {
+  projectCount: number;
+  inProgressCount: number;
+  doneCount: number;
+};
+
 export type HomeOverview = {
   today: string;
   timezone: string;
@@ -72,6 +78,7 @@ export type HomeOverview = {
     openItems: TodoItem[];
   };
   projects: ProjectSummary[];
+  projectSummary?: HomeProjectSummary;
 };
 
 export type LedgerResponse = {
