@@ -57,6 +57,9 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  margin-inline-end: -9px;
+  padding-inline-end: 3px;
   display: flex;
   flex-direction: column;
   gap: 9px;

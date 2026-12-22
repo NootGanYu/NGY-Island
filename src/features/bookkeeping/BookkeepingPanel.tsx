@@ -1,7 +1,12 @@
-import { useState } from "react";
+import { useMemo, useState, type UIEvent } from "react";
 import { CalendarDays, SquarePen } from "lucide-react";
 import { useTranslation } from "../../i18n";
-import { formatCents, recentRecords, summarizeTodayAndMonth } from "./model.ts";
+import {
+  formatCents,
+  sortRecordsDesc,
+  summarizeTodayAndMonth,
+} from "./model.ts";
+import { DEFAULT_RECENT_PAGE_SIZE, paginateRecentRecords } from "./pagination.ts";
 import type { RecordDraft } from "./types.ts";
 import { useBookkeeping } from "./useBookkeeping.ts";
 import { BookkeepingCalendar } from "./BookkeepingCalendar.tsx";
@@ -9,12 +14,30 @@ import { BookkeepingEntryForm } from "./BookkeepingEntryForm.tsx";
 import { BookkeepingCategoryManager } from "./BookkeepingCategoryManager.tsx";
 import "./BookkeepingPanel.css";
 
-/** Expanded island page: today/month summary, quick record form and latest 5 records. */
+/** Expanded island page: today/month summary, quick record form and paginated recent records. */
 export function BookkeepingPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
   const { bookkeeping: t, notebook } = useTranslation();
   const { state, now } = useBookkeeping();
   const [draft, setDraft] = useState<RecordDraft>({ kind: "expense", amount: "", category: "", note: "" });
   const [view, setView] = useState<"form" | "categories" | "calendar">("form");
+  const [page, setPage] = useState(1);
+
+  const sortedRecords = useMemo(() => sortRecordsDesc(state.records), [state.records]);
+  const summary = useMemo(() => summarizeTodayAndMonth(state.records, now), [state.records, now]);
+  const recentPage = paginateRecentRecords(sortedRecords, page, DEFAULT_RECENT_PAGE_SIZE);
+
+  const loadMore = () => {
+    if (!recentPage.hasMore) return;
+    setPage(recentPage.page + 1);
+  };
+
+  const handleListScroll = (event: UIEvent<HTMLUListElement>) => {
+    if (!recentPage.hasMore) return;
+    const list = event.currentTarget;
+    if (list.scrollHeight - list.scrollTop - list.clientHeight <= 24) {
+      loadMore();
+    }
+  };
 
   if (view === "calendar") {
     return <BookkeepingCalendar state={state} now={now} onBack={() => setView("form")} />;
@@ -30,8 +53,6 @@ export function BookkeepingPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
     );
   }
 
-  const summary = summarizeTodayAndMonth(state.records, now);
-  const latest = recentRecords(state.records, 5);
   return (
     <section className="bookkeeping-panel" aria-label={t.title} data-open={isOpen || undefined} data-select-viewport>
       <div className="bookkeeping-panel__card bookkeeping-panel__summary">
@@ -72,11 +93,11 @@ export function BookkeepingPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
             {notebook.calendarTab}
           </button>
         </div>
-        {latest.length === 0 ? (
+        {recentPage.total === 0 ? (
           <p className="bookkeeping-panel__empty">{t.noRecords}</p>
         ) : (
-          <ul className="bookkeeping-panel__list">
-            {latest.map((record) => (
+          <ul className="bookkeeping-panel__list" onScroll={handleListScroll}>
+            {recentPage.items.map((record) => (
               <li key={record.id} className="bookkeeping-panel__item">
                 <span className={`bookkeeping-panel__badge bookkeeping-panel__badge--${record.kind}`}>
                   {record.kind === "expense" ? t.expense : t.income}
@@ -89,6 +110,13 @@ export function BookkeepingPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
                 </span>
               </li>
             ))}
+            {recentPage.hasMore ? (
+              <li className="bookkeeping-panel__load-more-row">
+                <button type="button" className="bookkeeping-panel__load-more" onClick={loadMore}>
+                  {t.loadMoreRecords(recentPage.items.length, recentPage.total)}
+                </button>
+              </li>
+            ) : null}
           </ul>
         )}
       </div>

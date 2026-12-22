@@ -35,6 +35,7 @@ export type BookkeepingText = {
   nextYear: string;
   yearLabel: (year: number) => string;
   recentRecords: string;
+  loadMoreRecords: (shown: number, total: number) => string;
   noRecords: string;
   noCategoriesHint: string;
   collapsedLabel: (amount: string) => string;
@@ -115,6 +116,7 @@ export const zhCN: BookkeepingText = {
   nextYear: "下一年",
   yearLabel: (year) => `${year}年`,
   recentRecords: "最近记录",
+  loadMoreRecords: (shown, total) => `加载更多（${shown}/${total}）`,
   noRecords: "还没有记账记录",
   noCategoriesHint: "当前类型暂无分类，请先到设置页添加分类",
   collapsedLabel: (amount) => `今日支出 ${amount}`,
@@ -195,6 +197,7 @@ export const en: BookkeepingText = {
   nextYear: "Next year",
   yearLabel: (year) => `${year}`,
   recentRecords: "Recent records",
+  loadMoreRecords: (shown, total) => `Load more (${shown}/${total})`,
   noRecords: "No records yet",
   noCategoriesHint: "No categories for this type. Add one in Settings first.",
   collapsedLabel: (amount) => `Today's expense ${amount}`,
@@ -275,6 +278,7 @@ export const es: BookkeepingText = {
   nextYear: "Año siguiente",
   yearLabel: (year) => `${year}`,
   recentRecords: "Registros recientes",
+  loadMoreRecords: (shown, total) => `Cargar más (${shown}/${total})`,
   noRecords: "Aún no hay registros",
   noCategoriesHint: "No hay categorías para este tipo. Añade una en Ajustes.",
   collapsedLabel: (amount) => `Gasto de hoy ${amount}`,
@@ -355,6 +359,7 @@ export const ja: BookkeepingText = {
   nextYear: "翌年",
   yearLabel: (year) => `${year}年`,
   recentRecords: "最近の記録",
+  loadMoreRecords: (shown, total) => `さらに読み込む（${shown}/${total}）`,
   noRecords: "まだ記録がありません",
   noCategoriesHint: "この種別にカテゴリがありません。設定画面で追加してください。",
   collapsedLabel: (amount) => `今日の支出 ${amount}`,
@@ -435,6 +440,7 @@ export const ko: BookkeepingText = {
   nextYear: "다음 연도",
   yearLabel: (year) => `${year}년`,
   recentRecords: "최근 기록",
+  loadMoreRecords: (shown, total) => `더 보기 (${shown}/${total})`,
   noRecords: "아직 기록이 없습니다",
   noCategoriesHint: "이 유형에 카테고리가 없습니다. 설정에서 먼저 추가하세요.",
   collapsedLabel: (amount) => `오늘 지출 ${amount}`,

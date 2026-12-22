@@ -264,22 +264,121 @@
   text-align: center;
 }
 
+.bookkeeping-panel__recent {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
 .bookkeeping-panel__list {
   list-style: none;
   margin: 0;
+  margin-inline-end: -9px;
   padding: 0;
+  padding-inline-end: 3px;
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
-  gap: 5px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 
 .bookkeeping-panel__item {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 6px;
   min-width: 0;
+  padding: 5px 0;
   font-size: var(--island-text-size-secondary);
   line-height: var(--island-text-line-height);
+}
+
+.bookkeeping-panel__item + .bookkeeping-panel__item {
+  border-top: 1px solid var(--color-white-a06);
+}
+
+.bookkeeping-panel__load-more-row {
+  flex: none;
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px solid var(--color-white-a06);
+}
+
+.bookkeeping-panel__load-more {
+  width: 100%;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm, 6px);
+  background: var(--color-white-a06);
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--island-text-size-secondary);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.bookkeeping-panel__load-more:hover {
+  background: var(--color-white-a12);
+  color: var(--text-1);
+}
+
+.bookkeeping-panel__load-more:focus-visible {
+  outline: 1.5px solid var(--color-accent);
+  outline-offset: -1px;
+}
+
+/* WebView2 renders a light system scrollbar with arrows if scrollbar-width is set, so style with pseudo-elements only. */
+.bookkeeping-panel::-webkit-scrollbar,
+.bookkeeping-panel__list::-webkit-scrollbar,
+.bookkeeping-calendar__records::-webkit-scrollbar,
+.bookkeeping-calendar__detail:has(.bookkeeping-entry--dated)::-webkit-scrollbar,
+.bookkeeping-year__breakdown::-webkit-scrollbar,
+.bookkeeping-category-manager__body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.bookkeeping-panel::-webkit-scrollbar-track,
+.bookkeeping-panel__list::-webkit-scrollbar-track,
+.bookkeeping-calendar__records::-webkit-scrollbar-track,
+.bookkeeping-calendar__detail:has(.bookkeeping-entry--dated)::-webkit-scrollbar-track,
+.bookkeeping-year__breakdown::-webkit-scrollbar-track,
+.bookkeeping-category-manager__body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.bookkeeping-panel::-webkit-scrollbar-button,
+.bookkeeping-panel__list::-webkit-scrollbar-button,
+.bookkeeping-calendar__records::-webkit-scrollbar-button,
+.bookkeeping-calendar__detail:has(.bookkeeping-entry--dated)::-webkit-scrollbar-button,
+.bookkeeping-year__breakdown::-webkit-scrollbar-button,
+.bookkeeping-category-manager__body::-webkit-scrollbar-button {
+  display: none;
+}
+
+.bookkeeping-panel::-webkit-scrollbar-thumb,
+.bookkeeping-panel__list::-webkit-scrollbar-thumb,
+.bookkeeping-calendar__records::-webkit-scrollbar-thumb,
+.bookkeeping-calendar__detail:has(.bookkeeping-entry--dated)::-webkit-scrollbar-thumb,
+.bookkeeping-year__breakdown::-webkit-scrollbar-thumb,
+.bookkeeping-category-manager__body::-webkit-scrollbar-thumb {
+  background: var(--color-white-a18);
+  background-clip: content-box;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+}
+
+.bookkeeping-panel::-webkit-scrollbar-thumb:hover,
+.bookkeeping-panel__list::-webkit-scrollbar-thumb:hover,
+.bookkeeping-calendar__records::-webkit-scrollbar-thumb:hover,
+.bookkeeping-calendar__detail:has(.bookkeeping-entry--dated)::-webkit-scrollbar-thumb:hover,
+.bookkeeping-year__breakdown::-webkit-scrollbar-thumb:hover,
+.bookkeeping-category-manager__body::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--overlay-rgb), 0.32);
+  background-clip: content-box;
+  border: 1px solid transparent;
 }
 
 .bookkeeping-panel__badge {

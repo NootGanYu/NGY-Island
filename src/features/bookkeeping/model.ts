@@ -140,12 +140,16 @@ function compareRecordsDesc(left: BookkeepingRecord, right: BookkeepingRecord): 
   return right.id.localeCompare(left.id);
 }
 
+export function sortRecordsDesc(records: readonly BookkeepingRecord[]): BookkeepingRecord[] {
+  return [...records].sort(compareRecordsDesc);
+}
+
 export function recentRecords(records: readonly BookkeepingRecord[], limit = 5): BookkeepingRecord[] {
-  return [...records].sort(compareRecordsDesc).slice(0, Math.max(0, limit));
+  return sortRecordsDesc(records).slice(0, Math.max(0, limit));
 }
 
 export function groupRecordsByDate(records: readonly BookkeepingRecord[]): DailyRecordGroup[] {
-  const sorted = [...records].sort(compareRecordsDesc);
+  const sorted = sortRecordsDesc(records);
   const groups = new Map<string, BookkeepingRecord[]>();
   for (const record of sorted) {
     const key = localDateKey(record.occurredAt);
