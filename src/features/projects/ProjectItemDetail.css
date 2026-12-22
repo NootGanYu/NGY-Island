@@ -1,0 +1,156 @@
+.projects-item-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(100%, 460px);
+  min-width: 0;
+  max-height: 100%;
+  padding: 13px 15px;
+  border-radius: var(--corner-2xl);
+  corner-shape: var(--corner-shape);
+  border: 1px solid var(--color-white-a12);
+  background: var(--color-popover);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 22%);
+}
+
+.projects-item-detail__head,
+.projects-item-detail__actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  min-width: 0;
+}
+
+.projects-item-detail__head > svg {
+  flex: none;
+  color: var(--projects-brand);
+}
+
+.projects-item-detail__head h3 {
+  flex: none;
+  margin: 0;
+  font-size: var(--island-text-size-display);
+  font-weight: var(--island-text-weight);
+}
+
+.projects-item-detail__project {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--island-text-size-secondary);
+  font-weight: var(--island-text-weight-secondary);
+  color: var(--text-2);
+}
+
+.projects-item-detail__head button {
+  margin-left: auto;
+}
+
+.projects-item-detail__status {
+  --status-color: var(--projects-brand);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  corner-shape: round;
+  color: var(--status-color);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  font-size: var(--island-text-size-secondary);
+  font-weight: var(--island-text-weight-secondary);
+  white-space: nowrap;
+}
+
+.projects-item-detail__status::before {
+  content: "";
+  flex: none;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  background: var(--marker-fill);
+  border: 1.5px solid currentColor;
+  transform: var(--marker-transform);
+  border-radius: var(--marker-radius);
+}
+
+.projects-item-detail__body {
+  display: grid;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-inline-end: -6px;
+  padding-inline-end: 6px;
+}
+
+/* Keep ::-webkit-scrollbar only; scrollbar-width disables it in Chromium 121+/WebView2. */
+.projects-item-detail__body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.projects-item-detail__body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.projects-item-detail__body::-webkit-scrollbar-button {
+  display: none;
+  height: 0;
+}
+
+.projects-item-detail__body::-webkit-scrollbar-thumb {
+  background: var(--color-white-a18);
+  border: 1px solid transparent;
+  background-clip: content-box;
+  border-radius: 999px;
+}
+
+.projects-item-detail__body::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--overlay-rgb), 0.32);
+  border: 1px solid transparent;
+  background-clip: content-box;
+}
+
+.projects-item-detail__section {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-white-a06);
+}
+
+.projects-item-detail__label {
+  font-size: var(--island-text-size-secondary);
+  font-weight: var(--island-text-weight-secondary);
+  color: var(--text-3);
+}
+
+.projects-item-detail__text {
+  margin: 0;
+  color: var(--text-1);
+  font-size: var(--island-text-size);
+  font-weight: var(--island-text-weight);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.projects-item-detail__text--note {
+  color: var(--text-2);
+  font-size: var(--island-text-size-secondary);
+  font-weight: var(--island-text-weight-secondary);
+}
+
+.projects-item-detail__actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.projects-item-detail__actions button {
+  min-width: 62px;
+}

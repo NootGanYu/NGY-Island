@@ -113,7 +113,7 @@ test("default state is empty and projects are validated, trimmed, sorted and sel
   assert.deepEqual(updateProject(state, "missing", { name: "X" }, T(5)), { ok: false, error: "projectNotFound" });
 });
 
-test("island filters preserve row order and keep completed items in All", () => {
+test("island filters keep newest items first and preserve row order on status change", () => {
   const { state, alpha } = seed();
   const first = addItemTo(state, alpha.id, "first", 10);
   const second = addItemTo(first.state, alpha.id, "second", 11);
@@ -122,12 +122,14 @@ test("island filters preserve row order and keep completed items in All", () => 
   const lists = itemsByFilter(done.items);
   assert.deepEqual(ITEM_FILTERS, ["all", "todo", "inProgress", "verify", "done"]);
   assert.deepEqual(ITEM_FILTERS.map((status) => lists[status].length), [2, 0, 1, 0, 1]);
-  assert.deepEqual(lists.all.map((item) => item.title), ["first", "second"]);
+  assert.deepEqual(lists.all.map((item) => item.title), ["second", "first"]);
   assert.equal(lists.done[0].id, first.item.id);
   assert.equal(lists.inProgress[0].id, second.item.id);
+  const third = addItemTo(done, alpha.id, "third", 14);
+  assert.deepEqual(itemsByFilter(third.state.items).all.map((item) => item.title), ["third", "second", "first"]);
 });
 
-test("items start as todo and settings group them by status then creation time", () => {
+test("items start as todo and settings group them by status then newest creation time", () => {
   const { state, alpha } = seed();
   let s = state;
   const first = addItemTo(s, alpha.id, " task one ", 10, " note ");
@@ -144,14 +146,17 @@ test("items start as todo and settings group them by status then creation time",
   s = setItemStatus(second.state, second.item.id, "verify", T(12)).state;
   const third = addItemTo(s, alpha.id, "task three", 12);
   s = setItemStatus(third.state, third.item.id, "inProgress", T(13)).state;
+  const fourth = addItemTo(s, alpha.id, "task four", 14);
+  s = fourth.state;
   const sorted = itemsOfProject(s, alpha.id);
-  assert.deepEqual(sorted.map((item) => item.title), ["task three", "task two", "task one"]);
+  assert.deepEqual(sorted.map((item) => item.title), ["task three", "task two", "task four", "task one"]);
   const groups = groupItemsByStatus(sorted);
   assert.deepEqual(groups.map((group) => group.status), ["inProgress", "verify", "todo"]);
-  assert.deepEqual(groups.map((group) => group.items.length), [1, 1, 1]);
+  assert.deepEqual(groups.map((group) => group.items.length), [1, 1, 2]);
+  assert.deepEqual(groups[2].items.map((item) => item.title), ["task four", "task one"]);
   assert.deepEqual(sortItems(s.items).map((item) => item.id), sorted.map((item) => item.id));
-  assert.deepEqual(summarizeItems(sorted), { total: 3, completed: 0, remaining: 3 });
-  assert.deepEqual(projectProgress(s, alpha.id), { total: 3, completed: 0, remaining: 3 });
+  assert.deepEqual(summarizeItems(sorted), { total: 4, completed: 0, remaining: 4 });
+  assert.deepEqual(projectProgress(s, alpha.id), { total: 4, completed: 0, remaining: 4 });
   assert.equal(ITEM_STATUSES.length, 4);
 });
 

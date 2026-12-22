@@ -1,4 +1,5 @@
 import { PROJECTS_STORAGE_KEY } from "../../src/features/projects";
+import { itemsByFilter } from "../../src/features/projects/model";
 import type { ProjectsState } from "../../src/features/projects/types";
 
 export async function checkProjectSelection(
@@ -11,7 +12,7 @@ export async function checkProjectSelection(
   const read = () => localStorage.getItem(PROJECTS_STORAGE_KEY);
   const before = read();
   const state = JSON.parse(before!) as ProjectsState;
-  const rows = state.items.filter((item) => item.projectId === state.selectedProjectId);
+  const rows = itemsByFilter(state.items.filter((item) => item.projectId === state.selectedProjectId)).all;
   const first = ".projects-item:nth-child(1) .projects-item__check";
   const second = ".projects-item:nth-child(2) .projects-item__check";
   const remove = ".projects-bulk__danger";

@@ -43,11 +43,15 @@ export function compareProjects(left: Project, right: Project): number {
   return left.id.localeCompare(right.id);
 }
 
+export function compareItemsNewestFirst(left: ProjectItem, right: ProjectItem): number {
+  if (left.createdAt !== right.createdAt) return right.createdAt - left.createdAt;
+  return right.id.localeCompare(left.id);
+}
+
 export function compareItems(left: ProjectItem, right: ProjectItem): number {
   const statusDelta = STATUS_ORDER[left.status] - STATUS_ORDER[right.status];
   if (statusDelta !== 0) return statusDelta;
-  if (left.createdAt !== right.createdAt) return left.createdAt - right.createdAt;
-  return left.id.localeCompare(right.id);
+  return compareItemsNewestFirst(left, right);
 }
 
 export function sortProjects(projects: readonly Project[]): Project[] {
@@ -78,11 +82,12 @@ export function indexProjectItems(items: readonly ProjectItem[]) {
   return groups;
 }
 
-/** Keep the project's original order when a row changes status on the island. */
+/** Keep newest items first and preserve row order when a row changes status on the island. */
 export function itemsByFilter(items: readonly ProjectItem[]) {
+  const all = [...items].sort(compareItemsNewestFirst);
   const byStatus: Record<ProjectItemStatus, ProjectItem[]> = { todo: [], inProgress: [], verify: [], done: [] };
-  for (const item of items) byStatus[item.status].push(item);
-  return { all: items, ...byStatus };
+  for (const item of all) byStatus[item.status].push(item);
+  return { all, ...byStatus };
 }
 
 export type ProjectItemGroup = {

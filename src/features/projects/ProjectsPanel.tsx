@@ -3,6 +3,7 @@ import { FolderKanban, ListTodo, Plus } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import { AddItemForm } from "./AddItemForm.tsx";
 import { ProjectHeader } from "./ProjectHeader.tsx";
+import { ProjectItemDetail } from "./ProjectItemDetail.tsx";
 import { ProjectItemRow } from "./ProjectItemRow.tsx";
 import { ProjectSelectionActions } from "./ProjectSelectionActions.tsx";
 import { ITEM_FILTERS, indexProjectItems, itemsByFilter, resolveSelectedProject, sortProjects } from "./model.ts";
@@ -60,14 +61,19 @@ function ProjectView({ projects, selected, counts, items, isOpen, preferredFilte
 }) {
   const t = useTranslation().projects;
   const [adding, setAdding] = useState(false);
+  const [detailItemId, setDetailItemId] = useState<string | null>(null);
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [showNewItem, setShowNewItem] = useState(false);
   const filter = showNewItem ? "all" : preferredFilter;
   const opener = useRef<HTMLButtonElement>(null);
+  const detailOpener = useRef<HTMLButtonElement | null>(null);
   const activeFilter = useRef<HTMLButtonElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const revealAdded = useRef(false);
   const lists = useMemo(() => itemsByFilter(items ?? []), [items]);
   const visible = lists[filter];
+  const detailItem = detailItemId ? lists.all.find((item) => item.id === detailItemId) ?? null : null;
+  const detailEditable = Boolean(detailItem && visible.some((item) => item.id === detailItem.id));
   const selection = useProjectItemSelection(selected?.id, visible);
   const total = lists.all.length;
   const completed = lists.done.length;
@@ -89,7 +95,7 @@ function ProjectView({ projects, selected, counts, items, isOpen, preferredFilte
     const list = viewport.current;
     if (!list || !revealAdded.current) return;
     revealAdded.current = false;
-    list.scrollTop = list.scrollHeight;
+    list.scrollTop = 0;
   }, [adding, visible]);
 
   const handleAdded = () => {
@@ -100,9 +106,23 @@ function ProjectView({ projects, selected, counts, items, isOpen, preferredFilte
     setAdding(false);
   };
 
+  const openDetail = (item: ProjectItem, trigger: HTMLButtonElement) => {
+    detailOpener.current = trigger;
+    setDetailItemId(item.id);
+  };
+
+  const editFromDetail = (item: ProjectItem) => {
+    const row = selection.row(item);
+    if (row.checked) row.onSelect(item, false);
+    detailOpener.current = null;
+    setDetailItemId(null);
+    setEditingItemId(item.id);
+  };
+
   const chooseFilter = (status: ProjectItemFilter) => {
     if (filter === status && !showNewItem) return;
     selection.clear();
+    setEditingItemId(null);
     if (viewport.current) viewport.current.scrollTop = 0;
     setShowNewItem(false);
     onFilterChange(status);
@@ -110,7 +130,7 @@ function ProjectView({ projects, selected, counts, items, isOpen, preferredFilte
 
   return (
     <>
-      <div className="projects-panel__content" inert={adding && isOpen}>
+      <div className="projects-panel__content" inert={(adding || Boolean(detailItem)) && isOpen}>
         <ProjectHeader projects={projects} selected={selected} counts={counts} />
         {selected && (
           <div className="projects-panel__list-head">
@@ -159,13 +179,23 @@ function ProjectView({ projects, selected, counts, items, isOpen, preferredFilte
             </div>
           ) : (
             <ul className="projects-item-list">
-              {visible.map((item) => <ProjectItemRow key={item.id} {...selection.row(item)} />)}
+              {visible.map((item) => (
+                <ProjectItemRow key={item.id} {...selection.row(item)}
+                  editing={editingItemId === item.id}
+                  onView={openDetail}
+                  onEdit={(target) => setEditingItemId(target.id)}
+                  onEditDone={() => setEditingItemId(null)} />
+              ))}
             </ul>
           )}
         </div>
       </div>
       {adding && selected && (
         <AddItemForm project={selected} active={isOpen} opener={opener} onClose={() => setAdding(false)} onAdded={handleAdded} />
+      )}
+      {detailItem && selected && (
+        <ProjectItemDetail item={detailItem} projectName={selected.name} active={isOpen} opener={detailOpener}
+          canEdit={detailEditable} onClose={() => setDetailItemId(null)} onEdit={editFromDetail} />
       )}
     </>
   );

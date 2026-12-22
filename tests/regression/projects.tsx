@@ -1,5 +1,5 @@
 import { withPluginDataLock } from "../../src/lib/pluginDataLock";
-import { checkProjectSelection } from "./projectItemSelection";
+import { checkProjectSelection } from "./projectItemSelection"; import { checkProjectDetailsAndOrder } from "./projectItemDetails";
 import { checkProjectSwitcherScroll } from "./projectSwitcherScroll";
 import { barPageClass, PAGE_ICONS } from "../../src/features/appearance/pageIcons";
 import { IslandPageButton } from "../../src/windows/island/IslandPageButton";
@@ -200,7 +200,7 @@ async function run(peer: Document) {
   check(selectedFilter("verify"), "Clearing A leaves B unchanged");
   await click(tab("Renamed"));
   check(selectedFilter("all"), "An explicit All selection is remembered");
-  await checkProjectSelection(fixture, peer, click, check, until);
+  await checkProjectSelection(fixture, peer, click, check, until); await checkProjectDetailsAndOrder(fixture, click, check, until);
   reset();
   await until(() => peer.querySelector(".projects-settings__item-title")?.textContent === "Original", "Reset after writes");
   await click(".settings-group:first-child .settings-group__header button", peer);
