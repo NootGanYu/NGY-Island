@@ -3,6 +3,8 @@ import { SCREENSHOT_SCALING_PAGES } from "./screenshot-scaling-cases.mjs";
 
 /** Each page with the query that starts its automated checks. */
 export const PAGES = [
+  "dianguanjia-panel.html",
+  "dianguanjia-panel.html?lang=en&theme=light",
   "projects.html",
   "gold-alerts.html",
   "gold-alerts.html?lang=en",

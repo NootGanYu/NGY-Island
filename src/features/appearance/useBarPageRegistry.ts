@@ -17,6 +17,7 @@ export function useBarPageRegistry(): BarPageRegistry {
       ...(installed.goldPrice ? ["goldPrice" as const] : []),
       ...(installed.bookkeeping ? ["bookkeeping" as const] : []),
       ...(installed.projects ? ["projects" as const] : []),
+      ...(installed.dianguanjia ? ["dianguanjia" as const] : []),
       ...(installed.clockWeather ? ["forecast" as const] : []),
     ];
     const nativePluginPages: BarPluginPage[] = PLUGIN_MARKET_ENABLED && installed.externalStorage && capabilities.externalStorage

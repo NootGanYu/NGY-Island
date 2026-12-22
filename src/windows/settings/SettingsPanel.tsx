@@ -21,12 +21,13 @@ import { WindowTopmostSettingsPage } from "./WindowTopmostSettingsPage";
 import { ScreenshotPluginSettings } from "./ScreenshotPluginSettings";
 import { OffWorkCountdownSettingsPage } from "./OffWorkCountdownSettingsPage";
 import { BookkeepingSettingsPage } from "./BookkeepingSettingsPage";
+import { DianguanjiaSettingsPage } from "./DianguanjiaSettingsPage";
 import { SyncSettingsPage } from "../../features/sync";
 import { useProjects } from "../../features/projects";
 import { ProjectsSettingsPage } from "./ProjectsSettingsPage";
 import { ExternalStorageSettingsGroup } from "../../features/external-storage";
 import { BatterySettings } from "../../features/battery/BatterySettings";
-import { isPluginSettingsFocus, SETTINGS_FOCUS_STORAGE_KEY, takeFocusRequest } from "./storage";
+import { isPluginSettingsFocus, SETTINGS_FOCUS_EVENT, SETTINGS_FOCUS_STORAGE_KEY, takeFocusRequest } from "./storage";
 import { useSettingsPanelPreview } from "./useSettingsPanelPreview";
 import { appearancePreviewMode, featurePreviewMode } from "./appearancePreview";
 import type { RequestPanelPreview } from "./panelPreview";
@@ -62,6 +63,7 @@ const STANDALONE_SETTINGS_PAGES: Partial<Record<SettingsCategory, ComponentType<
   "plugin:window-topmost": WindowTopmostSettingsPage,
   "plugin:offWorkCountdown": OffWorkCountdownSettingsPage,
   "plugin:bookkeeping": BookkeepingSettingsPage,
+  "plugin:dianguanjia": DianguanjiaSettingsPage,
   "plugin:projects": ProjectsSettingsPage,
   "plugin:sync": SyncSettingsPage,
   "plugin:externalStorage": () => <ExternalStorageSettingsGroup />,
@@ -237,13 +239,19 @@ export function SettingsPanel({
       setCategory("clipboard");
     }
     if (isPluginSettingsFocus(section)) {
-      const tool = placed.find((plugin) => plugin.category === "agents" && plugin.id === section.slice("plugin:".length));
+      const id = section.slice("plugin:".length);
+      const tool = placed.find((plugin) => plugin.category === "agents" && plugin.id === id);
       if (tool) {
         clearSearch();
         revealSetting({ category: "agents", kind: "group", title: tool.id, anchor: pluginToolAnchor(tool) });
-      } else changeCategory(section);
+      } else if (pluginPages.some((plugin) => plugin.category === section)) {
+        changeCategory(section);
+      } else {
+        clearSearch();
+        revealSetting({ category: "plugins", kind: "group", title: id, anchor: `plugin-card:${id}` });
+      }
     }
-  }, [changeCategory, clearSearch, focusSavePath, t.settings.categories.shelf, t.settings.agent.tools, revealSetting, placed, settings]);
+  }, [changeCategory, clearSearch, focusSavePath, t.settings.categories.shelf, t.settings.agent.tools, revealSetting, placed, pluginPages, settings]);
 
   useEffect(() => {
     focusRequestedSection();
@@ -251,7 +259,11 @@ export function SettingsPanel({
       if (event.key === SETTINGS_FOCUS_STORAGE_KEY && event.newValue !== null) focusRequestedSection();
     };
     window.addEventListener("storage", onRequest);
-    return () => window.removeEventListener("storage", onRequest);
+    window.addEventListener(SETTINGS_FOCUS_EVENT, focusRequestedSection);
+    return () => {
+      window.removeEventListener("storage", onRequest);
+      window.removeEventListener(SETTINGS_FOCUS_EVENT, focusRequestedSection);
+    };
   }, [focusRequestedSection]);
 
   const resetAppearance = useCallback(() => {

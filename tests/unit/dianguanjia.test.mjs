@@ -1,0 +1,139 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  appendReadIds,
+  collapsedDianguanjiaText,
+  countUnreadEvents,
+  filterDianguanjiaEvents,
+  isPanelExpired,
+  isSafeHttpsUrl,
+  shouldPreviewLiveEvent,
+} from "../../src/features/dianguanjia/model.ts";
+import {
+  isCollapsedSlotSupported,
+  isNativePluginSupported,
+  MACOS_V1_PLATFORM_CAPABILITIES,
+  WINDOWS_PLATFORM_CAPABILITIES,
+} from "../../src/lib/platformCapabilities.ts";
+import { normalizeCollapsedLayout, visibleCollapsedSlots } from "../../src/features/appearance/collapsedLayout.ts";
+import { isPageEnabled } from "../../src/windows/island/features.ts";
+
+const sampleEvent = (overrides = {}) => ({
+  eventId: "evt_1",
+  seq: 1,
+  groupKey: "cpc:shop-1",
+  level: "warning",
+  category: "cpc",
+  title: "余额不足",
+  body: "低于预警线",
+  url: "https://fbkjsj.cn:18083/merchant/cpc?shop=01",
+  occurredAt: 1_797_953_600_000,
+  receivedAt: 1_797_953_600_100,
+  ...overrides,
+});
+
+const samplePanel = (overrides = {}) => ({
+  collapsedText: "3 店异常",
+  headline: "3 家门店需要处理",
+  subtitle: "美团 14 家营业中",
+  tone: "warning",
+  updatedAt: 1_000_000,
+  ttlSeconds: 300,
+  metrics: [],
+  rows: [],
+  ...overrides,
+});
+
+test("isSafeHttpsUrl allows clean https URLs and rejects unsafe schemes or credentials", () => {
+  assert.equal(isSafeHttpsUrl("https://fbkjsj.cn:18083/merchant/cpc?shop=02"), true);
+  for (const bad of [
+    "",
+    "  ",
+    null,
+    undefined,
+    "http://fbkjsj.cn/a",
+    "javascript:alert(1)",
+    "file:///etc/passwd",
+    "https://user:pass@fbkjsj.cn/a",
+    "https://fbkjsj.cn/a b",
+  ]) {
+    assert.equal(isSafeHttpsUrl(bad), false, `expected reject for ${String(bad)}`);
+  }
+});
+
+test("isPanelExpired checks updatedAt + ttlSeconds boundary", () => {
+  const panel = samplePanel({ updatedAt: 1_000_000, ttlSeconds: 300 });
+  assert.equal(isPanelExpired(panel, 1_300_000), false);
+  assert.equal(isPanelExpired(panel, 1_300_001), true);
+  assert.equal(isPanelExpired(samplePanel({ ttlSeconds: null }), 9_999_999), false);
+  assert.equal(isPanelExpired(null, 9_999_999), false);
+});
+
+test("shouldPreviewLiveEvent blocks cold-start events and applies notifyFilter", () => {
+  const info = sampleEvent({ level: "info" });
+  const warn = sampleEvent({ level: "warning" });
+  const crit = sampleEvent({ level: "critical" });
+
+  assert.equal(shouldPreviewLiveEvent(warn, false, "all"), false);
+  assert.equal(shouldPreviewLiveEvent(info, true, "all"), true);
+  assert.equal(shouldPreviewLiveEvent(info, true, "important"), false);
+  assert.equal(shouldPreviewLiveEvent(warn, true, "important"), true);
+  assert.equal(shouldPreviewLiveEvent(crit, true, "important"), true);
+});
+
+test("filterDianguanjiaEvents, countUnreadEvents, and appendReadIds enforce 500-item cap", () => {
+  const events = [
+    sampleEvent({ eventId: "e1", level: "info" }),
+    sampleEvent({ eventId: "e2", level: "warning" }),
+    sampleEvent({ eventId: "e3", level: "critical" }),
+  ];
+  assert.equal(filterDianguanjiaEvents(events, "all").length, 3);
+  assert.deepEqual(
+    filterDianguanjiaEvents(events, "important").map((e) => e.eventId),
+    ["e2", "e3"],
+  );
+  assert.equal(countUnreadEvents(events, ["e1"]), 2);
+
+  const many = Array.from({ length: 520 }, (_, i) => `id_${i}`);
+  const capped = appendReadIds([], many);
+  assert.equal(capped.length, 500);
+  assert.equal(capped[0], "id_20");
+  assert.equal(capped[499], "id_519");
+});
+
+test("collapsedDianguanjiaText hides when empty, hidden, uninstalled, or signed out", () => {
+  const panel = samplePanel({ collapsedText: "3 店异常" });
+  assert.equal(collapsedDianguanjiaText(true, "connected", panel, false), "3 店异常");
+  assert.equal(collapsedDianguanjiaText(false, "connected", panel, false), null);
+  assert.equal(collapsedDianguanjiaText(true, "connected", panel, true), null);
+  assert.equal(collapsedDianguanjiaText(true, "signed_out", panel, false), null);
+  assert.equal(collapsedDianguanjiaText(true, "disabled", panel, false), null);
+  assert.equal(collapsedDianguanjiaText(true, "connected", samplePanel({ collapsedText: "   " }), false), null);
+});
+
+test("dianguanjia is supported on both Windows and macOS and stays outside Messages page", () => {
+  assert.equal(isNativePluginSupported("dianguanjia", WINDOWS_PLATFORM_CAPABILITIES), true);
+  assert.equal(isNativePluginSupported("dianguanjia", MACOS_V1_PLATFORM_CAPABILITIES), true);
+  assert.equal(isCollapsedSlotSupported("dianguanjia", WINDOWS_PLATFORM_CAPABILITIES), true);
+  assert.equal(isCollapsedSlotSupported("dianguanjia", MACOS_V1_PLATFORM_CAPABILITIES), true);
+
+  const layout = normalizeCollapsedLayout(["pulse", "text", "music"]);
+  assert.equal(layout.includes("dianguanjia"), true);
+  assert.equal(visibleCollapsedSlots(layout, [], MACOS_V1_PLATFORM_CAPABILITIES).includes("dianguanjia"), true);
+  assert.equal(visibleCollapsedSlots(layout, ["dianguanjia"], WINDOWS_PLATFORM_CAPABILITIES).includes("dianguanjia"), false);
+
+  const onlyDianguanjia = {
+    todo: false,
+    music: false,
+    clipboard: false,
+    shelf: false,
+    qq: false,
+    wechat: false,
+    qqMail: false,
+    agents: false,
+    translation: false,
+    dianguanjia: true,
+  };
+  assert.equal(isPageEnabled("dianguanjia", onlyDianguanjia), true);
+  assert.equal(isPageEnabled("qq", onlyDianguanjia), false);
+});

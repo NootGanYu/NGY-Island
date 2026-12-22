@@ -57,9 +57,9 @@ export type CollapsedItem = "agent" | "lyrics" | "todo" | "centeredClock";
  * the new-mail badge, files on the shelf, the music waveform, running Agent sessions (or the tuck
  * dot). Icons before the text sit on its left.
  */
-export type CollapsedSlot = "pulse" | "todoIcon" | "text" | "centeredClock" | "mail" | "shelf" | "music" | "agents" | "clock" | "weather" | "battery" | "offWorkCountdown" | "goldPrice" | "bookkeeping";
+export type CollapsedSlot = "pulse" | "todoIcon" | "text" | "centeredClock" | "mail" | "shelf" | "music" | "agents" | "clock" | "weather" | "battery" | "offWorkCountdown" | "goldPrice" | "bookkeeping" | "dianguanjia";
 /** The page dots in the expanded island's header, which the user can drag into any order. */
-export type BuiltinPageDot = "todo" | "music" | "clipboard" | "shelf" | "translation" | "battery" | "offWorkCountdown" | "goldPrice" | "bookkeeping" | "projects" | "history" | "forecast" | "qq";
+export type BuiltinPageDot = "todo" | "music" | "clipboard" | "shelf" | "translation" | "battery" | "offWorkCountdown" | "goldPrice" | "bookkeeping" | "projects" | "dianguanjia" | "history" | "forecast" | "qq";
 export type PluginPageDot = `plugin:${string}`;
 export type PageDot = BuiltinPageDot | PluginPageDot;
 

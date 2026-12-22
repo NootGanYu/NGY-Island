@@ -133,8 +133,9 @@ export function useIslandFeatures({
     goldPrice: nativePlugins.goldPrice,
     bookkeeping: nativePlugins.bookkeeping,
     projects: nativePlugins.projects,
+    dianguanjia: nativePlugins.dianguanjia,
     forecast: forecastEnabled,
-  }), [capabilities, clipboardEnabled, qqEnabled, settings.agentStatusEnabled, settings.mailEnabled, settings.musicEnabled, settings.shelfEnabled, settings.todoEnabled, settings.translationEnabled, settings.translationTarget, wechatEnabled, hasBattery, telegramEnabled, hasPluginMessages, pluginPages, office.dingtalk, office.feishu, office.wecom, nativePlugins.offWorkCountdown, nativePlugins.goldPrice, nativePlugins.bookkeeping, nativePlugins.projects, forecastEnabled, captureEnabled]);
+  }), [capabilities, clipboardEnabled, qqEnabled, settings.agentStatusEnabled, settings.mailEnabled, settings.musicEnabled, settings.shelfEnabled, settings.todoEnabled, settings.translationEnabled, settings.translationTarget, wechatEnabled, hasBattery, telegramEnabled, hasPluginMessages, pluginPages, office.dingtalk, office.feishu, office.wecom, nativePlugins.offWorkCountdown, nativePlugins.goldPrice, nativePlugins.bookkeeping, nativePlugins.projects, nativePlugins.dianguanjia, forecastEnabled, captureEnabled]);
 
   useEffect(() => {
     const next = islandPageFor(page, features, settings.clipboardDetached);

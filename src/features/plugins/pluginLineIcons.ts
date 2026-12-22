@@ -1,6 +1,6 @@
 // Line icons for a development plugin outside the catalog, which has no app icon: its tile on the card
 // and in the settings sidebar. Catalog plugins show their full-colour app icons everywhere.
-import { Activity, BatteryMedium, Cloud, CloudSun, Clock3, FolderKanban, ScanLine, Eye, Gauge, HeartPulse, Puzzle, Timer, Wallet, type LucideIcon } from "lucide-react";
+import { Activity, BatteryMedium, Cloud, CloudSun, Clock3, FolderKanban, ScanLine, Eye, Gauge, HeartPulse, Puzzle, Store, Timer, Wallet, type LucideIcon } from "lucide-react";
 import { NotebookBatteryIcon } from "../battery/NotebookBatteryIcon";
 import { HardDiskIcon } from "../external-storage/DeviceIcons";
 import type { PluginPanelIcon } from "./panelTypes";
@@ -12,6 +12,7 @@ const PLUGIN_LINE_ICONS: Readonly<Record<string, LucideIcon>> = {
   bookkeeping: Wallet,
   projects: FolderKanban,
   sync: Cloud,
+  dianguanjia: Store,
   // The notebook battery draws the same laptop-with-battery-badge mark as its market tile; the
   // plain cell outline belongs to "设备电量与音频" (BatteryMedium).
   battery: NotebookBatteryIcon,

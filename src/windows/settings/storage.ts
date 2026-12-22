@@ -39,6 +39,7 @@ export function saveTrayVisible(visible: boolean): boolean {
 
 // Main island -> settings window request to reveal a section; survives the window being created.
 export const SETTINGS_FOCUS_STORAGE_KEY = "fly-island-settings-focus";
+export const SETTINGS_FOCUS_EVENT = "fly-island-settings-focus-requested";
 
 export type SettingsFocusSection = "savePath" | "translation" | "music" | "mail" | "updates" | "plugins" | "devices" | "shelf"
   | "agents" | "agentConnect" | "agentAlerts" | "sounds" | "agentApprovals" | `plugin:${string}`;
@@ -80,6 +81,9 @@ export function requestSettingsFocus(section: SettingsFocusSection) {
     SETTINGS_FOCUS_STORAGE_KEY,
     JSON.stringify({ section, requestedAt: Date.now() }),
   );
+  if (typeof window.dispatchEvent === "function") {
+    window.dispatchEvent(new Event(SETTINGS_FOCUS_EVENT));
+  }
 }
 
 // Settings window -> island: put the island back at the top center of the primary

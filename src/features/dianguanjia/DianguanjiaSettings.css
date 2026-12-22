@@ -1,0 +1,27 @@
+.dgj-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dgj-settings__copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dgj-settings__code {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 220px;
+  overflow: auto;
+  border-radius: var(--corner-md);
+  background: var(--color-white-a04);
+  color: var(--text-2);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-white-a16) transparent;
+}

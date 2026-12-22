@@ -38,7 +38,7 @@ function slotsOn(settings: IslandSettings): Record<CollapsedSlot, boolean> {
     shelf: settings.shelfEnabled && settings.shelfShowCount,
     music: settings.musicEnabled,
     agents: true, clock: false, weather: false,
-    battery: true, centeredClock: false, offWorkCountdown: false, goldPrice: false, bookkeeping: false,
+    battery: true, centeredClock: false, offWorkCountdown: false, goldPrice: false, bookkeeping: false, dianguanjia: false,
   };
 }
 
@@ -59,7 +59,8 @@ export function CollapsedLayoutEditor({
   onSettingsChange: (settings: IslandSettings) => void;
 }) {
   const capabilities = usePlatformCapabilities();
-  const { appearance, lyrics } = useTranslation().settings;
+  const t = useTranslation();
+  const { appearance, lyrics } = t.settings;
   const text = appearance.collapsedIsland.layout;
   const preview = islandPreviewStyle(settings, useResolvedScheme(settings.colorScheme));
   const clockWeather = useClockWeather();
@@ -80,6 +81,7 @@ export function CollapsedLayoutEditor({
       ...(installed.offWorkCountdown ? [] : ["offWorkCountdown" as const]),
       ...(installed.goldPrice ? [] : ["goldPrice" as const]),
       ...(installed.bookkeeping ? [] : ["bookkeeping" as const]),
+      ...(installed.dianguanjia ? [] : ["dianguanjia" as const]),
     ],
     [agentStatusEnabled, capabilities, installed],
   );
@@ -96,7 +98,7 @@ export function CollapsedLayoutEditor({
   const { shown, hidden } = drag.current;
   const on = { ...slotsOn(settings), clock: enabled.clockWeather && clockWeather.settings.showClock && (!centeredClockActive || hidden.includes("centeredClock")),
     weather: enabled.clockWeather && clockWeather.settings.showWeather && clockWeather.settings.location !== null,
-    battery: enabled.battery, centeredClock: centeredClockActive, goldPrice: enabled.goldPrice, offWorkCountdown: enabled.offWorkCountdown && offWork.settings.showCountdown, bookkeeping: enabled.bookkeeping && bookkeeping.state.showInCollapsed };
+    battery: enabled.battery, centeredClock: centeredClockActive, goldPrice: enabled.goldPrice, offWorkCountdown: enabled.offWorkCountdown && offWork.settings.showCountdown, bookkeeping: enabled.bookkeeping && bookkeeping.state.showInCollapsed, dianguanjia: enabled.dianguanjia };
   const isDefault = settings.collapsedLayout.join() === COLLAPSED_SLOTS.join() && settings.collapsedHidden.length === 0;
 
   // A slot moved with the keys between the island and the box is a new button: keep it focused.
@@ -142,6 +144,7 @@ export function CollapsedLayoutEditor({
     offWorkCountdown: "01:23:45",
     goldPrice: "¥888.88",
     bookkeeping: "¥38.50",
+    dianguanjia: t.dianguanjia.collapsed.sample,
   };
   const slotClass = (slot: CollapsedSlot) => [
     "collapsed-layout__slot",

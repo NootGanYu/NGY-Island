@@ -110,6 +110,22 @@ mockIPC((command, payload) => {
     case "todo_sync_logout": todoSyncSession = null; return null;
     case "todo_sync_fetch": return { changed: false, revision: 0, updatedAt: null, data: null };
     case "todo_sync_push": return { status: "saved", revision: 1, updatedAt: Date.now() };
+    case "dianguanjia_snapshot":
+    case "dianguanjia_set_enabled":
+    case "dianguanjia_reconnect":
+      return {
+        enabled: args.enabled !== false,
+        status: "signed_out",
+        email: null,
+        serverUrl: null,
+        cursor: 0,
+        panel: null,
+        events: [],
+        lastConnectedAt: null,
+        errorCode: null,
+        isLive: false,
+      };
+    case "dianguanjia_open_url": return null;
     case "save_todo_icon_template": return todoIconTemplate.location;
     case "get_clipboard_history": return { settings: clipboardSettings, items: [] };
     case "set_clipboard_history_settings":

@@ -24,6 +24,7 @@ import type { BatterySnapshot } from "../../features/battery/snapshot";
 import type { BatteryDisplayMode, BatteryReadoutStyle } from "../../features/battery/preferences";
 import { IslandHeader } from "./IslandHeader";
 import type { IslandDragSource, IslandMode, IslandPage, NativeGlassState } from "./types";
+import type { IslandDianguanjia } from "./useIslandDianguanjia";
 import { useWindowDragGesture } from "./useWindowDragGesture";
 import { useIslandPreparing } from "./useIslandPreparing";
 import { useMotionLayer } from "./useMotionLayer";
@@ -113,7 +114,7 @@ type IslandShellProps = {
   shelfCount: number | null;
   /** Claude's or Codex's usage reaching the alert level, or resetting. */
   quotaAlert?: QuotaAlert | null;
-  batteryAlert?: BatteryAlert | null; rainAlert?: RainAlert | null;
+  batteryAlert?: BatteryAlert | null; rainAlert?: RainAlert | null; dianguanjia?: IslandDianguanjia;
   onOpenPage: (page: IslandPage) => void;
   onWindowDragStart: (source?: IslandDragSource) => void;
   onCollapse: () => void;
@@ -194,7 +195,7 @@ export function IslandShell({
   agentStatusLabel,
   features,
   shelfCount,
-  quotaAlert = null, batteryAlert = null, rainAlert = null,
+  quotaAlert = null, batteryAlert = null, rainAlert = null, dianguanjia,
   onOpenPage,
   onWindowDragStart,
   onCollapse,
@@ -345,7 +346,7 @@ export function IslandShell({
             mediaState={mediaState}
             showMusic={features.music}
             shelfCount={shelfCount}
-            quotaAlert={quotaAlert} batteryAlert={batteryAlert} rainAlert={rainAlert}
+            quotaAlert={quotaAlert} batteryAlert={batteryAlert} rainAlert={rainAlert} dianguanjia={dianguanjia}
             agentVisualState={agentVisualState}
             onOpenPage={onOpenPage}
             onOpenMessages={onOpenMessages}
@@ -374,6 +375,7 @@ export function IslandShell({
               qqNotificationCount={qqNotificationCount}
               wechatPending={wechatPending}
               telegramPending={Boolean(telegram?.active && telegram.snapshot.items.length)}
+              dianguanjiaUnreadCount={dianguanjia?.controller.unreadCount ?? 0}
               officePending={officePending}
               onPageChange={onPageChange}
               onCollapse={onCollapse}

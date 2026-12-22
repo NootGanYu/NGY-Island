@@ -14,6 +14,17 @@ Windows 下本分支的漫游数据位于 `%APPDATA%\com.ngyisland.shell.dev`，
 
 `fly-island-native-plugins` 中的 `base-*` 标识记录基础插件的安装状态。启用状态以原模块设置和原生服务为准。模块已开启时卡片始终显示已安装，停用卡片保留安装记录，卸载会关闭功能并移除记录。安装和卸载沿用原版开关的行为。
 
+## 店管家推送插件
+
+插件 `dianguanjia` 默认未安装。安装并启用后复用 `com.ngyisland.shell.dev.todo-sync` / `session` 统一邮箱凭据，不参与跨设备同步：
+
+| 数据 | 位置 / 格式 | 负责模块 |
+|---|---|---|
+| 预览过滤偏好 | WebView `localStorage` `fly-island-dianguanjia-settings`：`{ notifyFilter: "all" \| "important" }` | `src/features/dianguanjia/storage.ts` |
+| 本机已读事件 ID | WebView `localStorage` `fly-island-dianguanjia-read-ids`：字符串数组，上限 500 条按旧清理 | `src/features/dianguanjia/storage.ts` |
+| 实时状态与事件缓存 | 仅驻留 Rust 与前端内存，停用或退出时清空 | `src-tauri/src/system/dianguanjia_push/` |
+| 服务端通道数据 | 服务端 SQLite 迁移 `003_dianguanjia.sql`：`dgj_channels`、`dgj_panels`、`dgj_events`（每通道最多 200 条或 7 天）、`dgj_stream_log` | `sync-server/src/dianguanjia/store.rs` |
+
 ## 跨设备同步插件
 
 插件 `sync` 默认未安装。启用并登录后，待办、项目、记账、插件开关及选定偏好使用各自原存储，云端文档增加 v2 插件数据。详见 [todo-sync.md](../todo-sync.md) 与 [contracts.md](contracts.md)。

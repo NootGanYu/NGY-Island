@@ -20,6 +20,7 @@ import * as fileShelf from "../sections/fileShelf.ts";
 import * as eyeCare from "../sections/eyeCare.ts";
 import * as offWorkCountdown from "../sections/offWorkCountdown.ts";
 import * as bookkeeping from "../sections/bookkeeping.ts";
+import * as dianguanjia from "../sections/dianguanjia.ts";
 import * as projects from "../sections/projects.ts";
 import * as forecast from "../sections/forecast.ts";
 import * as pluginPanel from "../sections/pluginPanel.ts";
@@ -61,6 +62,7 @@ const en: Translations = {
   externalStorage: externalStorage.en,
   goldPrice: goldPrice.en,
   bookkeeping: bookkeeping.en,
+  dianguanjia: dianguanjia.en,
   projects: projects.en,
   offWorkCountdown: offWorkCountdown.en,
 

@@ -1,4 +1,4 @@
-import { Bell, Coins, Clipboard, CloudSun, FolderInput, FolderKanban, History, Languages, LayoutGrid, ListChecks, Music2, Puzzle, Timer, Wallet, type LucideIcon } from "lucide-react";
+import { Bell, Coins, Clipboard, CloudSun, FolderInput, FolderKanban, History, Languages, LayoutGrid, ListChecks, Music2, Puzzle, Store, Timer, Wallet, type LucideIcon } from "lucide-react";
 import { NotebookBatteryIcon } from "../battery/NotebookBatteryIcon";
 import { HardDiskIcon } from "../external-storage/DeviceIcons";
 import { PLUGIN_PANEL_ICONS } from "../plugins/panel";
@@ -19,6 +19,7 @@ export const PAGE_ICONS: Record<BuiltinPageDot, LucideIcon> = {
   goldPrice: Coins,
   bookkeeping: Wallet,
   projects: FolderKanban,
+  dianguanjia: Store,
   history: History,
   forecast: CloudSun,
   qq: Bell,

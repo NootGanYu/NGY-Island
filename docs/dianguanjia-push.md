@@ -1,6 +1,6 @@
 # 店管家推送插件 Spec
 
-- **状态**：待实现（2026-12-22 定稿）
+- **状态**：已实现（2026-12-22，待京东云部署与双端真机联调）
 - **插件形态**：内置原生插件 `dianguanjia`（显示名：**店管家**），编入 `ngy-island` 主程序，macOS 与 Windows 双端共用
 - **UI 原型**：[交互原型](prototypes/dianguanjia/index.html) · [交互蓝图](prototypes/dianguanjia/blueprint.md)
 - **相关现有文档**：[跨设备同步插件](todo-sync.md) · [对外契约](architecture/contracts.md) · [数据存放位置](architecture/data-storage.md) · [插件架构](architecture/plugins.md) · [灵动岛设计](design/island.md) · [设置设计](design/settings.md) · [多语言界面](i18n.md)

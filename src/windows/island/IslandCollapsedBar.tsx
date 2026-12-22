@@ -36,6 +36,7 @@ import { CollapsedGoldPrice } from "../../features/gold-price/GoldPrice";
 import { useNativePlugins } from "../../features/plugins";
 import { CollapsedCountdown, useWorkCountdownSettings } from "../../features/off-work-countdown";
 import { CollapsedBookkeeping, shouldShowCollapsedBookkeeping, useBookkeeping } from "../../features/bookkeeping";
+import { CollapsedDianguanjia, DianguanjiaAlertActions, DianguanjiaAlertPopup, collapsedDianguanjiaText } from "../../features/dianguanjia";
 import { isCenteredClockPosition } from "../../features/appearance/collapsedLayout";
 import { useUpdatePending } from "../../features/updater/useUpdatePending";
 import { isTodoTimerEndingSoon, type TodoTimer } from "../../features/todos/timer";
@@ -43,6 +44,7 @@ import { CollapsedTodoContent, type TodoRotationDisplay } from "./CollapsedTodoC
 import { TodoNotebookIcon } from "../../features/todos/icons/TodoNotebookIcon";
 import type { TodoIconDisplay } from "../../features/todos/icons/todoIconSettings";
 import { CollapsedPresence } from "./CollapsedPresence";
+import type { IslandDianguanjia } from "./useIslandDianguanjia";
 import type { IslandPage } from "./types";
 import { useWindowDragGesture } from "./useWindowDragGesture";
 import "./IslandCollapsedBar.css";
@@ -94,7 +96,7 @@ type IslandCollapsedBarProps = {
   shelfCount: number | null;
   /** Claude's or Codex's usage reaching the alert level, or resetting; it takes the place of the text while shown. */
   quotaAlert?: QuotaAlert | null;
-  batteryAlert?: BatteryAlert | null; rainAlert?: RainAlert | null;
+  batteryAlert?: BatteryAlert | null; rainAlert?: RainAlert | null; dianguanjia?: IslandDianguanjia;
   /** A todo round reaching its reminder before the end; it takes the place of the text while shown. */
   agentVisualState: AgentVisualState;
   onOpenPage: (page: IslandPage) => void;
@@ -143,7 +145,7 @@ export function IslandCollapsedBar({
   mediaState,
   showMusic,
   shelfCount,
-  quotaAlert = null, batteryAlert = null, rainAlert = null,
+  quotaAlert = null, batteryAlert = null, rainAlert = null, dianguanjia,
   agentVisualState,
   onOpenPage,
   onOpenMessages, onPreviewViewed,
@@ -206,8 +208,9 @@ export function IslandCollapsedBar({
     });
   };
 
+  const dgjAlert = !preview && !quotaAlert && !batteryAlert && !rainAlert ? (dianguanjia?.alert ?? null) : null;
   const reader = Boolean(noticeReader && preview && !isExpanded && !isTucked);
-  const contentKey = quotaAlert || batteryAlert || rainAlert ? "alert" : (showCollapsedText ? collapsedItem : null) ?? "idle";
+  const contentKey = quotaAlert || batteryAlert || rainAlert || dgjAlert ? "alert" : (showCollapsedText ? collapsedItem : null) ?? "idle";
 
   // The text and the status icons, placed in the order Settings → Appearance arranged.
   const slots: Record<CollapsedSlot, ReactNode> = {
@@ -229,17 +232,24 @@ export function IslandCollapsedBar({
     ),
     clock: clockWeatherVisible && <CollapsedClock active={!isExpanded && !isTucked} />,
     centeredClock: !centerClock && clock,
-    goldPrice: goldEnabled && !preview && !quotaAlert && !batteryAlert && !rainAlert
+    goldPrice: goldEnabled && !preview && !quotaAlert && !batteryAlert && !rainAlert && !dgjAlert
       && <CollapsedGoldPrice active={!isExpanded && !isTucked} onOpen={() => onOpenPage("goldPrice")} />,
-    offWorkCountdown: offWork.installed && offWork.settings.showCountdown && !preview && !quotaAlert && !batteryAlert
+    offWorkCountdown: offWork.installed && offWork.settings.showCountdown && !preview && !quotaAlert && !batteryAlert && !dgjAlert
       && <CollapsedCountdown active={!isExpanded && !isTucked} onOpen={() => onOpenPage("offWorkCountdown")} />,
     bookkeeping: shouldShowCollapsedBookkeeping(
       bookkeeping.installed,
       bookkeeping.state.showInCollapsed,
       !collapsedLayout.includes("bookkeeping"),
-    ) && !preview && !quotaAlert && !batteryAlert && !rainAlert
+    ) && !preview && !quotaAlert && !batteryAlert && !rainAlert && !dgjAlert
       && <CollapsedBookkeeping onOpen={() => onOpenPage("bookkeeping")} />,
-    todoIcon: todoBadge && !preview && !quotaAlert && !batteryAlert && (
+    dianguanjia: Boolean(dianguanjia && collapsedDianguanjiaText(
+      dianguanjia.controller.installed, dianguanjia.controller.snapshot.status,
+      dianguanjia.controller.snapshot.panel, !collapsedLayout.includes("dianguanjia"),
+    )) && !preview && !quotaAlert && !batteryAlert && !rainAlert && !dgjAlert && dianguanjia && (
+      <CollapsedDianguanjia installed={dianguanjia.controller.installed} status={dianguanjia.controller.snapshot.status}
+        panel={dianguanjia.controller.snapshot.panel} hidden={!collapsedLayout.includes("dianguanjia")} onOpen={dianguanjia.openOverview} />
+    ),
+    todoIcon: todoBadge && !preview && !quotaAlert && !batteryAlert && !dgjAlert && (
       <button type="button" className="island__todo-icon"
         aria-label={todoBadge.count === 0 ? t.island.allTodosDone : t.island.pendingTodos(todoBadge.count)} onClick={() => onOpenPage("todo")}>
         <TodoNotebookIcon settings={todoBadge.settings} count={todoBadge.count} />
@@ -257,18 +267,17 @@ export function IslandCollapsedBar({
           type="button"
           aria-label={preview
             ? t.messages.openPreview(messagePreviewText(preview, t.messages), t.messages.sourceLabels[preview.source])
+            : dgjAlert ? t.dianguanjia.preview.openReminder(dgjAlert.title)
             : t.messages.expand(todoBadge && collapsedTaskTitle && !quotaAlert && !batteryAlert && !rainAlert
               ? `${collapsedLabel} · ${t.island.pendingTodos(todoBadge.count)}` : collapsedLabel)}
-          aria-expanded={preview ? undefined : isExpanded}
-          aria-controls={preview ? undefined : "island-panel"}
+          aria-expanded={preview || dgjAlert ? undefined : isExpanded}
+          aria-controls={preview || dgjAlert ? undefined : "island-panel"}
           {...drag}
           onClick={(event) => {
             if (event.detail === 0 || !didDragRef.current) {
-              if (preview) {
-                openPreview(preview);
-              } else {
-                onOpenPage(rainAlert ? "forecast" : batteryAlert ? "plugin:device-battery" : page);
-              }
+              if (preview) openPreview(preview);
+              else if (dgjAlert && dianguanjia) dianguanjia.openReminders();
+              else onOpenPage(rainAlert ? "forecast" : batteryAlert ? "plugin:device-battery" : page);
             }
           }}
         >
@@ -276,7 +285,8 @@ export function IslandCollapsedBar({
           <CollapsedMessageContent preview={preview} enabled={!isExpanded && !isTucked} contentKey={contentKey}>
             {quotaAlert ? (
               <QuotaAlertPopup alert={quotaAlert} />
-            ) : batteryAlert ? <BatteryAlertPopup alert={batteryAlert} /> : rainAlert ? <RainAlertPopup alert={rainAlert} /> : <>
+            ) : batteryAlert ? <BatteryAlertPopup alert={batteryAlert} /> : rainAlert ? <RainAlertPopup alert={rainAlert} />
+              : dgjAlert ? <DianguanjiaAlertPopup event={dgjAlert} /> : <>
             {collapsedCover && showCollapsedText && <img className="collapsed-cover" src={collapsedCover} alt="" draggable={false} />}
             {showCollapsedText && brandText !== null && collapsedItem !== "centeredClock" && (
               <span className="island__brand">{brandText}</span>
@@ -315,6 +325,8 @@ export function IslandCollapsedBar({
             </>}
           </CollapsedMessageContent>
         </button>
+        {!isExpanded && !isTucked && dgjAlert && dianguanjia && <DianguanjiaAlertActions
+          event={dgjAlert} onOpenUrl={(url) => void dianguanjia.controller.openUrl(url)} onDismiss={dianguanjia.dismissPreview} />}
         {!isExpanded && !isTucked && preview?.source === "qqMail" && preview.otpCode && <MailOtpCode
           key={preview.otpCode} code={preview.otpCode} copied={qqMail.copiedOtp === preview.otpCode} onCopy={(code) => { onPreviewViewed?.(); return qqMail.copyOtp(code); }} />}
       </div>
@@ -332,37 +344,15 @@ export function IslandCollapsedBar({
       </button>
       ),
     music: showMusic && (
-      <MusicWaveButton
-        isAvailable={mediaState.available || mediaState.audioActive}
-        isPlaying={isMusicPlaying}
-        active={!isExpanded && !isTucked}
-        audioPeak={mediaState.audioPeak}
-        volume={mediaState.volume}
-        label={t.island.openMusic}
-        onClick={() => onOpenPage("music")}
-      />
-      ),
+      <MusicWaveButton isAvailable={mediaState.available || mediaState.audioActive} isPlaying={isMusicPlaying} active={!isExpanded && !isTucked}
+        audioPeak={mediaState.audioPeak} volume={mediaState.volume} label={t.island.openMusic} onClick={() => onOpenPage("music")} />
+    ),
     battery: battery && (
-      <BatteryStatusButton
-        snapshot={battery}
-        estimate={batteryEstimate}
-        displayMode={batteryDisplay}
-        readoutStyle={batteryReadoutStyle}
-        onOpen={() => onOpenPage("battery")}
-      />
+      <BatteryStatusButton snapshot={battery} estimate={batteryEstimate} displayMode={batteryDisplay} readoutStyle={batteryReadoutStyle} onOpen={() => onOpenPage("battery")} />
     ),
     agents: agentSessionCount > 0 && (
-      <button
-        className="island-agent-count"
-        type="button"
-        aria-label={t.agent.sessions.activeCount(agentSessionCount)}
-        onClick={(event) => {
-          event.stopPropagation();
-          onOpenPage("agents");
-        }}
-      >
-        {agentSessionCount}
-      </button>
+      <button className="island-agent-count" type="button" aria-label={t.agent.sessions.activeCount(agentSessionCount)}
+        onClick={(event) => { event.stopPropagation(); onOpenPage("agents"); }}>{agentSessionCount}</button>
     ),
   };
 

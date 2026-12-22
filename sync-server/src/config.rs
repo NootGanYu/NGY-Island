@@ -70,6 +70,56 @@ impl MobileConfig {
     }
 }
 
+#[derive(Clone, Debug)]
+pub struct DianguanjiaConfig {
+    pub enabled: bool,
+    pub push_token: Option<String>,
+    pub allowed_emails: Vec<String>,
+}
+
+impl DianguanjiaConfig {
+    pub fn from_env() -> Self {
+        let enabled = parse_bool_env("NGY_SYNC_DGJ_ENABLED", false);
+        let push_token = env::var("NGY_SYNC_DGJ_PUSH_TOKEN")
+            .ok()
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty());
+        let allowed_emails = env::var("NGY_SYNC_DGJ_ALLOWED_EMAILS")
+            .ok()
+            .map(|raw| {
+                raw.split(',')
+                    .filter_map(normalize_email)
+                    .collect::<Vec<String>>()
+            })
+            .unwrap_or_default();
+        Self {
+            enabled,
+            push_token,
+            allowed_emails,
+        }
+    }
+
+    pub fn for_tests(
+        enabled: bool,
+        push_token: Option<&str>,
+        allowed_emails: Vec<String>,
+    ) -> Self {
+        Self {
+            enabled,
+            push_token: push_token.map(str::to_string),
+            allowed_emails: allowed_emails
+                .into_iter()
+                .filter_map(|raw| normalize_email(&raw))
+                .collect(),
+        }
+    }
+
+    pub fn is_email_allowed(&self, email: &str) -> bool {
+        // Fail closed when no allowed emails are configured.
+        self.allowed_emails.iter().any(|allowed| allowed == email)
+    }
+}
+
 fn parse_bool_env(name: &str, default: bool) -> bool {
     match env::var(name) {
         Ok(value) => match value.trim().to_ascii_lowercase().as_str() {
@@ -89,6 +139,7 @@ pub struct Config {
     pub session_ttl_ms: i64,
     pub password_strength: PasswordStrength,
     pub mobile: MobileConfig,
+    pub dianguanjia: DianguanjiaConfig,
 }
 
 impl Config {
@@ -119,6 +170,7 @@ impl Config {
             session_ttl_ms,
             password_strength: PasswordStrength::Production,
             mobile: MobileConfig::from_env(),
+            dianguanjia: DianguanjiaConfig::from_env(),
         }
     }
 
@@ -130,6 +182,7 @@ impl Config {
             session_ttl_ms,
             password_strength: PasswordStrength::Fast,
             mobile: MobileConfig::for_tests(false),
+            dianguanjia: DianguanjiaConfig::for_tests(false, None, Vec::new()),
         }
     }
 

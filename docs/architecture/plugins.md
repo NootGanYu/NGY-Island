@@ -29,5 +29,6 @@
 | 设备电量与音频 | 宿主管理的市场包 C#/Rust 桥接（非通用 stdio），引擎保留原兼容路径；见 [实现/构建](../../plugins/device-battery/README.md)。无线电量使用通用 API 1 加受审宿主音频和展示回执，见 [专题](../plugins/wireless-battery.md)。 |
 | 护眼 | 插件提供时钟/动作，`eye_care/` 及 `windows/eye-care` 按需创建休息窗口并使用主题化宿主面板。见 [护眼](../plugins/eye-care.md)。 |
 | 截图、长图及录屏 | 原生 `screenshot/`、相应前端窗口和独立配置；可选 OCR 资源不随宿主打包。见 [截图插件](../plugins/screenshot.md)、[OCR 资源](../plugins/screenshot-ocr-resources.md)。 |
+| 店管家推送 | 双端内置原生插件 `dianguanjia`，`src-tauri/src/system/dianguanjia_push/` 与 `src/features/dianguanjia/` 复用同步邮箱会话订阅 SSE，不污染消息页。见 [店管家推送插件 Spec](../dianguanjia-push.md)。 |
 
 四项社区接入的来源及当时验证记录：[PR 审查档案](../archive/investigations/pr-review-2026-11-27.md)。

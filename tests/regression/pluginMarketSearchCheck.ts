@@ -26,7 +26,8 @@ export async function checkPluginMarketSearch(
   check(visibleCards().length === 1 && visibleCards()[0].querySelector(".plugin-card__name")?.textContent === goldName,
     "按英文名称匹配插件卡片");
   await typeQuery("@NootGanYu");
-  check(visibleCards().length === 1 && visibleCards()[0].querySelector(".plugin-card__name")?.textContent === goldName,
+  const nootNames = visibleCards().map((card) => card.querySelector(".plugin-card__name")?.textContent);
+  check(nootNames.length === 2 && nootNames.includes(goldName) && nootNames.includes(market.items.dianguanjia.name),
     "按作者匹配插件卡片");
   await typeQuery("Au99.99");
   check(visibleCards().length === 1 && visibleCards()[0].querySelector(".plugin-card__name")?.textContent === goldName,
