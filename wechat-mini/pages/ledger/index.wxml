@@ -90,7 +90,10 @@
   <view class="sheet-panel" catchtap="noop">
     <view class="card-title-row">
       <text class="card-title">{{editing ? '编辑账单' : '记一笔'}}</text>
-      <text class="muted" bindtap="onCloseEditor">取消</text>
+      <view class="row sheet-head-actions">
+        <view class="sheet-save-btn tap" bindtap="onSaveRecord">{{busy ? '保存中…' : '保存'}}</view>
+        <text class="muted sheet-cancel" bindtap="onCloseEditor">取消</text>
+      </view>
     </view>
     <view class="segments">
       <view class="segment {{formKind === 'expense' ? 'active' : ''}}" data-kind="expense" bindtap="onFormKind">支出</view>
@@ -111,9 +114,8 @@
       </picker>
     </view>
     <input class="input-box" maxlength="-1" type="text" placeholder="备注（可选）" value="{{formNote}}" bindinput="onFormNote"/>
-    <view class="actions">
-      <view wx:if="{{editing}}" class="btn-danger" bindtap="onDeleteRecord">删除</view>
-      <view class="btn-primary" bindtap="onSaveRecord">{{busy ? '保存中…' : '保存'}}</view>
+    <view wx:if="{{editing}}" class="actions">
+      <view class="btn-danger grow" bindtap="onDeleteRecord">删除</view>
     </view>
   </view>
 </view>
