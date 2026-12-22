@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   NATIVE_PLUGINS, setNativePluginEnabled, setNativePluginInstalled, useNativePluginStates, type NativePluginId,
 } from "../../features/plugins";
@@ -136,7 +136,25 @@ export function PluginMarket({ settings, onSettingsChange, onOpenSettings, child
   const supportedCards = MARKET_CARDS.filter(({ id }) =>
     isNativePluginId(id) ? isNativePluginSupported(id, capabilities) : isPackagedPluginSupported(id, capabilities));
   const cards = orderMarketCards(listedMarketCards(supportedCards, isCardInstalled), isCardInstalled, activeIds, shown);
-  if (cards.map(({ id }) => id).join() !== shown.join()) setShown(cards.map(({ id }) => id));
+  // Moving an installed card to the front must not drag the settings page back to the top.
+  const sectionRef = useRef<HTMLElement>(null);
+  const scrollTop = useRef(0);
+  const order = cards.map(({ id }) => id).join();
+  const previousOrder = useRef("");
+  useEffect(() => {
+    const panel = sectionRef.current?.closest<HTMLElement>(".editor-panel");
+    if (!panel) return;
+    scrollTop.current = panel.scrollTop;
+    const remember = () => { scrollTop.current = panel.scrollTop; };
+    panel.addEventListener("scroll", remember, { passive: true });
+    return () => panel.removeEventListener("scroll", remember);
+  }, []);
+  useLayoutEffect(() => {
+    const panel = sectionRef.current?.closest<HTMLElement>(".editor-panel");
+    if (panel && previousOrder.current && previousOrder.current !== order) panel.scrollTop = scrollTop.current;
+    previousOrder.current = order;
+  }, [order]);
+  if (order !== shown.join()) setShown(cards.map(({ id }) => id));
   const searchableFor = (id: (typeof MARKET_CARDS)[number]["id"], authors: (typeof MARKET_CARDS)[number]["authors"]) => ({
     name: t.items[id].name,
     description: t.items[id].description,
@@ -145,7 +163,7 @@ export function PluginMarket({ settings, onSettingsChange, onOpenSettings, child
     authors,
   });
   const visibleCards = filterPluginCards(cards, ({ id, authors }) => searchableFor(id, authors), searchQuery);
-  return <section className={classic ? "plugin-market plugin-market--classic" : "plugin-market"} aria-label={t.title}>
+  return <section ref={sectionRef} className={classic ? "plugin-market plugin-market--classic" : "plugin-market"} aria-label={t.title}>
     <header className="plugin-market__header">
       <p className="plugin-market__hint">{t.hint}</p>
       {packagesInstalled.length > 0 && <p className="plugin-market__updates" role="status">

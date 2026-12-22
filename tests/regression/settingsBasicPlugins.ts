@@ -2,6 +2,7 @@ import { act } from "react";
 import { TRANSLATIONS } from "../../src/i18n";
 import { BASIC_PLUGIN_IDS, NATIVE_PLUGINS_KEY } from "../../src/features/plugins/native/storage";
 import { saveLegacySettingsUi } from "../../src/windows/settings/legacyUi";
+import { checkPluginInstallKeepsScroll } from "./pluginInstallScroll";
 
 export async function checkBasicPlugins(
   open: (category: string) => Promise<void>,
@@ -45,4 +46,5 @@ export async function checkBasicPlugins(
   check(document.querySelector('[data-settings-row="master"]') && !document.querySelector(".agent-tool-list__market"),
     "Classic sessions page keeps its own switches");
   await act(async () => { saveLegacySettingsUi(false); });
+  await checkPluginInstallKeepsScroll(open, check);
 }
