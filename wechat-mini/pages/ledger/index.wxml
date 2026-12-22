@@ -1,115 +1,119 @@
-<view class="page-wrap">
-  <view class="ledger-top">
+<page-meta page-style="{{showEditor ? 'overflow:hidden' : ''}}" />
+<view class="stack mono">
+  <sync-badge wx:if="{{syncBadge !== 'synced' && syncBadge !== 'syncing'}}" bindtapbadge="onSyncDetails" state="{{syncBadge}}" pending-count="{{pendingCount}}" conflict-count="{{conflictCount}}" />
+  <view wx:if="{{error}}" class="notice" bindtap="loadData">{{error}}</view>
+  <view class="panel ledger">
+    <view class="ledger-head">
+      <view class="row">
+        <view class="center step tap" data-delta="-1" bindtap="onStep" aria-label="上一期"><image class="icon" src="/assets/back-white.svg"/></view>
+        <view class="period">{{periodLabel}}</view>
+        <view class="center step tap {{current ? 'future' : ''}}" data-delta="1" bindtap="onStep" aria-label="下一期"><image class="icon" src="/assets/go-white.svg"/></view>
+        <view class="grow"></view>
+        <view wx:if="{{!current}}" class="jump tap" bindtap="onCurrent">{{scope === 'month' ? '本月' : '今年'}}</view>
+        <view class="row mode">
+          <view class="mode-tab {{scope === 'month' ? 'active' : ''}}" data-scope="month" bindtap="onSwitchScope">月</view>
+          <view class="mode-tab {{scope === 'year' ? 'active' : ''}}" data-scope="year" bindtap="onSwitchScope">年</view>
+        </view>
+      </view>
+      <view class="totals {{vertical ? 'vertical' : ''}}">
+        <view wx:for="{{sums}}" wx:key="label" class="sum">{{item.label}}<view class="sum-value">{{item.amount}}</view></view>
+      </view>
+    </view>
+    <view wx:if="{{calendar}}" class="days">
+      <view wx:for="{{weekdays}}" wx:key="*this" class="weekday">{{item}}</view>
+      <view wx:for="{{calendar.days}}" wx:key="date" bindtap="onChooseDay" data-date="{{item.date}}" aria-label="{{item.label}}"
+        style="grid-column-start:{{index === 0 ? calendar.offset : 'auto'}}"
+        class="center cell day {{item.value ? 'populated' : ''}} {{item.current ? 'current' : ''}} {{item.future ? 'future' : ''}} {{selected === item.date ? 'selected' : ''}}">
+        <text>{{item.day}}</text>
+        <view class="value {{item.income ? 'positive' : 'cost'}} {{item.small ? 'small' : ''}}">{{item.value}}</view>
+      </view>
+    </view>
+    <view wx:else class="months">
+      <view wx:for="{{annual.months}}" wx:key="key" data-month="{{item.key}}" bindtap="onJumpMonth"
+        class="center cell month {{item.current ? 'current' : ''}} {{item.future ? 'future' : ''}}">
+        <text class="bold">{{item.name}}</text>
+        <text wx:if="{{item.expense}}" class="value cost">{{item.expense}}</text>
+        <text wx:if="{{item.income}}" class="value positive">{{item.income}}</text>
+        <text wx:if="{{!item.count}}" class="muted">—</text>
+      </view>
+    </view>
+  </view>
+  <view class="segments">
+    <view wx:for="{{filters}}" wx:key="id" data-filter="{{item.id}}" class="segment {{item.id === filter ? 'active' : ''}}" bindtap="onFilter">{{item.label}}</view>
+  </view>
+  <view wx:if="{{loading}}" class="empty-state">正在加载账单…</view>
+  <block wx:elif="{{calendar && calendar.groups.length}}">
+    <view wx:for="{{calendar.groups}}" wx:key="date" wx:for-item="group">
+      <view class="caption">
+        <text>{{group.name}}</text>
+        <text wx:if="{{selected}}" class="link clear" bindtap="onChooseDay">查看整月</text>
+        <view class="grow"></view>{{group.total}}
+      </view>
+      <view class="panel lines">
+        <view wx:for="{{group.rows}}" wx:key="id" class="line bill" data-id="{{item.id}}" bindtap="onOpenEditor">
+          <view class="center spot {{item.tone}}"><image class="icon" src="/assets/{{item.icon}}.svg"/></view>
+          <view class="grow">
+            <view class="cut line-title">{{item.title}}</view>
+            <view class="cut line-detail">{{item.time}} · {{item.category}}</view>
+          </view>
+          <text class="amount {{item.income ? 'positive' : ''}}">{{item.amount}}</text>
+        </view>
+      </view>
+    </view>
+  </block>
+  <view wx:elif="{{annual && annual.summary.length}}" class="panel table {{annual.stacked ? 'stacked' : ''}}">
+    <view class="row heading">
+      <text class="month-name">月份</text>
+      <text class="grow" wx:for="{{annual.columns}}" wx:key="*this">{{item}}</text>
+      <view class="tiny"></view>
+    </view>
+    <view class="row summary tap" wx:for="{{annual.summary}}" wx:for-item="row" wx:key="key" data-month="{{row.key}}" bindtap="onJumpMonth">
+      <text class="month-name bold">{{row.name}}</text>
+      <view class="row grow entries">
+        <view class="grow entry {{item.label === '收入' ? 'positive' : ''}}" wx:for="{{row.values}}" wx:key="label">
+          <text wx:if="{{annual.stacked}}" class="muted">{{item.label}}</text>{{item.amount}}
+        </view>
+      </view>
+      <image class="tiny" src="/assets/go.svg"/>
+    </view>
+  </view>
+  <view wx:elif="{{!error}}" class="panel empty-state">
+    <view>{{emptyLabel}}</view>
+    <view wx:if="{{selected}}" class="link" bindtap="onChooseDay">查看整月</view>
+    <view wx:else class="line-detail">点下方「记一笔」添加收支</view>
+  </view>
+</view>
+<view class="dock">
+  <view class="btn-primary" bindtap="onOpenEditor"><image class="icon" src="/assets/plus-white.svg"/>记一笔</view>
+</view>
+<view wx:if="{{showEditor}}" class="sheet-mask" bindtap="onCloseEditor">
+  <view class="sheet-panel" catchtap="noop">
+    <view class="card-title-row">
+      <text class="card-title">{{editing ? '编辑账单' : '记一笔'}}</text>
+      <text class="muted" bindtap="onCloseEditor">取消</text>
+    </view>
+    <view class="segments">
+      <view class="segment {{formKind === 'expense' ? 'active' : ''}}" data-kind="expense" bindtap="onFormKind">支出</view>
+      <view class="segment {{formKind === 'income' ? 'active' : ''}}" data-kind="income" bindtap="onFormKind">收入</view>
+    </view>
+    <input class="input-box money-input" type="digit" placeholder="金额（元）" value="{{formAmount}}" bindinput="onFormAmount"/>
+    <view wx:if="{{!activeCategories.length}}" class="notice">请先在电脑上设置分类并同步</view>
     <view class="pill-row">
-      <view class="pill {{scope === 'month' ? 'pill-active' : ''}}" data-scope="month" bindtap="onSwitchScope">月视图</view>
-      <view class="pill {{scope === 'year' ? 'pill-active' : ''}}" data-scope="year" bindtap="onSwitchScope">年总览</view>
+      <view wx:for="{{activeCategories}}" wx:key="*this" class="pill {{formCategory === item ? 'pill-active' : ''}}"
+        data-category="{{item}}" bindtap="onFormCategory">{{item}}</view>
     </view>
-    <sync-badge state="{{syncBadge}}" pendingCount="{{pendingCount}}" conflictCount="{{conflictCount}}" />
-  </view>
-
-  <view class="card">
-    <view class="ledger-period-bar">
-      <view class="ledger-nav" bindtap="onPrevPeriod">‹</view>
-      <text class="ledger-period-text">{{periodLabel}}</text>
-      <view class="ledger-nav" bindtap="onNextPeriod">›</view>
+    <view class="row picker-row">
+      <picker class="grow" mode="date" end="{{today}}" value="{{formDate}}" bindchange="onFormDate">
+        <view class="row input-box"><image class="icon" src="/assets/calendar.svg"/>{{formDate}}</view>
+      </picker>
+      <picker class="grow" mode="time" value="{{formTime}}" bindchange="onFormTime">
+        <view class="row input-box"><image class="icon" src="/assets/clock.svg"/>{{formTime}}</view>
+      </picker>
     </view>
-    <view class="ledger-summary">
-      <view class="ledger-stat">
-        <text class="muted">支出</text>
-        <text class="ledger-expense">¥{{expenseText}}</text>
-      </view>
-      <view class="ledger-stat">
-        <text class="muted">收入</text>
-        <text class="ledger-income">¥{{incomeText}}</text>
-      </view>
-      <view class="ledger-stat">
-        <text class="muted">结余</text>
-        <text class="ledger-net">¥{{netText}}</text>
-      </view>
-    </view>
-  </view>
-
-  <view wx:if="{{scope === 'year'}}" class="card">
-    <view class="card-title-row">
-      <text class="card-title">月度汇总</text>
-      <text class="muted">点击月份查看明细</text>
-    </view>
-    <view wx:if="{{months.length === 0}}" class="empty-state">本年暂无账单记录</view>
-    <view
-      wx:for="{{months}}"
-      wx:key="month"
-      class="ledger-month-row"
-      data-month="{{item.month}}"
-      bindtap="onJumpMonth"
-    >
-      <text class="ledger-month-name">{{item.month}}</text>
-      <view class="ledger-month-nums">
-        <text class="ledger-expense">-¥{{item.expenseText}}</text>
-        <text class="ledger-income">+¥{{item.incomeText}}</text>
-      </view>
-    </view>
-  </view>
-
-  <view wx:if="{{scope === 'month'}}" class="card">
-    <view class="card-title-row">
-      <text class="card-title">本月明细 ({{records.length}})</text>
-      <view class="btn-ghost ledger-add-btn" bindtap="onOpenCreate">+ 记一笔</view>
-    </view>
-    <view wx:if="{{records.length === 0}}" class="empty-state">本月暂无账单记录</view>
-    <view
-      wx:for="{{records}}"
-      wx:key="id"
-      class="ledger-item"
-      data-id="{{item.id}}"
-      bindtap="onOpenEdit"
-    >
-      <view class="ledger-item-main">
-        <text class="ledger-item-cat">{{item.category}}</text>
-        <text class="muted">{{item.timeText}} {{item.note}}</text>
-      </view>
-      <text class="{{item.kind === 'income' ? 'ledger-income' : 'ledger-expense'}} ledger-item-amt">
-        {{item.amountText}}
-      </text>
-    </view>
-  </view>
-
-  <view wx:if="{{showEditor}}" class="sheet-mask" bindtap="onCloseEditor">
-    <view class="sheet-panel" catchtap="noop">
-      <view class="card-title-row">
-        <text class="card-title">{{editingId ? '编辑账单' : '新增账单'}}</text>
-        <text class="muted" bindtap="onCloseEditor">取消</text>
-      </view>
-      <view class="pill-row ledger-kind-row">
-        <view class="pill {{formKind === 'expense' ? 'pill-active' : ''}}" data-kind="expense" bindtap="onFormKind">支出</view>
-        <view class="pill {{formKind === 'income' ? 'pill-active' : ''}}" data-kind="income" bindtap="onFormKind">收入</view>
-      </view>
-      <input
-        class="input-box"
-        type="digit"
-        placeholder="金额（元，如 28.50）"
-        value="{{formAmount}}"
-        bindinput="onFormAmount"
-      />
-      <view class="pill-row ledger-cat-row">
-        <view
-          wx:for="{{activeCategories}}"
-          wx:key="*this"
-          class="pill {{formCategory === item ? 'pill-active' : ''}}"
-          data-category="{{item}}"
-          bindtap="onFormCategory"
-        >{{item}}</view>
-      </view>
-      <input
-        class="input-box"
-        type="text"
-        placeholder="备注（可选）"
-        value="{{formNote}}"
-        bindinput="onFormNote"
-      />
-      <view class="ledger-editor-actions">
-        <view wx:if="{{editingId}}" class="btn-danger ledger-editor-btn" bindtap="onDeleteRecord">删除</view>
-        <view class="btn-primary ledger-editor-btn" bindtap="onSaveRecord">保存</view>
-      </view>
+    <input class="input-box" maxlength="-1" type="text" placeholder="备注（可选）" value="{{formNote}}" bindinput="onFormNote"/>
+    <view class="actions">
+      <view wx:if="{{editing}}" class="btn-danger" bindtap="onDeleteRecord">删除</view>
+      <view class="btn-primary" bindtap="onSaveRecord">{{busy ? '保存中…' : '保存'}}</view>
     </view>
   </view>
 </view>

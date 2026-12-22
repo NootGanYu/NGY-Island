@@ -1,4 +1,6 @@
 {
+  "navigationStyle": "custom",
+  "navigationBarBackgroundColor": "#d9f1f1",
   "navigationBarTitleText": "灵动岛",
   "enablePullDownRefresh": true,
   "usingComponents": {

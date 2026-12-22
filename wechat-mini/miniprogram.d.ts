@@ -23,6 +23,8 @@ declare namespace WechatMiniprogram {
 }
 
 interface WxApi {
+  getMenuButtonBoundingClientRect(): { top: number; height: number; bottom: number };
+  pageScrollTo(options: { scrollTop: number; duration: number }): void;
   request(option: WechatMiniprogram.RequestOption): void;
   getStorageSync<T = unknown>(key: string): T;
   setStorageSync(key: string, data: unknown): void;

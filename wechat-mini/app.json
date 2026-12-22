@@ -10,7 +10,7 @@
   "window": {
     "backgroundColor": "#f3f6f7",
     "backgroundTextStyle": "dark",
-    "navigationBarBackgroundColor": "#f3f6f7",
+    "navigationBarBackgroundColor": "#ffffff",
     "navigationBarTitleText": "灵动岛",
     "navigationBarTextStyle": "black"
   },
@@ -22,10 +22,14 @@
     "list": [
       {
         "pagePath": "pages/home/index",
+        "iconPath": "assets/home.png",
+        "selectedIconPath": "assets/home-on.png",
         "text": "首页"
       },
       {
         "pagePath": "pages/mine/index",
+        "iconPath": "assets/user.png",
+        "selectedIconPath": "assets/user-on.png",
         "text": "我的"
       }
     ]

@@ -1,21 +1,7 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
-import { registerHooks } from "node:module";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
-
-// Allow Node to resolve WeChat Mini Program's extensionless TS imports (e.g. "./config").
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if ((specifier.startsWith("./") || specifier.startsWith("../")) && !specifier.endsWith(".ts") && !specifier.endsWith(".js") && !specifier.endsWith(".mjs")) {
-      const candidate = new URL(`${specifier}.ts`, context.parentURL);
-      if (existsSync(fileURLToPath(candidate))) {
-        return { url: candidate.href, shortCircuit: true };
-      }
-    }
-    return nextResolve(specifier, context);
-  },
-});
+import { createMemoryStorage } from "./runtime.mjs";
 
 const {
   formatCents,
@@ -25,11 +11,9 @@ const {
 } = await import("../services/money.ts");
 const { formatIsoDate, shiftMonth, shiftYear } = await import("../services/date.ts");
 const {
-  getEtag,
   loadSession,
   readCache,
   saveSession,
-  setEtag,
   setStorageAdapter,
   wipeAllAccountData,
   writeCache,
@@ -44,27 +28,6 @@ const {
   removePendingOp,
 } = await import("../services/queue.ts");
 
-function createMemoryStorage() {
-  const store = new Map();
-  return {
-    store,
-    adapter: {
-      get(key) {
-        return store.has(key) ? store.get(key) : null;
-      },
-      set(key, value) {
-        store.set(key, value);
-      },
-      remove(key) {
-        store.delete(key);
-      },
-      keys() {
-        return Array.from(store.keys());
-      },
-    },
-  };
-}
-
 describe("wechat-mini money helpers (integer cents)", () => {
   it("parses yuan strings without floating-point drift", () => {
     assert.equal(yuanInputToCents("19.99"), 1999);
@@ -74,6 +37,8 @@ describe("wechat-mini money helpers (integer cents)", () => {
     assert.equal(yuanInputToCents("-5"), null);
     assert.equal(yuanInputToCents("12.345"), null);
     assert.equal(yuanInputToCents("abc"), null);
+    assert.equal(yuanInputToCents("99999999.99"), 9999999999);
+    assert.equal(yuanInputToCents("100000000.00"), null);
   });
 
   it("formats cents and sums expense/income accurately", () => {
@@ -181,8 +146,7 @@ describe("wechat-mini cache & revocation wipe", () => {
       timezone: "Asia/Shanghai",
       serverUrl: "https://sync.example.com/ngy-sync",
     });
-    writeCache("home_overview", { today: "2026-12-21" });
-    setEtag("/api/mobile/v1/home", "\"etag-1\"");
+    writeCache("home_today", { today: "2026-12-21", _etag: "\"etag-1\"" });
     enqueueOperation({
       operationId: "op_wipe",
       entity: "todo",
@@ -194,15 +158,13 @@ describe("wechat-mini cache & revocation wipe", () => {
     });
 
     assert.ok(loadSession());
-    assert.ok(readCache("home_overview"));
-    assert.equal(getEtag("/api/mobile/v1/home"), "\"etag-1\"");
+    assert.equal(readCache("home_today")._etag, "\"etag-1\"");
     assert.equal(loadPendingOps().length, 1);
 
     wipeAllAccountData();
 
     assert.equal(loadSession(), null);
-    assert.equal(readCache("home_overview"), null);
-    assert.equal(getEtag("/api/mobile/v1/home"), null);
+    assert.equal(readCache("home_today"), null);
     assert.equal(loadPendingOps().length, 0);
     assert.equal(mem.store.get("unrelated_key"), "keep-me");
   });

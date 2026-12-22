@@ -1,51 +1,58 @@
-<view class="page-wrap">
-  <view class="card">
-    <view class="card-title-row">
-      <text class="card-title">当前账号</text>
-      <sync-badge
-        state="{{syncBadge}}"
-        pendingCount="{{pendingCount}}"
-        conflictCount="{{conflictCount}}"
-        bindtapbadge="onSyncNow"
-      />
+<view class="root-nav" style="padding-top:{{nav.top}}px;">
+  <view class="center root-title" style="height:{{nav.height}}px;">
+    <view class="nav-sync" bindtap="onStatus">
+      <sync-badge state="{{syncBadge}}" pending-count="{{pendingCount}}" conflict-count="{{conflictCount}}" />
     </view>
-    <view class="mine-email">{{email || '未登录'}}</view>
-    <view class="muted">服务器：{{serverUrl}}</view>
-    <view class="muted">时区：{{timezone}}</view>
+    我的
   </view>
-
-  <view class="card">
-    <view class="card-title-row">
-      <text class="card-title">同步队列与冲突</text>
-      <text class="mine-action" bindtap="onSyncNow">立即同步</text>
-    </view>
-    <view class="mine-row">
-      <text>待上传离线操作</text>
-      <text class="mine-val">{{pendingCount}} 条</text>
-    </view>
-    <view class="mine-row" bindtap="onOpenConflicts">
-      <text>待处理字段冲突</text>
-      <text class="mine-val {{conflictCount > 0 ? 'mine-val-danger' : ''}}">
-        {{conflictCount}} 条 {{conflictCount > 0 ? '→ 处理' : ''}}
-      </text>
-    </view>
-  </view>
-
-  <view class="card">
-    <view class="card-title-row">
-      <text class="card-title">隐私边界</text>
-    </view>
-    <view class="muted">
-      小程序仅读写账单、待办与项目数据；桌面端的每日笔记、薪资倒计时、剪贴板、插件开关与本机路径不会被服务端下发。
-    </view>
-  </view>
-
-  <view class="btn-danger" bindtap="onLogout">退出登录并清除本地缓存</view>
-
-  <conflict-sheet
-    visible="{{showConflicts}}"
-    conflicts="{{conflicts}}"
-    bindclose="onCloseConflicts"
-    bindresolve="onResolveConflict"
-  />
 </view>
+<view class="hero"><image class="coast" src="/assets/coast.svg" mode="scaleToFill"/></view>
+<view class="stack profile">
+  <view class="panel identity">
+    <view class="avatar center">{{avatar}}</view>
+    <view class="name bold">{{name}}</view>
+    <view class="email">{{email}}</view>
+    <view class="signed center green"><image class="tiny" src="/assets/check.svg"/> 已登录</view>
+  </view>
+  <view class="panel lines">
+    <view class="line status" bindtap="onStatus">
+      <view class="center spot green"><image class="icon" src="/assets/cloud.svg"/></view>
+      <text class="grow">同步状态</text><text class="muted">{{label}}</text><image class="tiny" src="/assets/go.svg"/>
+    </view>
+    <view class="line scope" bindtap="onScope">
+      <view class="center spot green"><image class="icon" src="/assets/shield.svg"/></view>
+      <text class="grow">同步范围</text><text class="muted">仅 3 个功能</text><image class="tiny" src="/assets/go.svg"/>
+    </view>
+  </view>
+  <view class="panel lines">
+    <view class="line logout" bindtap="onLogout">
+      <view class="center spot rose"><image class="icon" src="/assets/logout.svg"/></view>
+      <text class="grow">退出登录</text><image class="tiny" src="/assets/go.svg"/>
+    </view>
+  </view>
+</view>
+<view wx:if="{{sheet}}" class="sheet-mask" bindtap="onClose">
+  <view class="sheet-panel" catchtap="noop">
+    <view class="card-title-row">
+      <text class="card-title">{{sheet === 'scope' ? '同步范围' : sheet === 'logout' ? '还有修改未同步' : '同步状态'}}</text>
+      <image class="icon" src="/assets/close.svg" bindtap="onClose" aria-label="关闭"/>
+    </view>
+    <block wx:if="{{sheet === 'scope'}}">
+      <view class="line row" wx:for="{{['账单','待办','项目']}}" wx:key="*this">
+        <text class="grow">{{item}}</text><image class="icon" src="/assets/check.svg"/>
+      </view>
+      <view class="muted">历史账单、历史待办和其他项目按需读取。每日笔记、剪贴板和桌面设置不会同步到小程序。</view>
+    </block>
+    <block wx:else>
+      <view class="line row"><text class="grow">{{label}}</text><text class="muted">上次同步 {{lastSync}}</text></view>
+      <view class="line row"><text class="grow">待上传</text>{{pendingCount}} 条</view>
+      <view class="line row" bindtap="onOpenConflicts"><text class="grow">同步冲突</text><text class="link">{{conflictCount ? '处理 ' + conflictCount + ' 条冲突' : '无'}}</text></view>
+      <view wx:if="{{syncBadge === 'offline'}}" class="notice">暂时无法连接同步服务，未上传的修改会保留在本机。</view>
+      <view class="actions">
+        <view wx:if="{{sheet === 'logout'}}" class="btn-danger" bindtap="confirmLogout">放弃并退出</view>
+        <view class="btn-primary" bindtap="onSyncNow">{{refreshing ? '同步中…' : '立即同步'}}</view>
+      </view>
+    </block>
+  </view>
+</view>
+<conflict-sheet visible="{{showConflicts}}" conflicts="{{conflicts}}" bindclose="onCloseConflicts" bindresolve="onResolveConflict" />

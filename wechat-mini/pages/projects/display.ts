@@ -1,21 +1,19 @@
-import type { ProjectDetailResponse, ProjectItem, ProjectStatus, ProjectSummary } from "../../services/types";
+import type { MobileOperation, ProjectDetailResponse, ProjectItem, ProjectStatus, ProjectSummary } from "../../services/types";
 
 export type DisplayProject = ProjectSummary & { progressPct: number };
 export type DisplayItem = ProjectItem & { statusLabel: string };
 
 const STATUS_LABELS: Record<ProjectStatus, string> = {
-  todo: "待开始",
+  todo: "待办",
   inProgress: "进行中",
-  verify: "待验证",
+  verify: "验证",
   done: "已完成",
 };
 
-export const STATUS_CYCLE: ProjectStatus[] = ["todo", "inProgress", "verify", "done"];
-
 export const STATUS_OPTIONS: Array<{ value: ProjectStatus; label: string }> = [
-  { value: "todo", label: "待开始" },
+  { value: "todo", label: "待办" },
   { value: "inProgress", label: "进行中" },
-  { value: "verify", label: "待验证" },
+  { value: "verify", label: "验证" },
   { value: "done", label: "已完成" },
 ];
 
@@ -38,8 +36,30 @@ export function toDisplayItems(items: ProjectItem[], filter: "all" | ProjectStat
 export function projectDetailView(data: ProjectDetailResponse, filter: "all" | ProjectStatus) {
   const allItems = data.items || [];
   return {
-    activeProject: data.project,
+    activeProject: toDisplayProject(data.project),
     allItems,
     filteredItems: toDisplayItems(allItems, filter),
   };
+}
+
+// Pending changes stay in the queue. Never store the optimistic view as a server snapshot.
+export function withPendingItems(data: ProjectDetailResponse, pending: MobileOperation[]): ProjectDetailResponse {
+  const project = { ...data.project };
+  const items = [...data.items];
+  for (const op of pending) {
+    if (op.entity === "project" && op.id === project.id) {
+      Object.assign(project, op.changes);
+    }
+    if (op.entity !== "projectItem" || op.projectId !== project.id) continue;
+    const i = items.findIndex(item => item.id === op.id);
+    if (op.action === "delete" && i >= 0) items.splice(i, 1);
+    if (op.action === "update" && i >= 0) items[i] = { ...items[i], ...op.changes };
+    if (op.action === "create" && i < 0) items.unshift({
+      id: op.id, projectId: project.id, title: String(op.changes?.title ?? ""),
+      note: String(op.changes?.note ?? ""), status: (op.changes?.status as ProjectStatus) || "todo",
+    });
+  }
+  project.totalCount = items.length;
+  project.doneCount = items.filter(i => i.status === "done").length;
+  return { project, items };
 }

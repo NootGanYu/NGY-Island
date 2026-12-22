@@ -50,6 +50,12 @@ function notify(): void {
   }
 }
 
+export function reportRefresh(success: boolean) {
+  online = success;
+  if (success) lastSyncedAt = Date.now();
+  notify();
+}
+
 export function subscribeSyncState(fn: Listener, refresh?: () => Promise<void>): () => void {
   listeners.set(fn, refresh);
   fn(getSyncState());
@@ -66,6 +72,8 @@ export async function drainQueue(): Promise<{
   if (draining || !loadSession()) {
     return { flushed: 0, conflicted: false, offline: !online };
   }
+  const ordered = orderPendingOps(loadPendingOps());
+  if (!ordered.length) return { flushed: 0, conflicted: false, offline: false };
   draining = true;
   notify();
 
@@ -74,7 +82,6 @@ export async function drainQueue(): Promise<{
   let hitOffline = false;
 
   try {
-    const ordered = orderPendingOps(loadPendingOps());
     for (const op of ordered) {
       try {
         await submitOperation(op);
@@ -119,8 +126,12 @@ export async function drainQueue(): Promise<{
 
 export async function queueAndSync(
   input: Omit<MobileOperation, "operationId" | "createdAt">,
-): Promise<{ queued: MobileOperation; conflicted: boolean; offline: boolean }> {
+): Promise<{ queued: MobileOperation; conflicted: boolean; offline: boolean } | null> {
   const queued = enqueueOperation(input);
+  if (!loadPendingOps().some(op => op.operationId === queued.operationId)) {
+    wx.showToast({ title: "未能保存，请检查本机存储空间", icon: "none" });
+    return null;
+  }
   notify();
   const result = await drainQueue();
   return { queued, conflicted: result.conflicted, offline: result.offline };

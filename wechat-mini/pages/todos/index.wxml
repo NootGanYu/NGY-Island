@@ -1,143 +1,69 @@
-<view class="page-wrap">
-  <view class="top-bar">
-    <view class="top-left">
-      <text class="top-title">待办事项</text>
-      <text class="muted">{{today}}</text>
+<page-meta page-style="{{showEditor ? 'overflow:hidden' : ''}}"/>
+<view class="stack">
+  <sync-badge wx:if="{{syncBadge !== 'synced' && syncBadge !== 'syncing'}}" bindtapbadge="onSyncDetails" state="{{syncBadge}}" pending-count="{{pendingCount}}" conflict-count="{{conflictCount}}" />
+  <view wx:if="{{error}}" class="notice" bindtap="loadData">{{error}}</view>
+  <view class="segments">
+    <view wx:for="{{tabs}}" wx:key="id" class="segment {{item.id === view ? 'active' : ''}}" data-view="{{item.id}}" bindtap="onSwitchView">{{item.label}}</view>
+  </view>
+  <view wx:if="{{view === 'today'}}" class="panel today-info">
+    <view class="row"><text class="grow card-title">{{dateLabel}}</text><text class="muted">{{done}} / {{total}} 已完成</text></view>
+    <view class="progress"><view class="progress-fill" style="width:{{progress}}%"></view></view>
+  </view>
+  <view wx:if="{{loading}}" class="empty-state">正在加载待办…</view>
+  <view wx:elif="{{!error && (view === 'today' ? !total : !groups.length)}}" class="panel empty-state">
+    <view>{{view === 'today' ? '今天还没有待办' : view === 'scheduled' ? '还没有安排' : '暂无历史待办'}}</view>
+    <view class="line-detail">{{view === 'today' ? '把接下来要做的事记下来' : '在新建待办时可以选择日期'}}</view>
+  </view>
+  <view wx:for="{{groups}}" wx:key="name" wx:for-item="group" wx:for-index="g">
+    <view class="caption">{{group.name}} · {{group.rows.length}}</view>
+    <view class="panel lines">
+      <view wx:for="{{group.rows}}" wx:key="id" class="line task {{item.completed ? 'done' : ''}}">
+        <view wx:if="{{view === 'today' && !item.readOnly}}" class="center mark" data-group="{{g}}" data-index="{{index}}" bindtap="onToggle"
+          aria-label="{{item.completed ? '取消完成' : '完成'}}{{item.title}}">
+          <view class="center circle"><image wx:if="{{item.completed}}" class="tiny" src="/assets/check-white.svg"/></view>
+        </view>
+        <image wx:else class="icon" src="/assets/{{item.completed ? 'check' : 'calendar'}}.svg"/>
+        <view class="row grow task-content" data-group="{{g}}" data-index="{{index}}" bindtap="onOpen">
+          <view class="grow">
+            <view class="line-title">{{item.title}}</view>
+            <view wx:if="{{item.time}}" class="row line-detail"><image class="tiny" src="/assets/clock.svg"/>{{item.time}} · 桌面提醒</view>
+          </view>
+          <image class="tiny" src="/assets/{{item.readOnly ? 'go' : 'edit'}}.svg"/>
+        </view>
+      </view>
     </view>
-    <sync-badge
-      state="{{syncBadge}}"
-      pendingCount="{{pendingCount}}"
-      conflictCount="{{conflictCount}}"
-      bind:tapbadge="onManualSync"
-    />
   </view>
-
-  <view class="pill-row tab-bar">
-    <view
-      class="pill {{view === 'today' ? 'pill-active' : ''}}"
-      data-view="today"
-      bindtap="onSwitchView"
-    >今日</view>
-    <view
-      class="pill {{view === 'scheduled' ? 'pill-active' : ''}}"
-      data-view="scheduled"
-      bindtap="onSwitchView"
-    >计划</view>
-    <view
-      class="pill {{view === 'yesterday-open' ? 'pill-active' : ''}}"
-      data-view="yesterday-open"
-      bindtap="onSwitchView"
-    >昨日未完</view>
-    <view
-      class="pill {{view === 'history' ? 'pill-active' : ''}}"
-      data-view="history"
-      bindtap="onSwitchView"
-    >历史</view>
-  </view>
-
-  <!-- Today view -->
-  <view wx:if="{{view === 'today'}}" class="card">
+  <view wx:if="{{next !== null}}" class="center link" bindtap="onMore">{{busy ? '加载中…' : '查看更多历史'}}</view>
+</view>
+<view class="dock"><view class="btn-primary" bindtap="onOpen"><image class="icon" src="/assets/plus-white.svg"/>新建待办</view></view>
+<view wx:if="{{showEditor}}" class="sheet-mask" bindtap="onClose">
+  <view class="sheet-panel" catchtap="noop">
     <view class="card-title-row">
-      <text class="card-title">今日待办 ({{todayItems.length}})</text>
-      <view class="btn-ghost add-btn" bindtap="onOpenCreateToday">+ 新增</view>
+      <text class="card-title">{{editing ? (editing.readOnly ? '历史待办' : '编辑待办') : '新建待办'}}</text>
+      <text class="muted" bindtap="onClose">{{editing && editing.readOnly ? '关闭' : '取消'}}</text>
     </view>
-    <view wx:if="{{todayItems.length === 0}}" class="empty-state">今日暂无待办</view>
-    <view wx:for="{{todayItems}}" wx:key="id" class="todo-row">
-      <view
-        class="todo-check {{item.completed ? 'todo-check--done' : ''}}"
-        data-id="{{item.id}}"
-        bindtap="onToggleToday"
-      >
-        <text wx:if="{{item.completed}}">✓</text>
+    <block wx:if="{{editing && editing.readOnly}}">
+      <view class="line-title">{{formTitle}}</view>
+      <view class="line-detail">{{formDate}} {{formTime}} · {{editing.completed ? '已完成' : '未完成'}} · 只读</view>
+    </block>
+    <block wx:else>
+      <textarea class="input-box" auto-height placeholder="待办内容" value="{{formTitle}}" bindinput="onTitle" maxlength="-1"/>
+      <text class="field">日期</text>
+      <picker mode="date" value="{{formDate}}" start="{{today}}" bindchange="onDate">
+        <view class="row input-box"><image class="icon" src="/assets/calendar.svg"/>{{formDate}}</view>
+      </picker>
+      <text class="field">桌面提醒</text>
+      <view class="row input-box">
+        <picker class="grow" mode="time" value="{{formTime || '09:00'}}" bindchange="onTime">
+          <view class="row"><image class="icon" src="/assets/clock.svg"/>{{formTime || '不提醒'}}</view>
+        </picker>
+        <text wx:if="{{formTime}}" class="link" bindtap="onClearTime">清除</text>
       </view>
-      <view class="todo-body" data-id="{{item.id}}" bindtap="onOpenEditToday">
-        <text class="todo-title {{item.completed ? 'todo-title--done' : ''}}">{{item.title}}</text>
+      <view class="muted">提醒由电脑端触发，需保持灵动岛运行。</view>
+      <view class="actions">
+        <view wx:if="{{editing}}" class="btn-danger" bindtap="onDelete">删除</view>
+        <view class="btn-primary" bindtap="onSave">{{busy ? '保存中…' : '保存'}}</view>
       </view>
-    </view>
-  </view>
-
-  <!-- Scheduled view -->
-  <view wx:if="{{view === 'scheduled'}}" class="card">
-    <view class="card-title-row">
-      <text class="card-title">未来计划 ({{scheduledItems.length}})</text>
-      <view class="btn-ghost add-btn" bindtap="onOpenCreateScheduled">+ 新增计划</view>
-    </view>
-    <view wx:if="{{scheduledItems.length === 0}}" class="empty-state">暂无未来计划</view>
-    <view
-      wx:for="{{scheduledItems}}"
-      wx:key="id"
-      class="todo-row"
-      data-id="{{item.id}}"
-      bindtap="onOpenEditScheduled"
-    >
-      <view class="date-tag">{{item.date}}</view>
-      <view class="todo-body">
-        <text class="todo-title">{{item.title}}</text>
-      </view>
-    </view>
-  </view>
-
-  <!-- Yesterday open view (read-only source, copy to today) -->
-  <view wx:if="{{view === 'yesterday-open'}}" class="card">
-    <view class="card-title-row">
-      <text class="card-title">昨日未完 ({{yesterdayItems.length}})</text>
-      <text class="muted">历史只读</text>
-    </view>
-    <view wx:if="{{yesterdayItems.length === 0}}" class="empty-state">昨日待办已全部完成</view>
-    <view wx:for="{{yesterdayItems}}" wx:key="id" class="todo-row">
-      <view class="todo-body">
-        <text class="todo-title">{{item.title}}</text>
-      </view>
-      <view class="btn-ghost carry-btn" data-id="{{item.id}}" bindtap="onCarryOver">移到今日</view>
-    </view>
-  </view>
-
-  <!-- History view (read-only, paginated) -->
-  <view wx:if="{{view === 'history'}}">
-    <view wx:if="{{historyDays.length === 0}}" class="card">
-      <view class="empty-state">近 90 天暂无历史待办记录</view>
-    </view>
-    <view wx:for="{{historyDays}}" wx:key="date" class="card">
-      <view class="card-title-row">
-        <text class="card-title">{{item.date}}</text>
-        <text class="muted">只读 · {{item.todos.length}} 项</text>
-      </view>
-      <view wx:for="{{item.todos}}" wx:for-item="todo" wx:key="id" class="history-row">
-        <text class="history-dot {{todo.completed ? 'history-dot--done' : ''}}">{{todo.completed ? '✓' : '○'}}</text>
-        <text class="todo-title {{todo.completed ? 'todo-title--done' : ''}}">{{todo.title}}</text>
-      </view>
-    </view>
-    <view wx:if="{{historyNextCursor !== null}}" class="btn-ghost load-more-btn" bindtap="onLoadMoreHistory">
-      {{loadingMore ? '加载中...' : '加载更多历史'}}
-    </view>
-  </view>
-
-  <!-- Editor bottom sheet -->
-  <view wx:if="{{showEditor}}" class="sheet-mask" bindtap="onCloseEditor">
-    <view class="sheet-panel" catchtap="noop">
-      <view class="card-title-row">
-        <text class="card-title">{{editingId ? '编辑待办' : (editorMode === 'scheduled' ? '新增计划待办' : '新增今日待办')}}</text>
-        <text class="muted" bindtap="onCloseEditor">取消</text>
-      </view>
-      <input
-        class="input-box"
-        placeholder="待办内容"
-        value="{{formTitle}}"
-        bindinput="onFormTitle"
-      />
-      <view wx:if="{{editorMode === 'scheduled' || editingId}}">
-        <text class="field-label">计划日期 (YYYY-MM-DD，留空或填今日则归入今日)</text>
-        <input
-          class="input-box"
-          placeholder="例如 2026-12-25"
-          value="{{formDate}}"
-          bindinput="onFormDate"
-        />
-      </view>
-      <view class="sheet-actions">
-        <view wx:if="{{editingId}}" class="btn-danger sheet-btn" bindtap="onDeleteTodo">删除</view>
-        <view class="btn-primary sheet-btn" bindtap="onSaveTodo">保存</view>
-      </view>
-    </view>
+    </block>
   </view>
 </view>

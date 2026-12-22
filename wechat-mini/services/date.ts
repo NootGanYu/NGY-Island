@@ -44,3 +44,35 @@ export function generateClientId(prefix: string): string {
   const rand = Math.random().toString(36).slice(2, 10);
   return `${prefix}_${Date.now().toString(36)}_${rand}`;
 }
+
+// Match the fixed offsets used for mobile query boundaries on the sync server.
+const offsets: Record<string, number> = {
+  "America/New_York": -300, "America/Los_Angeles": -480,
+  "Europe/Berlin": 60, "Europe/Paris": 60, "Europe/London": 0,
+  "Asia/Tokyo": 540, "Asia/Seoul": 540, "Etc/UTC": 0, UTC: 0, GMT: 0,
+};
+
+export function zoneMinutes(zone: string): number {
+  const match = /^(?:UTC|GMT)([+-])(\d{1,2})(?::(\d{1,2}))?$/.exec(zone);
+  if (match && +match[2] <= 14 && +(match[3] || 0) < 60) {
+    return (match[1] === "-" ? -1 : 1) * (+match[2] * 60 + +(match[3] || 0));
+  }
+  return offsets[zone] ?? 480;
+}
+
+export function localParts(zone: string, ms = Date.now()) {
+  const iso = new Date(ms + zoneMinutes(zone) * 60000).toISOString();
+  return { date: iso.slice(0, 10), time: iso.slice(11, 16) };
+}
+
+export function timestamp(zone: string, date: string, time: string): number {
+  return Date.parse(date + "T" + time + ":00Z") - zoneMinutes(zone) * 60000;
+}
+
+export function dayLabel(date: string): string {
+  return Number(date.slice(5, 7)) + "月" + Number(date.slice(8)) + "日";
+}
+
+export function longDate(date: string): string {
+  return dayLabel(date) + " 星期" + "日一二三四五六"[new Date(date + "T00:00:00Z").getUTCDay()];
+}

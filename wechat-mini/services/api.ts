@@ -1,8 +1,6 @@
 import {
-  getEtag,
   loadSession,
   saveSession,
-  setEtag,
   wipeAllAccountData,
 } from "./cache";
 import { normalizeServerUrl, REQUEST_TIMEOUT_MS } from "./config";
@@ -64,7 +62,7 @@ function rawRequest<T>(options: {
   method?: "GET" | "POST" | "DELETE";
   data?: unknown;
   token?: string;
-  useEtag?: boolean;
+  etag?: string;
 }): Promise<{ statusCode: number; data: T; headers: Record<string, string> }> {
   return new Promise((resolve, reject) => {
     const header: Record<string, string> = {
@@ -73,10 +71,7 @@ function rawRequest<T>(options: {
     if (options.token) {
       header.Authorization = `Bearer ${options.token}`;
     }
-    if (options.useEtag) {
-      const etag = getEtag(options.path);
-      if (etag) header["If-None-Match"] = etag;
-    }
+    if (options.etag) header["If-None-Match"] = options.etag;
 
     wx.request({
       url: `${normalizeServerUrl(options.serverUrl)}${options.path}`,
@@ -132,14 +127,14 @@ function parseErrorBody(data: unknown): {
   return { error: "request_failed" };
 }
 
-async function authedGet<T>(path: string, useEtag = true): Promise<FetchResult<T>> {
+async function authedGet<T extends object>(path: string, previous?: T): Promise<FetchResult<T>> {
   const session = requireSession();
   const res = await rawRequest<T>({
     serverUrl: session.serverUrl,
     path,
     method: "GET",
     token: session.token,
-    useEtag,
+    etag: (previous as { _etag?: string } | undefined)?._etag,
   });
   if (loadSession()?.token !== session.token) throw new ApiError(401, "session_changed");
   if (res.statusCode === 304) {
@@ -153,9 +148,8 @@ async function authedGet<T>(path: string, useEtag = true): Promise<FetchResult<T
     throw new ApiError(res.statusCode, err.error, err);
   }
   const etag = findHeader(res.headers, "etag");
-  if (useEtag && etag) {
-    setEtag(path, etag);
-  }
+  // Keep validators with the exact snapshot, so an evicted or partial cache cannot cause a 304.
+  if (etag) Object.assign(res.data, { _etag: etag });
   return { notModified: false, data: res.data };
 }
 
@@ -223,38 +217,60 @@ export async function logoutSession(): Promise<void> {
   wipeAllAccountData();
 }
 
-export function fetchHome(): Promise<FetchResult<HomeOverview>> {
-  return authedGet<HomeOverview>("/api/mobile/v1/home", true);
+export function fetchHome(previous?: HomeOverview): Promise<FetchResult<HomeOverview>> {
+  return authedGet<HomeOverview>("/api/mobile/v1/home", previous);
 }
 
-export function fetchLedgerMonth(month: string, cursor?: number): Promise<FetchResult<LedgerResponse>> {
-  const suffix = typeof cursor === "number" ? `&cursor=${cursor}&limit=50` : "&limit=50";
-  return authedGet<LedgerResponse>(`/api/mobile/v1/ledger?month=${encodeURIComponent(month)}${suffix}`, cursor === undefined);
+// A first-page validator cannot vouch for subsequent pages. Only publish a complete snapshot.
+async function fetchPages<T extends { nextCursor?: number | null }>(
+  path: string, rows: (data: T) => { id: string }[], total: (data: T) => number,
+  previous?: T,
+): Promise<FetchResult<T>> {
+  const result = await authedGet<T>(path, previous);
+  const first = result.data;
+  if (!first) return result;
+  const account = loadSession()?.token;
+  const items = rows(first);
+  let cursor = first.nextCursor;
+  if (cursor != null) Reflect.deleteProperty(first, "_etag");
+  while (cursor != null) {
+    if (cursor !== items.length || !cursor || cursor >= total(first) || account !== loadSession()?.token) {
+      throw new ApiError(409, "stale_page");
+    }
+    const { data } = await authedGet<T>(path + "&cursor=" + cursor);
+    if (!data || total(data) !== total(first) || !rows(data).length) throw new ApiError(409, "stale_page");
+    items.push(...rows(data));
+    cursor = data.nextCursor;
+  }
+  if (items.length !== total(first) || new Set(items.map(item => item.id)).size !== items.length) {
+    throw new ApiError(409, "stale_page");
+  }
+  first.nextCursor = null;
+  return result;
 }
 
-export function fetchLedgerYear(year: string): Promise<FetchResult<LedgerResponse>> {
-  return authedGet<LedgerResponse>(`/api/mobile/v1/ledger?year=${encodeURIComponent(year)}`, true);
+export function fetchLedgerMonth(month: string, previous?: LedgerResponse) {
+  return fetchPages<LedgerResponse>("/api/mobile/v1/ledger?month=" + encodeURIComponent(month) + "&limit=50",
+    data => data.records || [], data => data.totalCount ?? 0, previous);
 }
 
-export function fetchTodos(
-  view: "today" | "scheduled" | "yesterday-open" | "history",
-  cursor?: number,
-): Promise<FetchResult<TodosResponse>> {
-  const query = typeof cursor === "number"
-    ? `/api/mobile/v1/todos?view=${encodeURIComponent(view)}&cursor=${cursor}&limit=20`
-    : `/api/mobile/v1/todos?view=${encodeURIComponent(view)}`;
-  return authedGet<TodosResponse>(query, view !== "history" || cursor === undefined);
+export function fetchLedgerYear(year: string, previous?: LedgerResponse) {
+  return authedGet<LedgerResponse>("/api/mobile/v1/ledger?year=" + encodeURIComponent(year), previous);
 }
 
-export function fetchProjects(): Promise<FetchResult<ProjectsResponse>> {
-  return authedGet<ProjectsResponse>("/api/mobile/v1/projects?limit=50", true);
+export function fetchTodos(view: TodosResponse["view"], cursor?: number, previous?: TodosResponse) {
+  const page = cursor === undefined ? "" : "&cursor=" + cursor + "&limit=20";
+  return authedGet<TodosResponse>("/api/mobile/v1/todos?view=" + encodeURIComponent(view) + page, previous);
 }
 
-export function fetchProjectDetail(projectId: string): Promise<FetchResult<ProjectDetailResponse>> {
-  return authedGet<ProjectDetailResponse>(
-    `/api/mobile/v1/projects/${encodeURIComponent(projectId)}?limit=50`,
-    true,
-  );
+export function fetchProjects(previous?: ProjectsResponse) {
+  return fetchPages<ProjectsResponse>("/api/mobile/v1/projects?limit=50",
+    data => data.projects, data => data.totalCount, previous);
+}
+
+export function fetchProjectDetail(projectId: string, previous?: ProjectDetailResponse) {
+  return fetchPages<ProjectDetailResponse>("/api/mobile/v1/projects/" + encodeURIComponent(projectId) + "?limit=50",
+    data => data.items, data => data.project.totalCount, previous);
 }
 
 export async function submitOperation(op: MobileOperation): Promise<{

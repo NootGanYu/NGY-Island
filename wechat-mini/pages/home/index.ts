@@ -1,37 +1,36 @@
 import { fetchHome } from "../../services/api";
-import { loadSession, readCache, writeCache } from "../../services/cache";
-import { todayIso } from "../../services/date";
-import { formatCents } from "../../services/money";
+import { loadSession, pruneExpiredViews, readCache, writeCache } from "../../services/cache";
+import { localParts, longDate } from "../../services/date";
+import { headerData } from "../../services/header";
+import { displayMoney } from "../../services/money";
+import { toDisplayProject, type DisplayProject } from "../projects/display";
 import { loadConflicts } from "../../services/queue";
 import {
   drainQueue,
-  queueAndSync,
+  reportRefresh,
   resolveConflict,
   subscribeSyncState,
 } from "../../services/sync";
 import type {
   ConflictItem,
   HomeOverview,
+  ProjectDetailResponse,
   SyncBadgeState,
-  TodoItem,
 } from "../../services/types";
 
-const HOME_CACHE = "home_overview";
+let version = 0;
+let overview: HomeOverview | null = null;
+const HOME_CACHE = "home_today";
 let unsubscribe: (() => void) | null = null;
 
 Page({
   data: {
-    today: todayIso(),
-    todayExpense: "0.00",
-    monthExpense: "0.00",
-    monthIncome: "0.00",
-    todayTodos: [] as TodoItem[],
-    openTodoCount: 0,
-    yesterdayOpenCount: 0,
-    scheduledCount: 0,
-    projectCount: 0,
-    openItemCount: 0,
-    doneItemCount: 0,
+    name: "", date: "", greeting: "", nav: { top: 44, height: 32 },
+    masked: false, error: "", ready: false,
+    todayExpense: "", monthExpense: "", monthIncome: "",
+    bars: [] as { date: string; height: number }[],
+    todayTodos: [] as { id: string; title: string; time: string }[],
+    completed: 0, total: 0, projectCount: 0, projects: [] as DisplayProject[],
     syncBadge: "synced" as SyncBadgeState,
     pendingCount: 0,
     conflictCount: 0,
@@ -39,46 +38,62 @@ Page({
     conflicts: [] as ConflictItem[],
   },
 
-  applyOverview(overview: HomeOverview) {
-    const todos = overview.todos?.openItems || [];
-    const totalTodos = overview.todos?.totalCount || todos.length;
-    const completedTodos = overview.todos?.completedCount || 0;
-    const openTodoCount = Math.max(0, totalTodos - completedTodos);
-    const projects = overview.projects || [];
-    const doneItemCount = projects.reduce((sum, p) => sum + (p.doneCount || 0), 0);
-    const totalItemCount = projects.reduce((sum, p) => sum + (p.totalCount || 0), 0);
+  applyOverview({ today, timezone, ledger, todos, projects }: HomeOverview) {
+    const max = Math.max(1, ...ledger.last7Days.map(day => day.expenseCents));
+    const hour = Number(localParts(timezone).time.slice(0, 2));
     this.setData({
-      today: overview.today || todayIso(),
-      todayExpense: formatCents(overview.ledger?.todayExpenseCents || 0),
-      monthExpense: formatCents(overview.ledger?.monthExpenseCents || 0),
-      monthIncome: formatCents(overview.ledger?.monthIncomeCents || 0),
-      todayTodos: todos,
-      openTodoCount,
-      projectCount: projects.length,
-      openItemCount: Math.max(0, totalItemCount - doneItemCount),
-      doneItemCount,
+      ready: true, date: longDate(today),
+      greeting: hour < 12 ? "早上好" : hour < 18 ? "下午好" : "晚上好",
+      todayExpense: displayMoney(ledger.todayExpenseCents, "¥"),
+      monthExpense: displayMoney(ledger.monthExpenseCents),
+      monthIncome: displayMoney(ledger.monthIncomeCents, "¥"),
+      bars: ledger.last7Days.map(day => ({ date: day.date, height: Math.round(day.expenseCents / max * 100) })),
+      todayTodos: todos.openItems.slice(0, 3).map(t => ({
+        id: t.id, title: t.title, time: t.remindAt ? localParts(timezone, t.remindAt).time : "",
+      })),
+      completed: todos.completedCount, total: todos.totalCount, projectCount: projects.length,
+      projects: projects.slice(0, 2).map(toDisplayProject),
     });
   },
 
   async loadData() {
+    const request = ++version;
+    const session = loadSession();
+    if (!session) return;
+    const today = localParts(session.timezone).date;
     const cached = readCache<HomeOverview>(HOME_CACHE);
-    if (cached) this.applyOverview(cached);
+    const recent = readCache<ProjectDetailResponse>("project_recent");
+    const backup = cached?.today === today
+      ? { ...cached, projects: recent ? [recent.project] : [] } : null;
+    if (backup && !this.data.ready) this.applyOverview(backup);
     try {
-      const res = await fetchHome();
-      if (!res.notModified && res.data) {
-        writeCache(HOME_CACHE, res.data);
-        this.applyOverview(res.data);
+      const res = await fetchHome(overview ?? undefined);
+      if (request !== version) return;
+      if (res.data) {
+        overview = res.data;
+        // Cross-month trends, project previews and their ETag only live in the open view.
+        const { today, timezone, ledger, todos } = overview;
+        writeCache(HOME_CACHE, { today, timezone, ledger: { ...ledger, last7Days: [] }, todos, projects: [] });
       }
+      if (overview) this.applyOverview(overview);
+      this.setData({ error: "" });
+      reportRefresh(true);
     } catch {
-      // Offline or error: keep cached view.
+      if (request !== version) return;
+      if (backup) this.applyOverview(backup);
+      this.setData({ ready: !!backup, error: backup ? "显示已缓存的概览，点此重试" : "加载失败，点此重试" });
+      reportRefresh(false);
     }
   },
 
   onShow() {
-    if (!loadSession()) {
+    const session = loadSession();
+    if (!session) {
       wx.reLaunch({ url: "/pages/login/index" });
       return;
     }
+    pruneExpiredViews(localParts(session.timezone).date);
+    this.setData(headerData(session.user.email));
     if (unsubscribe) unsubscribe();
     unsubscribe = subscribeSyncState((state) => {
       this.setData({
@@ -96,6 +111,9 @@ Page({
   },
 
   onHide() {
+    ++version;
+    overview = null;
+    this.setData({ bars: [], projects: [], ready: false });
     if (unsubscribe) {
       unsubscribe();
       unsubscribe = null;
@@ -113,7 +131,7 @@ Page({
       this.setData({ showConflicts: true, conflicts: loadConflicts() });
       return;
     }
-    void drainQueue().then(() => this.loadData());
+    wx.switchTab({ url: "/pages/mine/index" });
   },
 
   onCloseConflicts() {
@@ -130,28 +148,8 @@ Page({
     await this.loadData();
   },
 
-  async onToggleTodo(event: WechatMiniprogram.CustomEvent) {
-    const id = event.currentTarget.dataset.id;
-    const item = this.data.todayTodos.find((t) => t.id === id);
-    if (!item) return;
-    const nextCompleted = !item.completed;
-    const updated = this.data.todayTodos.map((t) =>
-      t.id === id ? { ...t, completed: nextCompleted } : t,
-    );
-    this.setData({
-      todayTodos: updated,
-      openTodoCount: updated.filter((t) => !t.completed).length,
-    });
-    await queueAndSync({
-      entity: "todo",
-      action: "update",
-      id: item.id,
-      date: this.data.today,
-      base: { completed: item.completed },
-      changes: { completed: nextCompleted },
-      label: item.title,
-    });
-    void this.loadData();
+  onMask() {
+    this.setData({ masked: !this.data.masked });
   },
 
   onOpenLedger() {
@@ -162,7 +160,8 @@ Page({
     wx.navigateTo({ url: "/pages/todos/index" });
   },
 
-  onOpenProjects() {
-    wx.navigateTo({ url: "/pages/projects/index" });
+  onOpenProjects(event: WechatMiniprogram.CustomEvent) {
+    const id = event.currentTarget.dataset.id;
+    wx.navigateTo({ url: "/pages/projects/index" + (id ? "?id=" + encodeURIComponent(id) : "") });
   },
 });
