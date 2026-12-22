@@ -17,9 +17,9 @@ Tauri 命令（Rust `system/todo_cloud_sync/`，前端 `features/todo-sync/api.t
 - `sync_clipboard_enabled({ enabled? })` → `boolean`，只读写剪贴板开关。同步请求附带 `accountKey` 时由原生端核对服务器和用户 ID。
 - `todo_sync_status({ interactive?: boolean })` → `{ serverUrl, email, userId } | null`。默认静默，只有用户主动读取已保存的账号或恢复同步时才传 `true`。读取失败返回 `todo-sync:credential_access`，本次运行中暂停自动重试。
 - `todo_sync_register({ serverUrl, email, password, inviteCode })` / `todo_sync_login({ serverUrl, email, password })` → 上述会话信息；只在系统凭据库 service `com.ngyisland.shell.dev.todo-sync`、账户 `session` 保存 `{ serverUrl, email, userId, token }`，密码与邀请码不落盘。
-- `todo_sync_mobile_access({ accountKey })` 返回服务开关、账号资格、授权状态、受限原因、活动会话数与时区。首次登录前按 `eligible` 判断是否可以签发登录码。
-- `todo_sync_mobile_create_code({ accountKey, timezone? })` 返回一次性 `code`、毫秒时间戳 `expiresAt`、有效秒数 `ttlSeconds` 和时区。`todo_sync_mobile_revoke_access({ accountKey })` 撤销该账号的手机授权。
-- 桌面写入附带 `X-Sync-Capabilities: field-conflict-v1`。授权管理在 `/api/v1/mobile/` 下。小程序用 `POST /api/mobile/v1/session` 兑换受限会话，按范围读取，并向 `POST /api/mobile/v1/operations` 提交带 `operationId` 的单项变更。
+- `todo_sync_mobile_access({ accountKey })` 返回服务开关、账号资格、授权状态、受限原因、活动会话数与时区。按 `eligible` 判断当前账号是否可以登录小程序。
+- `todo_sync_mobile_revoke_access({ accountKey })` 撤销该账号的手机授权，使现有小程序会话立即失效。
+- 桌面写入附带 `X-Sync-Capabilities: field-conflict-v1`。授权管理在 `/api/v1/mobile/` 下。小程序用 `POST /api/mobile/v1/session` 提交与桌面相同的邮箱和密码登录并获取受限会话（不经过桌面二次验证码），按范围读取，并向 `POST /api/mobile/v1/operations` 提交带 `operationId` 的单项变更。
 - `todo_sync_logout()` → 先删除本地会话，再在后台尽力调用服务端登出。
 - `todo_sync_fetch({ sinceRevision, accountKey? })` → `{ changed, revision, updatedAt, data? }`；304 映射为 `changed: false`。
 - `todo_sync_push({ baseRevision, data, accountKey? })` → `{ status: "saved", revision, updatedAt } | { status: "conflict", revision, updatedAt, data }`。

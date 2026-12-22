@@ -109,7 +109,7 @@ Nginx 去掉 `/ngy-sync/` 前缀后转发到服务（默认监听 `127.0.0.1:180
 - 写入在 `BEGIN IMMEDIATE` 事务中比较 `baseRevision` 并递增 revision；所有响应（含 404/405/框架错误）带 `Cache-Control: no-store`；无 CORS（原生客户端直连）。
 - 认证接口请求体上限 64 KiB（登录在哈希校验前校验密码长度）；每次鉴权会清理已过期会话；同步接口请求体上限约 4.06 MiB。
 - 错误响应格式 `{"error":"<code>"}`；日志不记录密码、邀请码、令牌或请求体。
-- 环境变量：`NGY_SYNC_BIND`（默认 `127.0.0.1:18091`，容器内 `0.0.0.0:18091`）、`NGY_SYNC_DB`（默认 `/data/ngy-sync.sqlite`）、`NGY_SYNC_REGISTRATION_CODE`（缺省关闭注册）、`NGY_SYNC_SESSION_DAYS`（默认 180，1–3650）。
+- 环境变量：`NGY_SYNC_BIND`（默认 `127.0.0.1:18091`，容器内 `0.0.0.0:18091`）、`NGY_SYNC_DB`（默认 `/data/ngy-sync.sqlite`）、`NGY_SYNC_REGISTRATION_CODE`（缺省关闭注册）、`NGY_SYNC_SESSION_DAYS`（默认 180，1–3650）。小程序同步另有 `NGY_SYNC_MOBILE_ENABLED`、`NGY_SYNC_MOBILE_ALLOWED_EMAILS`（逗号分隔白名单，留空不限制）、`NGY_SYNC_MOBILE_SESSION_DAYS` 等开关，详见 [微信小程序开发计划](wechat-mini-plan.md)。
 - 二进制支持 `ngy-sync-server backup <destination>`，使用 SQLite 在线备份 API 生成一致备份。
 
 ## 自部署

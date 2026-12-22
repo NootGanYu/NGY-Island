@@ -1,23 +1,32 @@
 <view class="page-wrap login-wrap">
   <view class="login-hero">
     <view class="login-logo">岛</view>
-    <text class="login-title">连接桌面端灵动岛</text>
-    <text class="muted login-sub">在桌面端「设置 → 跨设备同步 → 微信小程序」生成 6 位一次性登录码</text>
+    <text class="login-title">登录灵动岛</text>
+    <text class="muted login-sub">使用桌面端「跨设备同步」的同一服务器和账号登录</text>
   </view>
 
   <view wx:if="{{revokedNotice}}" class="card login-alert">
-    <text class="login-alert-text">桌面端已撤销小程序授权，本地缓存已清除。请重新生成登录码。</text>
+    <text class="login-alert-text">桌面端已撤销小程序授权，本地缓存已清除。请重新登录。</text>
   </view>
 
   <view class="card">
-    <view class="login-label">6 位登录码</view>
+    <view class="login-label">邮箱</view>
     <input
-      class="input-box login-code-input"
-      type="number"
-      maxlength="6"
-      placeholder="输入 6 位数字"
-      value="{{code}}"
-      bindinput="onCodeInput"
+      class="input-box login-field"
+      type="text"
+      placeholder="name@example.com"
+      value="{{email}}"
+      bindinput="onEmailInput"
+    />
+
+    <view class="login-label">密码</view>
+    <input
+      class="input-box login-field"
+      type="text"
+      password="{{true}}"
+      placeholder="同步账号密码"
+      value="{{password}}"
+      bindinput="onPasswordInput"
     />
 
     <view class="login-advanced-toggle" bindtap="onToggleServer">
@@ -27,9 +36,9 @@
 
     <input
       wx:if="{{showServer}}"
-      class="input-box"
+      class="input-box login-field"
       type="text"
-      placeholder="https://sync.example.com/ngy-sync"
+      placeholder="https://fbkjsj.cn/ngy-sync"
       value="{{serverUrl}}"
       bindinput="onServerInput"
     />
@@ -37,7 +46,7 @@
     <view wx:if="{{errorText}}" class="login-error">{{errorText}}</view>
 
     <view class="btn-primary login-submit" bindtap="onSubmit">
-      {{loading ? '正在验证…' : '立即登录'}}
+      {{loading ? '正在登录…' : '登录'}}
     </view>
   </view>
 

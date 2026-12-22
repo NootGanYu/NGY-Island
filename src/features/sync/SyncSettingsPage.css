@@ -36,16 +36,6 @@
   color: var(--color-error-text);
 }
 
-.todo-sync-mobile-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: calc(15px * var(--island-font-scale, 1));
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: var(--color-surface-subtle, rgba(128, 128, 128, 0.12));
-}
-
 .todo-sync-conflicts {
   display: flex;
   flex-direction: column;

@@ -55,13 +55,6 @@ export type SettingsTodoSyncText = {
   mobileStatusNeedsV2: string;
   mobileStatusNone: string;
   mobileStatusSessions: (count: number) => string;
-  mobileCodeTitle: string;
-  mobileCodeHint: string;
-  mobileGenerateCode: string;
-  mobileRegenerateCode: string;
-  mobileCopyCode: string;
-  mobileCodeCopied: string;
-  mobileCodeExpires: (seconds: number) => string;
   mobileRevokeTitle: string;
   mobileRevokeHint: string;
   mobileRevoke: string;
@@ -129,26 +122,19 @@ export const zhCN: SettingsTodoSyncText = {
   errorInvalidUrl: "请输入有效的 HTTPS 服务器地址。",
   errorUpgradeRequired: "当前桌面端版本过旧，已暂停写入以防覆盖小程序修改，请先升级应用。",
   errorMobileDisabled: "服务端尚未开启小程序同步功能。",
-  errorV2SyncRequired: "请先开启插件同步并完成一次同步，再授权小程序访问。",
+  errorV2SyncRequired: "请先开启插件同步并完成一次同步，再使用小程序。",
   errorRateLimited: "操作过于频繁，请稍后再试。",
   errorGeneric: "同步失败，请稍后重试。",
   mobileTitle: "微信小程序",
-  mobileDescription: "生成一次性 6 位登录码供微信小程序登录。仅同步账单、待办与项目数据，不暴露每日笔记、薪资与桌面配置。",
+  mobileDescription: "在微信小程序使用当前同步账号的邮箱和密码登录。仅同步账单、待办与项目数据，不暴露每日笔记、薪资与桌面配置。",
   mobileStatusLabel: "授权状态",
   mobileStatusDisabled: "服务端未开启小程序访问",
   mobileStatusNotAllowed: "当前账号不在小程序白名单内",
   mobileStatusNeedsV2: "请先开启插件同步并完成一次同步",
   mobileStatusNone: "尚未登录任何小程序设备",
   mobileStatusSessions: (count) => `已授权 ${count} 个小程序会话`,
-  mobileCodeTitle: "一次性登录码",
-  mobileCodeHint: "5 分钟内有效，使用一次后自动失效。",
-  mobileGenerateCode: "生成 6 位登录码",
-  mobileRegenerateCode: "重新生成",
-  mobileCopyCode: "复制",
-  mobileCodeCopied: "已复制",
-  mobileCodeExpires: (seconds) => `剩余 ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`,
   mobileRevokeTitle: "撤销小程序授权",
-  mobileRevokeHint: "立即使所有小程序会话与未使用登录码失效，不影响桌面端登录。",
+  mobileRevokeHint: "立即使所有小程序会话失效，不影响桌面端登录。",
   mobileRevoke: "撤销全部授权",
   mobileRevokeConfirm: "确认撤销",
   mobileRevokeCancel: "取消",
@@ -214,26 +200,19 @@ export const en: SettingsTodoSyncText = {
   errorInvalidUrl: "Enter a valid HTTPS server URL.",
   errorUpgradeRequired: "This desktop version is too old to write safely alongside the mini program. Update the app first.",
   errorMobileDisabled: "WeChat Mini Program sync is not enabled on the server.",
-  errorV2SyncRequired: "Enable plugin sync and complete one sync before authorizing the mini program.",
+  errorV2SyncRequired: "Enable plugin sync and complete one sync before using the mini program.",
   errorRateLimited: "Too many attempts. Try again shortly.",
   errorGeneric: "Sync failed. Try again shortly.",
   mobileTitle: "WeChat Mini Program",
-  mobileDescription: "Generate a one-time 6-digit login code for the WeChat Mini Program. Only ledger, todos and projects are shared; daily notes, salary and desktop preferences stay private.",
+  mobileDescription: "Sign in on the WeChat Mini Program with this sync account's email and password. Only ledger, todos and projects are shared; daily notes, salary and desktop preferences stay private.",
   mobileStatusLabel: "Access status",
   mobileStatusDisabled: "Mini program access is disabled on the server",
   mobileStatusNotAllowed: "This account is not on the mini program allowlist",
   mobileStatusNeedsV2: "Enable plugin sync and sync once first",
   mobileStatusNone: "No active mini program sessions",
   mobileStatusSessions: (count) => `${count} active mini program session${count === 1 ? "" : "s"}`,
-  mobileCodeTitle: "One-time login code",
-  mobileCodeHint: "Valid for 5 minutes and single use.",
-  mobileGenerateCode: "Generate 6-digit code",
-  mobileRegenerateCode: "Regenerate",
-  mobileCopyCode: "Copy",
-  mobileCodeCopied: "Copied",
-  mobileCodeExpires: (seconds) => `Expires in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`,
   mobileRevokeTitle: "Revoke mini program access",
-  mobileRevokeHint: "Immediately invalidates all mini program sessions and unused codes without signing out desktop.",
+  mobileRevokeHint: "Immediately invalidates all mini program sessions without signing out desktop.",
   mobileRevoke: "Revoke all",
   mobileRevokeConfirm: "Confirm revoke",
   mobileRevokeCancel: "Cancel",

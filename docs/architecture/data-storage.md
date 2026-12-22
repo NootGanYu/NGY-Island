@@ -4,7 +4,7 @@
 
 桌面同步插件在 `fly-island-todo-sync-conflicts` 中按账号保存待处理的字段冲突。小程序使用微信本地存储的 `ngy_mini_` 前缀，保存受限会话、ETag、业务页面缓存、离线操作和待处理冲突。退出账号或收到会话失效响应后清空该前缀的数据。手机不读取完整桌面快照。
 
-同步服务通过 `sync-server/migrations/002_mobile.sql` 增加 `mobile_accounts`、`mobile_login_codes`、`mobile_sessions`、`mobile_operations` 四张业务表。业务数据仍保存在原账号同步文档内。
+同步服务通过 `sync-server/migrations/002_mobile.sql` 增加 `mobile_accounts`、`mobile_login_codes`（历史迁移表，当前登录不再使用）、`mobile_sessions`、`mobile_operations` 四张业务表。业务数据仍保存在原账号同步文档内。
 
 Windows 下本分支的漫游数据位于 `%APPDATA%\com.ngyisland.shell.dev`，WebView 数据位于 `%LOCALAPPDATA%\com.ngyisland.shell.dev` 下，凭据服务使用同一标识前缀。macOS 下应用数据位于 `~/Library/Application Support/com.ngyisland.shell.dev`，WebKit 数据位于 `~/Library/WebKit/com.ngyisland.shell.dev`，缓存位于 `~/Library/Caches/com.ngyisland.shell.dev`，凭据写入系统 Keychain（service 前缀同为 `com.ngyisland.shell.dev`）。macOS 默认待办 Markdown 目录为应用数据目录下的 `markdown/`，不触发 `~/Documents` 访问提示；开机自启在 `.app` 下使用 `SMAppService.mainAppService`，非 `.app` 开发二进制回退 `~/Library/LaunchAgents/com.ngyisland.shell.dev.plist`。下文的上游路径供追溯原实现。应用保留 WebView 内的 `fly-island-*` 键，空壳版本的 `fly-island-shell.*` 偏好原样保留，不阻止首次初始化。新配置不写入可选插件清单。
 

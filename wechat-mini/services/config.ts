@@ -1,4 +1,4 @@
-export const DEFAULT_SERVER_URL = "";
+export const DEFAULT_SERVER_URL = "https://fbkjsj.cn/ngy-sync";
 export const STORAGE_PREFIX = "ngy_mini_";
 export const FOREGROUND_POLL_MS = 30_000;
 export const REQUEST_TIMEOUT_MS = 12_000;

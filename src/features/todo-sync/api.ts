@@ -61,23 +61,12 @@ export type MobileAccessStatus = {
   timezone: string;
 };
 
-export type MobileLoginCodeResult = {
-  code: string;
-  expiresAt: number;
-  ttlSeconds: number;
-  timezone: string;
-};
-
 export function todoSyncPush(baseRevision: number, data: unknown, accountKey: string) {
   return invoke<TodoSyncPushResult>("todo_sync_push", { baseRevision, data, accountKey });
 }
 
 export function todoSyncMobileAccess(accountKey?: string) {
   return invoke<MobileAccessStatus>("todo_sync_mobile_access", { accountKey });
-}
-
-export function todoSyncMobileCreateCode(timezone?: string, accountKey?: string) {
-  return invoke<MobileLoginCodeResult>("todo_sync_mobile_create_code", { timezone, accountKey });
 }
 
 export function todoSyncMobileRevokeAccess(accountKey?: string) {

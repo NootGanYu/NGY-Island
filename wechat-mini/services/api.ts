@@ -159,7 +159,12 @@ async function authedGet<T>(path: string, useEtag = true): Promise<FetchResult<T
   return { notModified: false, data: res.data };
 }
 
-export async function loginWithCode(serverUrl: string, code: string): Promise<MobileSession> {
+export async function loginWithPassword(
+  serverUrl: string,
+  email: string,
+  password: string,
+  timezone?: string,
+): Promise<MobileSession> {
   const normalized = normalizeServerUrl(serverUrl);
   if (!/^https:\/\/[^/?#@\s]+(?:\/[^?#\s]*)?$/i.test(normalized)
       && !/^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?(?:\/[^?#\s]*)?$/i.test(normalized)) {
@@ -175,7 +180,11 @@ export async function loginWithCode(serverUrl: string, code: string): Promise<Mo
     serverUrl: normalized,
     path: "/api/mobile/v1/session",
     method: "POST",
-    data: { code: code.trim() },
+    data: {
+      email: email.trim(),
+      password,
+      ...(timezone ? { timezone } : {}),
+    },
   });
   if (res.statusCode < 200 || res.statusCode >= 300) {
     const err = parseErrorBody(res.data);
