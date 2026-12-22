@@ -188,8 +188,8 @@ try {
     await act(async () => weatherRemove().click());
     const batteryName = market.items.battery.name;
     const batteryCard = cards.find((item) => item.querySelector(".plugin-card__name")?.textContent === batteryName)!;
-    check(batteryCard.querySelector("[data-plugin-icon='battery']") && batteryCard.querySelector(".plugin-author__name")?.textContent === "QXiaoLingShang",
-      "电池是市场里的一张卡片，带自己的图标和作者");
+    check(batteryCard.querySelector("[data-plugin-icon='battery']") && !batteryCard.querySelector(".plugin-authors, .plugin-card__author"),
+      "电池是市场里的一张卡片，带自己的图标且不显示作者链接");
     await act(async () => document.querySelector<HTMLButtonElement>(`button[aria-label='${market.installNamed(batteryName)}']`)!.click());
     const batterySwitch = document.querySelector<HTMLInputElement>(`[role=switch][aria-label='${market.enableNamed(batteryName)}']`)!;
     check(batterySwitch.checked && batterySidebar() && !hostCalls.includes("get_notebook_battery"), "装上电池默认启用，设置在独立栏目里");

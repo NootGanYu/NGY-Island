@@ -237,7 +237,7 @@ export function PluginMarket({ settings, onSettingsChange, onOpenSettings, leadi
           else if (isInstalled) setNativePluginInstalled(id, false);
           else install(id);
         };
-        return <PluginMarketCard classic={classic} key={id} name={item.name} description={item.description} accent={accent} authors={authors}
+        return <PluginMarketCard key={id} name={item.name} description={item.description} accent={accent}
           searchId={`plugin-card:${id}`} searchLabels={keywords}
           icon={<NativePluginIcon id={id} classic={classic} size={36} className="plugin-card__tile" />}
           onOpenSettings={target && isInstalled ? () => onOpenSettings(target) : undefined}

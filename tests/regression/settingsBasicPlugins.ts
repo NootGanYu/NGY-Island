@@ -19,11 +19,13 @@ export async function checkBasicPlugins(
   const initial = stored();
   await act(async () => { saveLegacySettingsUi(true); });
   await open("plugins");
-  check(document.querySelector(".plugin-market--classic .plugin-card__heading .plugin-card__author-link"),
-    "Classic market puts the author beside the icon");
+  check(!document.querySelector(".plugin-card .plugin-authors, .plugin-card .plugin-card__author, .plugin-card .plugin-card__author-link"),
+    "Plugin cards omit author and GitHub links in classic mode too");
   const labels = [categories.todos, categories.music, categories.translation, TRANSLATIONS["zh-CN"].island.pageNames.clipboard,
     categories.shelf, messageSources.qqTitle, messageSources.wechatTitle, categories.mail, messageSources.captureTitle, categories.agents];
   check(labels.length === BASIC_PLUGIN_IDS.length && labels.every((label) => card(label)), "All ten basic plugins have real market cards");
+  check(card().querySelector(".plugin-card__description")?.textContent === market.basicDescriptions["base-todo"],
+    "Basic plugin cards show full descriptions matching market cards");
   check(card().classList.contains("plugin-card--installed"), "Basic todo starts with the original module state");
   await click(market.enableNamed(categories.todos));
   check(!enabled() && stored().includes("base-todo") && card().classList.contains("plugin-card--disabled")

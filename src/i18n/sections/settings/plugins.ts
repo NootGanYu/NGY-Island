@@ -1,4 +1,5 @@
 import type { MarketPluginId } from "../../../features/plugins/native/catalog";
+import type { BasicPluginId } from "../../../features/plugins/native/storage";
 import type { PluginFailure } from "../../../features/plugins/errors";
 
 import { zhCN as clockWeatherZh, en as clockWeatherEn, type ClockWeatherText } from "./clockWeather.ts";
@@ -29,6 +30,7 @@ export type SettingsPluginMarketText = {
   upToDate: string;
   searchPlaceholder: string; searchLabel: string; searchClear: string; searchEmpty: string;
   failure: Record<PluginFailure, string>;
+  basicDescriptions: Record<BasicPluginId, string>;
   items: Record<MarketPluginId, { name: string; description: string }>;
 };
 
@@ -86,6 +88,18 @@ export const zhCN: SettingsPluginsText = {
       plugin_install_in_progress: "这个插件正在安装或卸载，请稍候。",
       plugin_uninstall_failed: "未能卸载插件，请重试。",
       plugin_install_cancelled: "已取消安装。",
+    },
+    basicDescriptions: {
+      "base-todo": "在岛上集中管理每日待办、番茄钟专注计时、日历历史与定时提醒，支持拖拽排序与导出。",
+      "base-music": "在收起岛与展开页控制播放、查看进度与实时歌词，并支持全局快捷键与多播放器切换。",
+      "base-translation": "通过快捷键或岛内面板快速互译文本，支持多种翻译服务、自动识别语种与剪贴板粘贴。",
+      "base-clipboard": "自动记录近期复制的文本与图片，支持快捷键唤出搜索、置顶独立窗口与一键回填。",
+      "base-shelf": "将文件拖放到小岛临时中转，支持快速打开、复制、拖出到其他应用及自动清理失效路径。",
+      "base-qq": "监听 QQ 桌面消息通知并在小岛顶部预览提醒，支持快速点击切回对应会话窗口。",
+      "base-wechat": "监测微信消息提醒并在小岛顶部提示，可选消息摘要预览与最小化隐藏任务栏图标。",
+      "base-mail": "通过 IMAP 接入多个邮箱并实时提醒新邮件，支持正文预览、附件查看与验证码提取。",
+      "base-capture": "按应用规则捕获系统通知并在小岛预览，支持关键词过滤、免打扰与历史通知查看。",
+      "base-agents": "汇总 AI 编程工具的会话状态、额度进度与完成提醒，支持在岛上直接查看与交互审批。",
     },
     items: {
       "externalStorage": { name: "外部存储", description: "插入 U 盘或移动硬盘时在岛上询问是否读取，直接浏览、管理并把文件拖到资源管理器或聊天窗口。" },
@@ -175,6 +189,18 @@ export const en: SettingsPluginsText = {
       plugin_install_in_progress: "This plugin is already being installed or removed.",
       plugin_uninstall_failed: "Could not remove the plugin. Try again.",
       plugin_install_cancelled: "Installation cancelled.",
+    },
+    basicDescriptions: {
+      "base-todo": "Manage daily todos, focus timer, calendar history and scheduled reminders on the island with drag reordering and export.",
+      "base-music": "Control playback, progress and live lyrics from the collapsed bar or expanded panel with global shortcuts and source switching.",
+      "base-translation": "Translate text quickly via shortcut or panel with multiple providers, auto language detection and clipboard pasting.",
+      "base-clipboard": "Record recent copied text and images with shortcut search, a pinned window and one-click paste back.",
+      "base-shelf": "Drop files onto the island for quick temporary access: open, copy, drag into other apps and auto-clean missing paths.",
+      "base-qq": "Watch QQ desktop notifications and preview alerts at the top of the island; click to jump back to the chat window.",
+      "base-wechat": "Monitor WeChat alerts on the island with optional message previews and taskbar hiding when minimized.",
+      "base-mail": "Connect multiple IMAP mailboxes for new-mail alerts, body preview, attachments and verification-code extraction.",
+      "base-capture": "Capture system notifications by app rule and preview them on the island with keyword filters, quiet mode and history.",
+      "base-agents": "Track AI coding tool sessions, quota usage and completion alerts with quick island inspection and approvals.",
     },
     items: {
       "externalStorage": { name: "External Storage", description: "Ask before reading an inserted USB drive or external disk, browse and manage files on the island, and drag them into Explorer or a chat." },
