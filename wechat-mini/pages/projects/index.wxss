@@ -284,6 +284,25 @@
   text-overflow: ellipsis;
 }
 
+.item-project {
+  color: var(--brand);
+  font-weight: 500;
+}
+
+.sheet-projects {
+  white-space: nowrap;
+  margin-bottom: 20rpx;
+}
+
+.sheet-project-pill {
+  display: inline-block;
+  margin-right: 12rpx;
+}
+
+.sheet-project-pill:last-child {
+  margin-right: 0;
+}
+
 .item-card.is-done .item-title {
   color: var(--muted);
   text-decoration: line-through;

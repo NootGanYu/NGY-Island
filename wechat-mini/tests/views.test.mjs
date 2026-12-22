@@ -283,6 +283,45 @@ describe("项目及首页", () => {
     assert.equal(p.data.editingItem.id, "x");
     p.onUnload();
   });
+  it("defaults to the all-projects tab, aggregates items across projects, and creates items on the chosen project", async () => {
+    const p2 = { id: "p2", name: "二号", description: "", totalCount: 1, doneCount: 0 };
+    const item2 = { id: "z", projectId: "p2", title: "发布", status: "todo", note: "" };
+    wx.request = req => {
+      if (req.method === "POST") {
+        posts.push(req.data);
+        return respond(req, { revision: posts.length });
+      }
+      const url = new URL(req.url);
+      if (url.pathname.endsWith("/projects")) return respond(req, { totalCount: 2, projects: [project, p2] });
+      if (url.pathname.endsWith("/projects/p")) return respond(req, { project, items });
+      if (url.pathname.endsWith("/projects/p2")) return respond(req, { project: p2, items: [item2] });
+      return respond(req, month);
+    };
+    const p = page("projects");
+    p.onLoad({});
+    assert.equal(p.data.isAllSelected, true);
+    assert.equal(p.data.selectedViewId, "proj-tab-all");
+    await p.loadData();
+    assert.equal(p.data.allRemainingCount, 2);
+    assert.equal(p.data.progressDone, 1);
+    assert.equal(p.data.progressTotal, 3);
+    assert.equal(p.data.progressPct, 33);
+    assert.deepEqual(p.data.filterCounts, { all: 3, todo: 1, inProgress: 1, verify: 0, done: 1 });
+    assert.equal(p.data.filteredItems.find(i => i.id === "z").projectName, "二号");
+
+    p.openItem(event({ id: "z", mode: "detail" }));
+    assert.equal(p.data.detailProjectName, "二号");
+    p.close();
+
+    p.openItem(event());
+    p.onSelectTargetProject(event({ id: "p2" }));
+    p.setData({ title: "新事项", note: "" });
+    await p.saveItem();
+    assert.equal(posts[0].projectId, "p2");
+    assert.equal(posts[0].changes.projectId, "p2");
+    assert.equal(p.data.isAllSelected, true);
+    p.onUnload();
+  });
   it("computes home project board stats from server summary with safe legacy fallback", async () => {
     const p = page("home");
     wx.request = req => respond(req, {

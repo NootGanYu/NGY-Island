@@ -7,11 +7,20 @@
     <view class="panel switcher-card">
       <scroll-view class="switcher-tabs" scroll-x show-scrollbar="{{false}}" scroll-into-view="{{selectedViewId}}" scroll-with-animation>
         <view
+          id="proj-tab-all"
+          data-id="{{allId}}"
+          class="switcher-tab tap {{isAllSelected ? 'active' : ''}}"
+          bindtap="selectProject"
+        >
+          <text class="switcher-name">全部</text>
+          <text class="switcher-count mono">{{allRemainingCount}}</text>
+        </view>
+        <view
           wx:for="{{projects}}"
           wx:key="id"
           id="proj-tab-{{index}}"
           data-id="{{item.id}}"
-          class="switcher-tab tap {{item.id === activeProject.id ? 'active' : ''}}"
+          class="switcher-tab tap {{!isAllSelected && item.id === activeProject.id ? 'active' : ''}}"
           bindtap="selectProject"
         >
           <text class="switcher-name">{{item.name}}</text>
@@ -19,7 +28,7 @@
         </view>
       </scroll-view>
       <view class="switcher-actions">
-        <view wx:if="{{activeProject}}" class="center switcher-btn tap" bindtap="openProject" data-edit="1" aria-label="编辑项目">
+        <view wx:if="{{activeProject && !isAllSelected}}" class="center switcher-btn tap" bindtap="openProject" data-edit="1" aria-label="编辑项目">
           <image class="action-icon" src="/assets/edit.svg"/>
         </view>
         <view class="center switcher-btn switcher-add tap" bindtap="openProject" aria-label="新建项目">
@@ -28,12 +37,12 @@
       </view>
     </view>
 
-    <block wx:if="{{activeProject}}">
+    <block wx:if="{{activeProject || (isAllSelected && !loading)}}">
       <view class="row items-head">
         <text class="items-title">事项</text>
         <view class="row progress-wrap grow">
-          <view class="progress grow"><view class="progress-fill" style="width:{{activeProject.progressPct}}%"></view></view>
-          <text class="progress-text mono">{{activeProject.doneCount}} / {{activeProject.totalCount}}</text>
+          <view class="progress grow"><view class="progress-fill" style="width:{{progressPct}}%"></view></view>
+          <text class="progress-text mono">{{progressDone}} / {{progressTotal}}</text>
         </view>
         <view class="row add-item-btn tap" bindtap="openItem">
           <image class="add-icon" src="/assets/plus-white.svg"/>
@@ -59,7 +68,11 @@
         <view wx:for="{{filteredItems}}" wx:key="id" class="panel item-card {{item.status === 'done' ? 'is-done' : ''}}">
           <view class="grow item-body tap" data-id="{{item.id}}" data-mode="detail" bindtap="openItem">
             <view class="item-title">{{item.title}}</view>
-            <view wx:if="{{item.note}}" class="item-note">{{item.note}}</view>
+            <view wx:if="{{item.projectName || item.note}}" class="item-note">
+              <text wx:if="{{item.projectName}}" class="item-project">{{item.projectName}}</text>
+              <text wx:if="{{item.projectName && item.note}}"> · </text>
+              <text wx:if="{{item.note}}">{{item.note}}</text>
+            </view>
           </view>
           <view class="row stage tap {{item.status}}" data-mode="status" data-id="{{item.id}}" bindtap="openItem">
             <view class="marker {{item.status}}"></view>
@@ -111,7 +124,7 @@
     </block>
     <block wx:elif="{{sheet === 'detail'}}">
       <view class="row detail-meta">
-        <text class="detail-project cut">{{activeProject.name}}</text>
+        <text class="detail-project cut">{{detailProjectName}}</text>
         <view class="row stage {{status}}">
           <view class="marker {{status}}"></view>
           <text>{{detailStatusLabel}}</text>
@@ -136,6 +149,18 @@
       </view>
     </block>
     <block wx:else>
+      <block wx:if="{{sheet === 'item' && !editingItem && isAllSelected && projects.length > 1}}">
+        <text class="field">所属项目</text>
+        <scroll-view class="sheet-projects" scroll-x show-scrollbar="{{false}}">
+          <view
+            wx:for="{{projects}}"
+            wx:key="id"
+            data-id="{{item.id}}"
+            class="pill sheet-project-pill {{item.id === targetProjectId ? 'pill-active' : ''}}"
+            bindtap="onSelectTargetProject"
+          >{{item.name}}</view>
+        </scroll-view>
+      </block>
       <textarea wx:if="{{sheet === 'item'}}" class="input-box" auto-height value="{{title}}" bindinput="onTitle" placeholder="事项标题" maxlength="-1"/>
       <input wx:else class="input-box" value="{{title}}" bindinput="onTitle" placeholder="项目名称" maxlength="-1"/>
       <textarea class="input-box" value="{{note}}" bindinput="onNote" placeholder="{{sheet === 'item' ? '备注（可选）' : '项目描述（可选）'}}" maxlength="-1"/>
