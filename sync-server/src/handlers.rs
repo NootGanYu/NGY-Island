@@ -156,7 +156,7 @@ async fn hash_password(state: &AppState, password: String) -> Result<String, Api
     Ok(hashed)
 }
 
-async fn verify_password(
+pub(crate) async fn verify_password(
     state: &AppState,
     password: String,
     encoded: String,

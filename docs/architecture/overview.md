@@ -12,7 +12,7 @@ Windows 与 macOS 共用同一前端包与 Rust 领域模块，macOS 宿主通�
 
 ### 微信小程序与跨设备同步
 
-`wechat-mini/` 是独立的微信小程序。桌面同步插件通过 `src-tauri/src/system/todo_cloud_sync/` 签发一次性登录码和撤销授权。`sync-server/src/mobile/` 只向小程序返回账单、待办和项目所需的字段。手机逐项写入，服务端在事务内更新同一份桌面 v2 文档和版本号。桌面仍使用原来的快照接口。接入步骤见[微信小程序一期计划](../wechat-mini-plan.md)。
+`wechat-mini/` 是独立的微信小程序。桌面同步插件通过 `src-tauri/src/system/todo_cloud_sync/` 查看并撤销小程序授权。小程序使用与桌面相同的账号邮箱和密码登录服务端（不需要桌面端生成一次性验证码）。`sync-server/src/mobile/` 只向小程序返回账单、待办和项目所需的字段。手机逐项写入，服务端在事务内更新同一份桌面 v2 文档和版本号。桌面仍使用原来的快照接口。接入步骤见[微信小程序一期计划](../wechat-mini-plan.md)。
 
 ## 运行时架构
 

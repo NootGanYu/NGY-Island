@@ -7,7 +7,7 @@ mod session;
 
 use serde::Serialize;
 
-use mobile::{MobileAccessStatus, MobileLoginCodeResult};
+use mobile::MobileAccessStatus;
 use session::{SessionInfo, StoredSession};
 
 #[derive(Serialize)]
@@ -194,28 +194,6 @@ pub async fn todo_sync_mobile_access(
     let http = client::http_client()?;
     match mobile::fetch_access(http, &session).await {
         Ok(status) if load_session(false).await?.as_ref() == Some(&session) => Ok(status),
-        Ok(_) => Err("todo-sync:cancelled".to_string()),
-        Err(error) => {
-            if error == "todo-sync:unauthorized" {
-                clear_invalid_session(session).await;
-            }
-            Err(error)
-        }
-    }
-}
-
-#[tauri::command]
-pub async fn todo_sync_mobile_create_code(
-    timezone: Option<String>,
-    account_key: Option<String>,
-) -> Result<MobileLoginCodeResult, String> {
-    let session = require_session().await?;
-    if account_key.is_some_and(|key| key != format!("{}#{}", session.server_url, session.user_id)) {
-        return Err("todo-sync:cancelled".to_string());
-    }
-    let http = client::http_client()?;
-    match mobile::create_login_code(http, &session, timezone.as_deref()).await {
-        Ok(code) if load_session(false).await?.as_ref() == Some(&session) => Ok(code),
         Ok(_) => Err("todo-sync:cancelled".to_string()),
         Err(error) => {
             if error == "todo-sync:unauthorized" {

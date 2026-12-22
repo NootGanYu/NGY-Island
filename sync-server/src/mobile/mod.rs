@@ -12,7 +12,6 @@ use axum::routing::{get, post};
 use axum::Router;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
-use rand::RngCore;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
@@ -62,13 +61,12 @@ pub fn desktop_routes() -> Router<Arc<AppState>> {
             "/api/v1/mobile/access",
             get(auth::get_mobile_access).delete(auth::revoke_mobile_access),
         )
-        .route("/api/v1/mobile/login-codes", post(auth::create_login_code))
         .layer(DefaultBodyLimit::max(MAX_AUTH_BODY_BYTES))
 }
 
 pub fn public_routes() -> Router<Arc<AppState>> {
     Router::new()
-        .route("/api/mobile/v1/session", post(auth::exchange_login_code))
+        .route("/api/mobile/v1/session", post(auth::login_mobile))
         .layer(DefaultBodyLimit::max(MAX_AUTH_BODY_BYTES))
 }
 
@@ -88,26 +86,6 @@ pub fn authed_routes() -> Router<Arc<AppState>> {
             post(operations::post_operation),
         )
         .layer(DefaultBodyLimit::max(MAX_MOBILE_OP_BODY_BYTES))
-}
-
-pub fn generate_six_digit_code() -> String {
-    const LIMIT: u32 = (u32::MAX / 1_000_000) * 1_000_000;
-    let mut buf = [0u8; 4];
-    loop {
-        rand::rngs::OsRng.fill_bytes(&mut buf);
-        let value = u32::from_be_bytes(buf);
-        if value < LIMIT {
-            return format!("{:06}", value % 1_000_000);
-        }
-    }
-}
-
-pub fn hash_login_code(secret: &str, code: &str) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(secret.as_bytes());
-    hasher.update(b":");
-    hasher.update(code.as_bytes());
-    URL_SAFE_NO_PAD.encode(hasher.finalize())
 }
 
 pub fn is_valid_v2_doc(value: &Value) -> bool {

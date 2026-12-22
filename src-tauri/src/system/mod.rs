@@ -63,7 +63,6 @@ macro_rules! tauri_commands {
             crate::system::todo_cloud_sync::todo_sync_fetch,
             crate::system::todo_cloud_sync::todo_sync_push,
             crate::system::todo_cloud_sync::todo_sync_mobile_access,
-            crate::system::todo_cloud_sync::todo_sync_mobile_create_code,
             crate::system::todo_cloud_sync::todo_sync_mobile_revoke_access,
             crate::system::todo_sync::read_todo_markdown,
             crate::system::todo_sync::save_todo_markdown_if_unchanged,

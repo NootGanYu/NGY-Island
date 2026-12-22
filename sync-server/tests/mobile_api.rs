@@ -1,4 +1,4 @@
-//! Integration tests for mobile login codes, whitelist projections, atomic operations, and desktop upgrade guard.
+//! Integration tests for mobile password login, whitelist projections, atomic operations, and desktop upgrade guard.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use axum::body::Body;
@@ -111,14 +111,14 @@ async fn mobile_auth_whitelist_operations_conflict_and_desktop_guard() {
     assert_eq!(status, StatusCode::CREATED);
     let desktop_token = reg["token"].as_str().unwrap().to_string();
 
-    // 2. Without v2 doc, login code creation must be blocked
+    // 2. Without a v2 doc, direct mobile login must be blocked
     let (status, body, _) = send_json(
         &app,
         Method::POST,
-        "/api/v1/mobile/login-codes",
-        Some(&desktop_token),
+        "/api/mobile/v1/session",
         None,
-        Some(json!({ "timezone": "Asia/Shanghai" })),
+        None,
+        Some(json!({ "email": "alice@example.com", "password": "password123", "timezone": "Asia/Shanghai" })),
     )
     .await;
     assert_eq!(status, StatusCode::PRECONDITION_FAILED);
@@ -144,21 +144,18 @@ async fn mobile_auth_whitelist_operations_conflict_and_desktop_guard() {
     assert_eq!(access["enabled"], false);
     assert_eq!(access["activeSessions"], 0);
 
-    // 4. Generate login code and exchange once (second exchange must fail)
-    let (status, issued, _) = send_json(
+    // 4. Mobile logs in with the same account password; wrong passwords are rejected
+    let (status, body, _) = send_json(
         &app,
         Method::POST,
-        "/api/v1/mobile/login-codes",
-        Some(&desktop_token),
+        "/api/mobile/v1/session",
         None,
-        Some(json!({ "timezone": "Asia/Shanghai" })),
+        None,
+        Some(json!({ "email": "alice@example.com", "password": "wrong-password" })),
     )
     .await;
-    assert_eq!(status, StatusCode::CREATED);
-    assert!(issued["expiresAt"].as_i64().unwrap() > 1_000_000_000_000);
-    assert!(issued["ttlSeconds"].as_u64().unwrap() > 0);
-    let code = issued["code"].as_str().unwrap().to_string();
-    assert_eq!(code.len(), 6);
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(body["error"], "invalid_credentials");
 
     let (status, sess, _) = send_json(
         &app,
@@ -166,27 +163,18 @@ async fn mobile_auth_whitelist_operations_conflict_and_desktop_guard() {
         "/api/mobile/v1/session",
         None,
         None,
-        Some(json!({ "code": code })),
+        Some(json!({ "email": "Alice@Example.com", "password": "password123", "timezone": "Asia/Shanghai" })),
     )
     .await;
     assert_eq!(status, StatusCode::CREATED);
     assert_eq!(sess["account"]["email"], "alice@example.com");
+    assert_eq!(sess["timezone"], "Asia/Shanghai");
     let (_, access, _) = send_json(
         &app, Method::GET, "/api/v1/mobile/access", Some(&desktop_token), None, None,
     ).await;
+    assert_eq!(access["enabled"], true);
     assert_eq!(access["activeSessions"], 1);
     let mobile_token = sess["token"].as_str().unwrap().to_string();
-
-    let (status, _, _) = send_json(
-        &app,
-        Method::POST,
-        "/api/mobile/v1/session",
-        None,
-        None,
-        Some(json!({ "code": code })),
-    )
-    .await;
-    assert_eq!(status, StatusCode::UNAUTHORIZED);
 
     // 5. Token isolation
     let (status, _, _) = send_json(&app, Method::GET, "/api/v1/sync", Some(&mobile_token), None, None).await;
@@ -291,4 +279,66 @@ async fn mobile_auth_whitelist_operations_conflict_and_desktop_guard() {
     assert_eq!(status, StatusCode::NO_CONTENT);
     let (status, _, _) = send_json(&app, Method::GET, "/api/mobile/v1/home", Some(&mobile_token), None, None).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn mobile_login_respects_allowlist_and_can_sign_in_again_after_revocation() {
+    let dir = tempdir().unwrap();
+    let mut config = Config::for_mobile_tests(dir.path().join("sync.sqlite"), Some("invite-123"));
+    config.mobile.allowed_emails = Some(vec!["allowed@example.com".to_string()]);
+    let app = build_app(&config).unwrap();
+
+    for email in ["allowed@example.com", "other@example.com"] {
+        let (status, reg, _) = send_json(
+            &app,
+            Method::POST,
+            "/api/v1/auth/register",
+            None,
+            None,
+            Some(json!({ "email": email, "password": "password123", "inviteCode": "invite-123" })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        let token = reg["token"].as_str().unwrap().to_string();
+        let (status, _, _) = send_json(
+            &app,
+            Method::PUT,
+            "/api/v1/sync",
+            Some(&token),
+            Some(("x-sync-capabilities", "field-conflict-v1")),
+            Some(json!({ "baseRevision": 0, "data": sample_v2_doc() })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        let (status, body, _) = send_json(
+            &app,
+            Method::POST,
+            "/api/mobile/v1/session",
+            None,
+            None,
+            Some(json!({ "email": email, "password": "password123" })),
+        )
+        .await;
+        if email == "allowed@example.com" {
+            assert_eq!(status, StatusCode::CREATED);
+            let mobile_token = body["token"].as_str().unwrap().to_string();
+            let (status, _, _) = send_json(&app, Method::DELETE, "/api/v1/mobile/access", Some(&token), None, None).await;
+            assert_eq!(status, StatusCode::NO_CONTENT);
+            let (status, _, _) = send_json(&app, Method::GET, "/api/mobile/v1/home", Some(&mobile_token), None, None).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED);
+            let (status, _, _) = send_json(
+                &app,
+                Method::POST,
+                "/api/mobile/v1/session",
+                None,
+                None,
+                Some(json!({ "email": email, "password": "password123" })),
+            )
+            .await;
+            assert_eq!(status, StatusCode::CREATED);
+        } else {
+            assert_eq!(status, StatusCode::FORBIDDEN);
+            assert_eq!(body["error"], "not_eligible");
+        }
+    }
 }

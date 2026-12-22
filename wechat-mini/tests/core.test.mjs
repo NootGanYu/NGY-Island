@@ -210,18 +210,28 @@ describe("wechat-mini cache & revocation wipe", () => {
 
 describe("wechat-mini live session", () => {
   it("maps account to the mine page and persists only the account summary", async (t) => {
-    const { loginWithCode } = await import("../services/api.ts");
+    const { loginWithPassword } = await import("../services/api.ts");
     setStorageAdapter(createMemoryStorage().adapter);
     const previous = globalThis.wx;
+    let loginData;
     t.after(() => { globalThis.wx = previous; });
-    globalThis.wx = { request({ success }) {
-      success({ statusCode: 201, data: {
+    globalThis.wx = { request(options) {
+      loginData = options.data;
+      if (options.data?.password === "wrong-password") {
+        options.success({ statusCode: 401, data: { error: "invalid_credentials" } });
+        return;
+      }
+      options.success({ statusCode: 201, data: {
         account: { id: "acct_7", email: "test@example.com", nickname: "test" },
         token: "test-session", expiresAt: 1800000000000, timezone: "Asia/Shanghai",
       } });
     } };
-    await assert.rejects(loginWithCode("http://example.com", "000000"), /invalid_server/);
-    await loginWithCode("https://sync.example.com", "000000");
+    await assert.rejects(loginWithPassword("http://example.com", "test@example.com", "password123"), /invalid_server/);
+    await assert.rejects(loginWithPassword("https://sync.example.com", "test@example.com", "wrong-password"), /invalid_credentials/);
+    await loginWithPassword("https://sync.example.com", " test@example.com ", "password123", "Asia/Shanghai");
+    assert.equal(loginData.email, "test@example.com");
+    assert.equal(loginData.password, "password123");
+    assert.equal(loginData.timezone, "Asia/Shanghai");
     assert.deepEqual(loadSession().user, { id: "acct_7", email: "test@example.com" });
   });
 

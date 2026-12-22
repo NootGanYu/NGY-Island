@@ -1,4 +1,4 @@
-//! Mobile login code issuance, redemption, session validation, and revocation.
+//! Mobile account login, session validation, and revocation.
 
 use std::sync::Arc;
 
@@ -11,19 +11,19 @@ use rusqlite::{params, OptionalExtension, Transaction, TransactionBehavior};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use crate::auth::{hash_token, new_token, now_ms};
+use crate::auth::{hash_token, new_token, normalize_email, now_ms, valid_password};
 use crate::error::ApiError;
-use crate::handlers::{authenticate, bearer_token, empty_response, json_response, parse_json};
+use crate::handlers::{
+    authenticate, bearer_token, empty_response, json_response, parse_json, verify_password,
+};
 use crate::mobile::{
-    avatar_char_from_email, generate_six_digit_code, hash_login_code, is_valid_v2_doc,
-    nickname_from_email, normalize_timezone, DEFAULT_TIMEZONE, DESKTOP_CAPABILITY_FIELD_CONFLICT,
+    avatar_char_from_email, is_valid_v2_doc, nickname_from_email, normalize_timezone,
+    DEFAULT_TIMEZONE, DESKTOP_CAPABILITY_FIELD_CONFLICT,
 };
 use crate::AppState;
 
-const CODE_GEN_WINDOW_MS: i64 = 60_000;
-const CODE_GEN_MAX_HITS: usize = 5;
-const REDEEM_WINDOW_MS: i64 = 60_000;
-const REDEEM_MAX_HITS: usize = 10;
+const LOGIN_WINDOW_MS: i64 = 60_000;
+const LOGIN_MAX_HITS: usize = 10;
 
 #[derive(Debug, Clone)]
 pub struct MobileSession {
@@ -35,16 +35,12 @@ pub struct MobileSession {
     pub expires_at: i64,
 }
 
-#[derive(Deserialize, Default)]
-#[serde(rename_all = "camelCase")]
-pub struct CreateCodeRequest {
-    timezone: Option<String>,
-}
-
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ExchangeCodeRequest {
-    code: String,
+pub struct MobileLoginRequest {
+    email: String,
+    password: String,
+    timezone: Option<String>,
 }
 
 pub fn authenticate_mobile_in_tx(
@@ -213,120 +209,6 @@ pub async fn get_mobile_access(
     ))
 }
 
-pub async fn create_login_code(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-    payload: Result<Option<Json<CreateCodeRequest>>, JsonRejection>,
-) -> Result<Response, ApiError> {
-    if !state.mobile.enabled {
-        return Err(ApiError::status(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "mobile_disabled",
-        ));
-    }
-    let desktop = authenticate(&state, &headers).await?;
-    if !state.mobile.is_email_allowed(&desktop.user.email) {
-        return Err(ApiError::status(StatusCode::FORBIDDEN, "not_eligible"));
-    }
-    let req = match payload {
-        Ok(Some(Json(req))) => req,
-        Ok(None) => CreateCodeRequest::default(),
-        Err(err) => parse_json(Err(err))?,
-    };
-    let now = now_ms();
-    let rate_key = format!("gen:{}", desktop.user.id);
-    if !state
-        .mobile_limiter
-        .allow(&rate_key, now, CODE_GEN_WINDOW_MS, CODE_GEN_MAX_HITS)
-    {
-        return Err(ApiError::status(
-            StatusCode::TOO_MANY_REQUESTS,
-            "rate_limited",
-        ));
-    }
-    let timezone = normalize_timezone(req.timezone.as_deref());
-    let user_id = desktop.user.id;
-    let ttl_ms = state.mobile.code_ttl_ms;
-    let secret = state.mobile.code_secret.clone();
-
-    let (code, expires_at, saved_tz) = state
-        .db
-        .run(move |conn| {
-            let tx = conn
-                .transaction_with_behavior(TransactionBehavior::Immediate)
-                .map_err(|_| ApiError::internal())?;
-            let doc_raw: Option<String> = tx
-                .query_row(
-                    "SELECT data FROM sync_docs WHERE user_id = ?1",
-                    params![user_id],
-                    |row| row.get(0),
-                )
-                .optional()
-                .map_err(|_| ApiError::internal())?;
-            let has_v2 = doc_raw
-                .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
-                .is_some_and(|v| is_valid_v2_doc(&v));
-            if !has_v2 {
-                return Err(ApiError::status(
-                    StatusCode::PRECONDITION_FAILED,
-                    "v2_sync_required",
-                ));
-            }
-            tx.execute(
-                "INSERT INTO mobile_accounts (user_id, enabled, timezone, min_desktop_capability, auth_generation, updated_at) \
-                 VALUES (?1, 0, ?2, ?3, 1, ?4) \
-                 ON CONFLICT(user_id) DO UPDATE SET timezone = excluded.timezone, updated_at = excluded.updated_at",
-                params![user_id, timezone, DESKTOP_CAPABILITY_FIELD_CONFLICT, now],
-            )
-            .map_err(|_| ApiError::internal())?;
-            let auth_generation: i64 = tx
-                .query_row(
-                    "SELECT auth_generation FROM mobile_accounts WHERE user_id = ?1",
-                    params![user_id],
-                    |row| row.get(0),
-                )
-                .map_err(|_| ApiError::internal())?;
-
-            // Invalidate previous unconsumed login codes for this user and purge expired codes.
-            tx.execute(
-                "DELETE FROM mobile_login_codes WHERE user_id = ?1 OR expires_at <= ?2",
-                params![user_id, now],
-            )
-            .map_err(|_| ApiError::internal())?;
-
-            let mut issued_code = None;
-            let expires_at = now.saturating_add(ttl_ms);
-            for _ in 0..8 {
-                let candidate = generate_six_digit_code();
-                let digest = hash_login_code(&secret, &candidate);
-                let inserted = tx.execute(
-                    "INSERT OR IGNORE INTO mobile_login_codes \
-                     (code_hash, user_id, auth_generation, expires_at, consumed_at, created_at) \
-                     VALUES (?1, ?2, ?3, ?4, NULL, ?5)",
-                    params![digest, user_id, auth_generation, expires_at, now],
-                );
-                if matches!(inserted, Ok(1)) {
-                    issued_code = Some(candidate);
-                    break;
-                }
-            }
-            let code = issued_code.ok_or_else(ApiError::internal)?;
-            tx.commit().map_err(|_| ApiError::internal())?;
-            Ok((code, expires_at, timezone))
-        })
-        .await?;
-
-    Ok(json_response(
-        StatusCode::CREATED,
-        json!({
-            "code": code,
-            "expiresAt": expires_at,
-            "ttlSeconds": ttl_ms / 1000,
-            "timezone": saved_tz,
-        }),
-    ))
-}
-
 pub async fn revoke_mobile_access(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
@@ -352,11 +234,6 @@ pub async fn revoke_mobile_access(
                 params![user_id, now],
             )
             .map_err(|_| ApiError::internal())?;
-            tx.execute(
-                "DELETE FROM mobile_login_codes WHERE user_id = ?1",
-                params![user_id],
-            )
-            .map_err(|_| ApiError::internal())?;
             tx.commit().map_err(|_| ApiError::internal())?;
             Ok(())
         })
@@ -364,10 +241,10 @@ pub async fn revoke_mobile_access(
     Ok(empty_response(StatusCode::NO_CONTENT))
 }
 
-pub async fn exchange_login_code(
+pub async fn login_mobile(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
-    payload: Result<Json<ExchangeCodeRequest>, JsonRejection>,
+    payload: Result<Json<MobileLoginRequest>, JsonRejection>,
 ) -> Result<Response, ApiError> {
     if !state.mobile.enabled {
         return Err(ApiError::status(
@@ -384,13 +261,13 @@ pub async fn exchange_login_code(
         .filter(|s| !s.is_empty())
         .unwrap_or("direct");
     if !state.mobile_limiter.allow(
-        &format!("redeem:{client_hint}"),
+        &format!("login:{client_hint}"),
         now,
-        REDEEM_WINDOW_MS,
-        REDEEM_MAX_HITS,
+        LOGIN_WINDOW_MS,
+        LOGIN_MAX_HITS,
     ) || !state
         .mobile_limiter
-        .allow("redeem:global", now, REDEEM_WINDOW_MS, REDEEM_MAX_HITS * 5)
+        .allow("login:global", now, LOGIN_WINDOW_MS, LOGIN_MAX_HITS * 5)
     {
         return Err(ApiError::status(
             StatusCode::TOO_MANY_REQUESTS,
@@ -398,61 +275,66 @@ pub async fn exchange_login_code(
         ));
     }
     let req = parse_json(payload)?;
-    let code = req.code.trim();
-    if code.len() != 6 || !code.chars().all(|c| c.is_ascii_digit()) {
-        return Err(ApiError::status(StatusCode::UNAUTHORIZED, "invalid_code"));
+    let Some(email) = normalize_email(&req.email) else {
+        return Err(ApiError::status(
+            StatusCode::UNAUTHORIZED,
+            "invalid_credentials",
+        ));
+    };
+    if !valid_password(&req.password) {
+        return Err(ApiError::status(
+            StatusCode::UNAUTHORIZED,
+            "invalid_credentials",
+        ));
     }
-    let code_hash = hash_login_code(&state.mobile.code_secret, code);
+    let lookup_email = email.clone();
+    let row = state
+        .db
+        .run(move |conn| {
+            conn.query_row(
+                "SELECT id, email, password_hash FROM users WHERE email = ?1",
+                params![lookup_email],
+                |row| {
+                    Ok((
+                        row.get::<_, i64>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                    ))
+                },
+            )
+            .optional()
+            .map_err(|_| ApiError::internal())
+        })
+        .await?;
+    let Some((user_id, stored_email, stored_hash)) = row else {
+        let dummy = state.dummy_hash.clone();
+        let _ = verify_password(&state, req.password, dummy).await?;
+        return Err(ApiError::status(
+            StatusCode::UNAUTHORIZED,
+            "invalid_credentials",
+        ));
+    };
+    if !verify_password(&state, req.password, stored_hash).await? {
+        return Err(ApiError::status(
+            StatusCode::UNAUTHORIZED,
+            "invalid_credentials",
+        ));
+    }
+    if !state.mobile.is_email_allowed(&stored_email) {
+        return Err(ApiError::status(StatusCode::FORBIDDEN, "not_eligible"));
+    }
+    let timezone = normalize_timezone(req.timezone.as_deref());
     let token = new_token();
     let token_hash = hash_token(&token);
     let session_id = new_token();
     let session_ttl_ms = state.mobile.session_ttl_ms;
-    let allowed_emails = state.mobile.allowed_emails.clone();
 
-    let (user_id, email, timezone, expires_at) = state
+    let (timezone, expires_at) = state
         .db
         .run(move |conn| {
             let tx = conn
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(|_| ApiError::internal())?;
-            type LoginCodeRow = (i64, i64, i64, Option<i64>, String, String, i64);
-            let row: Option<LoginCodeRow> = tx
-                .query_row(
-                    "SELECT c.user_id, c.auth_generation, c.expires_at, c.consumed_at, \
-                            u.email, ma.timezone, ma.auth_generation \
-                     FROM mobile_login_codes c \
-                     JOIN users u ON u.id = c.user_id \
-                     JOIN mobile_accounts ma ON ma.user_id = c.user_id \
-                     WHERE c.code_hash = ?1",
-                    params![code_hash],
-                    |row| {
-                        Ok((
-                            row.get(0)?,
-                            row.get(1)?,
-                            row.get(2)?,
-                            row.get(3)?,
-                            row.get(4)?,
-                            row.get(5)?,
-                            row.get(6)?,
-                        ))
-                    },
-                )
-                .optional()
-                .map_err(|_| ApiError::internal())?;
-            let Some((user_id, code_gen, code_exp, consumed_at, email, timezone, account_gen)) =
-                row
-            else {
-                return Err(ApiError::status(StatusCode::UNAUTHORIZED, "invalid_code"));
-            };
-            if consumed_at.is_some() || code_exp <= now || code_gen != account_gen {
-                return Err(ApiError::status(StatusCode::UNAUTHORIZED, "invalid_code"));
-            }
-            if let Some(ref allowed) = allowed_emails {
-                if !allowed.iter().any(|e| e == &email) {
-                    return Err(ApiError::status(StatusCode::FORBIDDEN, "not_eligible"));
-                }
-            }
-            // Re-verify valid v2 document at redemption time.
             let doc_raw: Option<String> = tx
                 .query_row(
                     "SELECT data FROM sync_docs WHERE user_id = ?1",
@@ -470,31 +352,30 @@ pub async fn exchange_login_code(
                     "v2_sync_required",
                 ));
             }
-            let updated = tx
-                .execute(
-                    "UPDATE mobile_login_codes SET consumed_at = ?2 \
-                     WHERE code_hash = ?1 AND consumed_at IS NULL",
-                    params![code_hash, now],
-                )
-                .map_err(|_| ApiError::internal())?;
-            if updated != 1 {
-                return Err(ApiError::status(StatusCode::UNAUTHORIZED, "invalid_code"));
-            }
             tx.execute(
-                "UPDATE mobile_accounts SET enabled = 1, updated_at = ?2 WHERE user_id = ?1",
-                params![user_id, now],
+                "INSERT INTO mobile_accounts (user_id, enabled, timezone, min_desktop_capability, auth_generation, updated_at) \
+                 VALUES (?1, 1, ?2, ?3, 1, ?4) \
+                 ON CONFLICT(user_id) DO UPDATE SET enabled = 1, timezone = excluded.timezone, updated_at = excluded.updated_at",
+                params![user_id, timezone, DESKTOP_CAPABILITY_FIELD_CONFLICT, now],
             )
             .map_err(|_| ApiError::internal())?;
+            let auth_generation: i64 = tx
+                .query_row(
+                    "SELECT auth_generation FROM mobile_accounts WHERE user_id = ?1",
+                    params![user_id],
+                    |row| row.get(0),
+                )
+                .map_err(|_| ApiError::internal())?;
             let expires_at = now.saturating_add(session_ttl_ms);
             tx.execute(
                 "INSERT INTO mobile_sessions \
                  (id, token_hash, user_id, auth_generation, created_at, expires_at, revoked_at) \
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL)",
-                params![session_id, token_hash, user_id, account_gen, now, expires_at],
+                params![session_id, token_hash, user_id, auth_generation, now, expires_at],
             )
             .map_err(|_| ApiError::internal())?;
             tx.commit().map_err(|_| ApiError::internal())?;
-            Ok((user_id, email, timezone, expires_at))
+            Ok((timezone, expires_at))
         })
         .await?;
 
@@ -507,9 +388,9 @@ pub async fn exchange_login_code(
             "scope": ["bookkeeping", "todos", "projects"],
             "account": {
                 "id": format!("acct_{user_id}"),
-                "email": email,
-                "nickname": nickname_from_email(&email),
-                "avatarChar": avatar_char_from_email(&email),
+                "email": stored_email,
+                "nickname": nickname_from_email(&stored_email),
+                "avatarChar": avatar_char_from_email(&stored_email),
             },
         }),
     ))
