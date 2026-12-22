@@ -16,6 +16,7 @@ export type ProjectsText = {
   projectDescriptionPlaceholder: string;
   save: string;
   cancel: string;
+  close: string;
   edit: string;
   delete: string;
   confirmDelete: string;
@@ -36,6 +37,8 @@ export type ProjectsText = {
   deleteSelected: (count: number) => string;
   deleteSelectedWarning: (count: number) => string;
   selectionChanged: string;
+  itemDetails: string;
+  viewItemDetails: string;
   editItem: string;
   deleteItem: string;
   deleteItemWarning: (title: string) => string;
@@ -94,6 +97,7 @@ export const zhCN: ProjectsText = {
   projectDescriptionPlaceholder: "选填项目描述",
   save: "保存",
   cancel: "取消",
+  close: "关闭",
   edit: "编辑",
   delete: "删除",
   confirmDelete: "确认删除",
@@ -114,6 +118,8 @@ export const zhCN: ProjectsText = {
   deleteSelected: (count) => count ? `删除所选的 ${count} 项` : "删除所选事项",
   deleteSelectedWarning: (count) => `删除选中的 ${count} 项？`,
   selectionChanged: "所选事项已变更，本次未删除，请重新选择。",
+  itemDetails: "事项详情",
+  viewItemDetails: "查看事项详情",
   editItem: "编辑事项",
   deleteItem: "删除事项",
   deleteItemWarning: (title) => `删除事项「${title}」？`,
@@ -172,6 +178,7 @@ export const en: ProjectsText = {
   projectDescriptionPlaceholder: "Optional description",
   save: "Save",
   cancel: "Cancel",
+  close: "Close",
   edit: "Edit",
   delete: "Delete",
   confirmDelete: "Confirm delete",
@@ -192,6 +199,8 @@ export const en: ProjectsText = {
   deleteSelected: (count) => count ? `Delete selected items (${count})` : "Delete selected items",
   deleteSelectedWarning: (count) => `Delete selected items (${count})?`,
   selectionChanged: "The selection changed. Nothing was deleted. Select items again.",
+  itemDetails: "Item details",
+  viewItemDetails: "View item details",
   editItem: "Edit item",
   deleteItem: "Delete item",
   deleteItemWarning: (title) => `Delete item "${title}"?`,
@@ -250,6 +259,7 @@ export const es: ProjectsText = {
   projectDescriptionPlaceholder: "Descripción opcional",
   save: "Guardar",
   cancel: "Cancelar",
+  close: "Cerrar",
   edit: "Editar",
   delete: "Eliminar",
   confirmDelete: "Confirmar eliminación",
@@ -270,6 +280,8 @@ export const es: ProjectsText = {
   deleteSelected: (count) => count ? `Eliminar selección (${count})` : "Eliminar tareas seleccionadas",
   deleteSelectedWarning: (count) => `¿Eliminar la selección (${count})?`,
   selectionChanged: "La selección cambió. No se eliminó nada. Vuelve a seleccionar las tareas.",
+  itemDetails: "Detalles de la tarea",
+  viewItemDetails: "Ver detalles de la tarea",
   editItem: "Editar tarea",
   deleteItem: "Eliminar tarea",
   deleteItemWarning: (title) => `¿Eliminar la tarea «${title}»?`,
@@ -328,6 +340,7 @@ export const ja: ProjectsText = {
   projectDescriptionPlaceholder: "任意の説明",
   save: "保存",
   cancel: "キャンセル",
+  close: "閉じる",
   edit: "編集",
   delete: "削除",
   confirmDelete: "削除を確認",
@@ -348,6 +361,8 @@ export const ja: ProjectsText = {
   deleteSelected: (count) => count ? `選択した ${count} 件を削除` : "選択した項目を削除",
   deleteSelectedWarning: (count) => `選択した ${count} 件を削除しますか？`,
   selectionChanged: "選択した項目に変更があったため削除しませんでした。選び直してください。",
+  itemDetails: "項目の詳細",
+  viewItemDetails: "項目の詳細を表示",
   editItem: "項目を編集",
   deleteItem: "項目を削除",
   deleteItemWarning: (title) => `項目「${title}」を削除しますか？`,
@@ -406,6 +421,7 @@ export const ko: ProjectsText = {
   projectDescriptionPlaceholder: "선택 설명",
   save: "저장",
   cancel: "취소",
+  close: "닫기",
   edit: "편집",
   delete: "삭제",
   confirmDelete: "삭제 확인",
@@ -426,6 +442,8 @@ export const ko: ProjectsText = {
   deleteSelected: (count) => count ? `선택한 항목 ${count}개 삭제` : "선택한 항목 삭제",
   deleteSelectedWarning: (count) => `선택한 항목 ${count}개를 삭제할까요?`,
   selectionChanged: "선택한 항목이 변경되어 삭제하지 않았습니다. 다시 선택해 주세요.",
+  itemDetails: "항목 세부 정보",
+  viewItemDetails: "항목 세부 정보 보기",
   editItem: "항목 편집",
   deleteItem: "항목 삭제",
   deleteItemWarning: (title) => `항목 "${title}"을 삭제할까요?`,
