@@ -324,6 +324,46 @@ async function run() {
     && fixture.querySelector<HTMLInputElement>(".bookkeeping-panel__note-input")?.value === "未提交",
     "Opening and closing the calendar leaves unsaved input intact");
 
+  // Seed 26 records to verify recent-list pagination, scrolling, and slim scrollbar alignment
+  const paged = JSON.parse(localStorage.getItem(BOOKKEEPING_STORAGE_KEY)!);
+  const midday = new Date();
+  midday.setHours(12, 0, 0, 0);
+  const nowMs = midday.getTime();
+  paged.records = Array.from({ length: 26 }, (_, i) => ({
+    id: `pg-${i}`, kind: i % 3 === 0 ? "income" : "expense", amountCents: (i + 1) * 100,
+    category: i % 3 === 0 ? "工资" : "购物", note: `条目 ${i + 1}`, occurredAt: nowMs - i * 60_000,
+  }));
+  localStorage.setItem(BOOKKEEPING_STORAGE_KEY, JSON.stringify(paged));
+  await act(async () => {
+    window.dispatchEvent(new StorageEvent("storage", { key: BOOKKEEPING_STORAGE_KEY, newValue: JSON.stringify(paged) }));
+  });
+  const recentList = fixture.querySelector<HTMLUListElement>(".bookkeeping-panel__list")!;
+  const recentItems = () => fixture.querySelectorAll(".bookkeeping-panel__item").length;
+  const loadMoreBtn = () => fixture.querySelector<HTMLButtonElement>(".bookkeeping-panel__load-more");
+  const recentBarW = recentList.offsetWidth - recentList.clientWidth;
+  check(recentItems() === 20 && loadMoreBtn()?.textContent === t.loadMoreRecords(20, 26),
+    "Recent list loads first page of 20 records with load-more button");
+  check(recentList.scrollHeight > recentList.clientHeight && recentList.scrollWidth <= recentList.clientWidth,
+    "Recent list scrolls vertically without horizontal overflow");
+  check(recentBarW <= 6, `Recent list uses slim WebView scrollbar (${recentBarW}px)`);
+  const recentCardBox = fixture.querySelector<HTMLElement>(".bookkeeping-panel__recent")!.getBoundingClientRect();
+  check(recentCardBox.bottom >= fixture.getBoundingClientRect().bottom - 14,
+    "Recent card fills available island height");
+  await click(loadMoreBtn());
+  check(recentItems() === 26 && loadMoreBtn() === null,
+    "Load-more fetches the remaining page and hides the button");
+
+  await click(fixture.querySelector(".bookkeeping-panel__calendar"));
+  const calList = fixture.querySelector<HTMLUListElement>(".bookkeeping-calendar__records")!;
+  const calBarW = calList.offsetWidth - calList.clientWidth;
+  const calTotalRight = fixture.querySelector(".bookkeeping-calendar__totals strong")!.getBoundingClientRect().right;
+  const calAmtRight = fixture.querySelector(".bookkeeping-calendar__line strong")!.getBoundingClientRect().right;
+  check(calBarW <= 6, `Calendar detail list uses slim WebView scrollbar (${calBarW}px)`);
+  check(Math.abs(calTotalRight - calAmtRight) <= 1.5,
+    `Calendar amounts align with daily total (${calAmtRight.toFixed(1)} vs ${calTotalRight.toFixed(1)})`);
+  check(calAmtRight <= calList.getBoundingClientRect().right - calBarW + 0.5,
+    "Calendar amounts do not overlap the scrollbar");
+
   document.getElementById("results")!.textContent = log.join("\n");
   document.documentElement.dataset.testResult = "passed";
 }
