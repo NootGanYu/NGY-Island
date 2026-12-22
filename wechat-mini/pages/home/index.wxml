@@ -1,4 +1,4 @@
-<view class="root-nav" style="padding-top:{{nav.top}}px;">
+<view class="root-nav {{header.night ? 'night' : ''}}" style="padding-top:{{nav.top}}px;background-color:{{header.sky}};">
   <view class="center root-title" style="height:{{nav.height}}px;">
     <view class="nav-sync" bindtap="onTapBadge">
       <sync-badge state="{{syncBadge}}" pending-count="{{pendingCount}}" conflict-count="{{conflictCount}}" />
@@ -6,9 +6,9 @@
     灵动岛
   </view>
 </view>
-<view class="hero">
-  <image class="coast" src="/assets/coast.svg" mode="scaleToFill"/>
-  <view class="greeting cut {{name.length > 6 ? 'long-name' : ''}}">{{greeting}}，{{name}}</view>
+<view class="hero {{header.night ? 'night' : ''}}">
+  <include src="../../components/scenery.wxml"/>
+  <view class="greeting">{{header.greeting}}</view>
   <view class="today">{{date}}</view>
 </view>
 <view class="stack home">

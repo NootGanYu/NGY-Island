@@ -1,7 +1,7 @@
 .greeting, .today { position: relative; padding-left: 46rpx; color: var(--ink); }
 .greeting { padding-top: 31rpx; width: 68%; font-weight: 700; font-size: 45rpx; line-height: 1.35; }
-.greeting.long-name { font-size: 36rpx; padding-top: 42rpx; width: 62%; }
-.today { margin-top: 12rpx; font-size: 25rpx; font-weight: 500; word-spacing: 10rpx; }
+.night .greeting, .night .today { color: #f7fbff; }
+.today { margin-top: 8rpx; font-size: 25rpx; font-weight: 500; word-spacing: 10rpx; }
 .home { position: relative; padding: 0 30rpx 52rpx; }
 .shortcuts { text-align: center; padding: 23rpx 20rpx; }
 .shortcut { flex: 1; font-size: 26rpx; font-weight: 600; }

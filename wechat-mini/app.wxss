@@ -243,8 +243,25 @@ input.input-box {
 .progress { height: 12rpx; border-radius: 30rpx; background: #e7edee; overflow: hidden; }
 .progress-fill { height: 100%; border-radius: 30rpx; background: var(--teal); }
 
-.root-nav { background: #d9f1f1; padding-bottom: 11rpx; }
+.root-nav { padding-bottom: 11rpx; }
 .root-title { position: relative; color: var(--ink); font-weight: 600; font-size: 32rpx; }
 .nav-sync { position: absolute; left: 38rpx; max-width: 31%; }
 .hero { position: relative; height: 223rpx; }
-.coast { position: absolute; top: 0; left: 0; width: 100%; height: 315rpx; }
+.night .root-title { color: #f7fbff; }
+.night .nav-sync { filter: brightness(0) invert(1); }
+.scenery { position: absolute; top: 0; left: 0; width: 100%; height: 315rpx; z-index: 0; pointer-events: none; }
+.scenery::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: -2rpx;
+  height: 24rpx;
+  background: linear-gradient(transparent, var(--bg-paper) 75%);
+}
+.scene { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0s .9s; }
+.scene.visible { opacity: 1; z-index: 1; transition: opacity .9s ease-in-out; }
+@media (prefers-reduced-motion: reduce) {
+  .scene, .scene.visible { transition: none; }
+}

@@ -1,10 +1,8 @@
 .hero { height: 233rpx; }
 .profile { position: relative; padding: 0 30rpx 60rpx; }
-.identity { text-align: center; overflow: visible; padding: 0 32rpx 38rpx; display: flex; align-items: center; flex-direction: column; }
-.avatar { border: 8rpx solid #fff; width: 146rpx; height: 146rpx; margin-top: -89rpx; border-radius: 50%; background: linear-gradient(145deg,#46ccaf,#08675e); color: #fff; font-size: 46rpx; font-weight: 600; }
-.name { font-size: 36rpx; margin-top: 20rpx; word-break: break-all; }
-.email { color: var(--muted); font-size: 27rpx; word-break: break-all; }
-.signed { margin-top: 23rpx; color: var(--brand); gap: 5rpx; font-size: 22rpx; padding: 9rpx 20rpx; border-radius: 40rpx; }
+.identity { padding: 34rpx 30rpx; justify-content: space-between; gap: 18rpx; }
+.email { min-width: 0; font-weight: 600; font-size: 29rpx; word-break: break-all; }
+.signed { flex-shrink: 0; color: var(--brand); gap: 5rpx; font-size: 22rpx; padding: 9rpx 20rpx; border-radius: 40rpx; }
 .lines .line { min-height: 124rpx; }
 .spot { width: 65rpx; height: 65rpx; border-radius: 21rpx; }
 .logout { color: var(--danger); }

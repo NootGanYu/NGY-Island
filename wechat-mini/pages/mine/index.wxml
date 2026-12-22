@@ -1,4 +1,4 @@
-<view class="root-nav" style="padding-top:{{nav.top}}px;">
+<view class="root-nav {{header.night ? 'night' : ''}}" style="padding-top:{{nav.top}}px;background-color:{{header.sky}};">
   <view class="center root-title" style="height:{{nav.height}}px;">
     <view class="nav-sync" bindtap="onStatus">
       <sync-badge state="{{syncBadge}}" pending-count="{{pendingCount}}" conflict-count="{{conflictCount}}" />
@@ -6,11 +6,9 @@
     我的
   </view>
 </view>
-<view class="hero"><image class="coast" src="/assets/coast.svg" mode="scaleToFill"/></view>
+<view class="hero"><include src="../../components/scenery.wxml"/></view>
 <view class="stack profile">
-  <view class="panel identity">
-    <view class="avatar center">{{avatar}}</view>
-    <view class="name bold">{{name}}</view>
+  <view class="panel row identity">
     <view class="email">{{email}}</view>
     <view class="signed center green"><image class="tiny" src="/assets/check.svg"/> 已登录</view>
   </view>

@@ -1,7 +1,7 @@
 import { fetchHome } from "../../services/api";
 import { loadSession, pruneExpiredViews, readCache, writeCache } from "../../services/cache";
 import { localParts, longDate } from "../../services/date";
-import { headerData } from "../../services/header";
+import { headerAt, headerNav, watchHeader } from "../../services/header";
 import { displayMoney } from "../../services/money";
 import { toDisplayProject, type DisplayProject } from "../projects/display";
 import { loadConflicts } from "../../services/queue";
@@ -21,11 +21,12 @@ import type {
 let version = 0;
 let overview: HomeOverview | null = null;
 const HOME_CACHE = "home_today";
+let stopHeader: (() => void) | null = null;
 let unsubscribe: (() => void) | null = null;
 
 Page({
   data: {
-    name: "", date: "", greeting: "", nav: { top: 44, height: 32 },
+    header: headerAt(), date: "", nav: { top: 44, height: 32 },
     masked: false, error: "", ready: false,
     todayExpense: "", monthExpense: "", monthIncome: "",
     bars: [] as { date: string; height: number }[],
@@ -40,10 +41,8 @@ Page({
 
   applyOverview({ today, timezone, ledger, todos, projects }: HomeOverview) {
     const max = Math.max(1, ...ledger.last7Days.map(day => day.expenseCents));
-    const hour = Number(localParts(timezone).time.slice(0, 2));
     this.setData({
       ready: true, date: longDate(today),
-      greeting: hour < 12 ? "早上好" : hour < 18 ? "下午好" : "晚上好",
       todayExpense: displayMoney(ledger.todayExpenseCents, "¥"),
       monthExpense: displayMoney(ledger.monthExpenseCents),
       monthIncome: displayMoney(ledger.monthIncomeCents, "¥"),
@@ -93,7 +92,9 @@ Page({
       return;
     }
     pruneExpiredViews(localParts(session.timezone).date);
-    this.setData(headerData(session.user.email));
+    this.setData({ nav: headerNav() });
+    stopHeader?.();
+    stopHeader = watchHeader(header => this.setData({ header }));
     if (unsubscribe) unsubscribe();
     unsubscribe = subscribeSyncState((state) => {
       this.setData({
@@ -111,6 +112,8 @@ Page({
   },
 
   onHide() {
+    stopHeader?.();
+    stopHeader = null;
     ++version;
     overview = null;
     this.setData({ bars: [], projects: [], ready: false });

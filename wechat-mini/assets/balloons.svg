@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="164" viewBox="0 0 390 164" preserveAspectRatio="none">
+  <title>晨光热气球</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#d9f1f1"/><stop offset="0.35" stop-color="#ffe2cc"/><stop offset="0.63" stop-color="#ffefad"/></linearGradient>
+    <linearGradient id="quiet" x1=".21" y1=".34" x2=".42" y2=".54"><stop stop-color="#d9f1f1" stop-opacity=".95"/><stop offset=".28" stop-color="#d9f1f1" stop-opacity=".74"/><stop offset=".53" stop-color="#d9f1f1" stop-opacity="0"/></linearGradient>
+    <linearGradient id="fade" x2="0" y2="1"><stop stop-color="#f3f6f7" stop-opacity="0"/><stop offset="1" stop-color="#f3f6f7"/></linearGradient>
+
+  </defs>
+  <path fill="url(#sky)" d="M0 0h390v164H0z"/>
+  <circle fill="#fffac4" cx="219" cy="56" r="24"/>
+  <path transform="translate(151 46) scale(0.88)" fill="#fff" opacity="0.7" d="M0 0q3-3 10-3 2-6 10-4 7-14 21-8 7 3 9 9 8-1 11 3L78 0Z"/>
+  <path transform="translate(322 25) scale(0.89)" fill="#fff" opacity="0.8" d="M0 0q3-3 10-3 2-6 10-4 7-14 21-8 7 3 9 9 8-1 11 3L78 0Z"/>
+  <path transform="translate(239 28) scale(0.58)" fill="#fff" opacity="0.55" d="M0 0q3-3 10-3 2-6 10-4 7-14 21-8 7 3 9 9 8-1 11 3L78 0Z"/>
+  <path fill="#deaa97" opacity=".65" d="M0 72q55-33 112-8 54-13 103 7 40-23 84-9 53-22 91-16v44H0Z"/>
+  <path fill="#a5bba7" d="M0 86q55-36 97-22 41-12 93 9l20 3q64-26 105-4 42-19 75-13v37H0Z"/>
+  <path fill="#709e82" d="M0 76q102-20 165-2t87 17q98-27 138-23v56H0Z"/>
+  <path fill="#fff5d4" opacity=".62" d="m81 74 72 1 48 6 71-5-44 11-55-8zm146-16 29 2-33 1zm82 12 69-9-29 8Z"/>
+  <path fill="#8cb568" d="M0 90q108-23 192 2t198-9v81H0Z"/>
+  <path fill="#ebcc70" d="M0 100q109-24 243-2l-13 6Q122 86 0 108Z"/>
+  <path fill="#558d65" d="M124 122Q315 76 390 74v90H105Z"/>
+  <path fill="#cbda83" d="M216 108q92-23 174-29v5q-55-1-174 24Zm57-4q71-14 117-15v7q-51-3-117 8Z"/>
+  <path fill="#25685e" d="M263 110q69-27 127-4v58H186Z"/>
+  <path fill="#fff3cc" d="M301 85v-8l5-5 5 5v8Zm10-8h11v7h-11z"/>
+  <path fill="#c55f49" d="m299 78 7-8h11l7 8h-14l-4-5-5 5Z"/>
+  <path fill="#326451" d="M305 85v-5h3v5Z"/>
+  <g fill="#337560"><ellipse cx="281" cy="83" rx="3" ry="8"/>
+  <ellipse cx="293" cy="80" rx="4" ry="10"/>
+  <ellipse cx="332" cy="76" rx="4" ry="11"/>
+  <ellipse cx="340" cy="73" rx="3" ry="13"/>
+  <ellipse cx="352" cy="75" rx="5" ry="10"/></g>
+  <g transform="translate(294 30) scale(1)">
+    <path d="M-7 16l4 10h6l4-10" fill="none" stroke="#79453e" stroke-width="1.4"/>
+    <path d="M-6 21C-12 12-19 7-19-2a19 19 0 0 1 38 0c0 9-7 14-13 23Z" fill="#db6855"/>
+    <path d="M-4 21C-8 11-12 5-12-3q0-16 12-18Q-6-14-5-2t3 23Zm8 0C8 11 12 5 12-3q0-16-12-18Q6-14 5-2T2 21Z" fill="#fff1c9"/>
+    <path fill="#ad4747" d="M-6 21h12l2-4h-16Z"/>
+  <path d="M-4 26h8l-1 5h-6Z" fill="#6e4c41"/>
+  </g>
+  <g transform="translate(247 45) scale(0.51)">
+    <path d="M-7 16l4 10h6l4-10" fill="none" stroke="#79453e" stroke-width="1.4"/>
+    <path d="M-6 21C-12 12-19 7-19-2a19 19 0 0 1 38 0c0 9-7 14-13 23Z" fill="#379698"/>
+    <path d="M-4 21C-8 11-12 5-12-3q0-16 12-18Q-6-14-5-2t3 23Zm8 0C8 11 12 5 12-3q0-16-12-18Q6-14 5-2T2 21Z" fill="#fff1c9"/>
+    <path fill="#196178" d="M-6 21h12l2-4h-16Z"/>
+  <path d="M-4 26h8l-1 5h-6Z" fill="#6e4c41"/>
+  </g>
+  <g transform="translate(350 37) scale(0.41)">
+    <path d="M-7 16l4 10h6l4-10" fill="none" stroke="#79453e" stroke-width="1.4"/>
+    <path d="M-6 21C-12 12-19 7-19-2a19 19 0 0 1 38 0c0 9-7 14-13 23Z" fill="#e39249"/>
+    <path d="M-4 21C-8 11-12 5-12-3q0-16 12-18Q-6-14-5-2t3 23Zm8 0C8 11 12 5 12-3q0-16-12-18Q6-14 5-2T2 21Z" fill="#fff1c9"/>
+    <path fill="#cf7153" d="M-6 21h12l2-4h-16Z"/>
+  <path d="M-4 26h8l-1 5h-6Z" fill="#6e4c41"/>
+  </g>
+  <path stroke="#fdedbc" stroke-width="2" stroke-linecap="round" d="M29 100h21m99-6 14 2m27 5 9 1m79 7 8-2m23-3 18-2m-76-16h9"/>
+  <path fill="url(#quiet)" d="M0 0h390v164H0z"/>
+  <path fill="url(#fade)" d="M0 108h390v56H0z"/>
+</svg>

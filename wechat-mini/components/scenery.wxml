@@ -1,0 +1,4 @@
+<view class="scenery" style="background:linear-gradient({{header.sky}} 35%, #f3f6f7)" aria-hidden="true">
+  <image wx:for="{{header.pictures}}" wx:key="*this" mode="scaleToFill"
+    class="scene {{index === header.slide ? 'visible' : ''}}" src="/assets/{{item}}.svg"/>
+</view>

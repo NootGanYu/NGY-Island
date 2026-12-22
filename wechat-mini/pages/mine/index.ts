@@ -1,5 +1,5 @@
 import { fetchHome, logoutSession } from "../../services/api";
-import { headerData } from "../../services/header";
+import { headerAt, headerNav, watchHeader } from "../../services/header";
 import { localParts } from "../../services/date";
 import { loadSession } from "../../services/cache";
 import { loadConflicts } from "../../services/queue";
@@ -13,12 +13,13 @@ import {
 import type { ConflictItem, SyncBadgeState } from "../../services/types";
 
 const labels = { synced: "已同步", syncing: "同步中", offline: "离线", pending: "待同步", conflict: "有冲突" };
+let stopHeader: (() => void) | null = null;
 let unsubscribe: (() => void) | null = null;
 
 Page({
   data: {
     email: "",
-    name: "", avatar: "", nav: { top: 44, height: 32 },
+    header: headerAt(), nav: { top: 44, height: 32 },
     sheet: "", lastSync: "", label: "", refreshing: false,
     syncBadge: "synced" as SyncBadgeState,
     pendingCount: 0,
@@ -35,9 +36,11 @@ Page({
     }
     this.setData({
       email: session.user.email,
-      ...headerData(session.user.email),
+      nav: headerNav(),
       conflicts: loadConflicts(),
     });
+    stopHeader?.();
+    stopHeader = watchHeader(header => this.setData({ header }));
     if (unsubscribe) unsubscribe();
     unsubscribe = subscribeSyncState((state) => {
       this.setData({
@@ -55,6 +58,8 @@ Page({
   },
 
   onHide() {
+    stopHeader?.();
+    stopHeader = null;
     if (unsubscribe) {
       unsubscribe();
       unsubscribe = null;
