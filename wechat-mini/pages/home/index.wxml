@@ -1,91 +1,69 @@
-<view class="page-wrap">
-  <view class="home-header">
-    <view>
-      <text class="home-date">{{today}}</text>
-      <text class="muted home-greeting">今日工作台</text>
+<view class="root-nav {{header.night ? 'night' : ''}}" style="padding-top:{{nav.top}}px;background-color:{{header.sky}};">
+  <view class="center root-title" style="height:{{nav.height}}px;">
+    <view class="nav-sync" bindtap="onTapBadge">
+      <sync-badge state="{{syncBadge}}" pending-count="{{pendingCount}}" conflict-count="{{conflictCount}}" />
     </view>
-    <sync-badge
-      state="{{syncBadge}}"
-      pendingCount="{{pendingCount}}"
-      conflictCount="{{conflictCount}}"
-      bindtapbadge="onTapBadge"
-    />
+    灵动岛
   </view>
-
-  <view class="card home-ledger-card" bindtap="onOpenLedger">
-    <view class="card-title-row">
-      <text class="card-title">账单总览</text>
-      <text class="home-link">记一笔 ›</text>
-    </view>
-    <view class="home-metrics">
-      <view class="home-metric">
-        <text class="muted">今日支出</text>
-        <text class="home-num home-num-expense">¥{{todayExpense}}</text>
-      </view>
-      <view class="home-metric">
-        <text class="muted">本月支出</text>
-        <text class="home-num">¥{{monthExpense}}</text>
-      </view>
-      <view class="home-metric">
-        <text class="muted">本月收入</text>
-        <text class="home-num home-num-income">¥{{monthIncome}}</text>
-      </view>
-    </view>
-  </view>
-
-  <view class="card">
-    <view class="card-title-row" bindtap="onOpenTodos">
-      <text class="card-title">今日待办 ({{openTodoCount}}/{{todayTodos.length}})</text>
-      <text class="home-link">全部 ›</text>
-    </view>
-    <view wx:if="{{yesterdayOpenCount > 0 || scheduledCount > 0}}" class="pill-row home-todo-pills">
-      <view wx:if="{{yesterdayOpenCount > 0}}" class="pill home-pill-warn" bindtap="onOpenTodos">
-        昨日未完成 {{yesterdayOpenCount}}
-      </view>
-      <view wx:if="{{scheduledCount > 0}}" class="pill" bindtap="onOpenTodos">
-        计划待办 {{scheduledCount}}
-      </view>
-    </view>
-    <view wx:if="{{todayTodos.length === 0}}" class="empty-state">今日暂无待办，轻装上阵</view>
-    <view
-      wx:for="{{todayTodos}}"
-      wx:key="id"
-      class="home-todo-row"
-      data-id="{{item.id}}"
-      bindtap="onToggleTodo"
-    >
-      <view class="home-check {{item.completed ? 'home-check-done' : ''}}">
-        {{item.completed ? '✓' : ''}}
-      </view>
-      <text class="home-todo-title {{item.completed ? 'home-todo-done' : ''}}">{{item.title}}</text>
-    </view>
-  </view>
-
-  <view class="card" bindtap="onOpenProjects">
-    <view class="card-title-row">
-      <text class="card-title">项目推进</text>
-      <text class="home-link">进入 ›</text>
-    </view>
-    <view class="home-metrics">
-      <view class="home-metric">
-        <text class="muted">项目数</text>
-        <text class="home-num">{{projectCount}}</text>
-      </view>
-      <view class="home-metric">
-        <text class="muted">进行中事项</text>
-        <text class="home-num home-num-brand">{{openItemCount}}</text>
-      </view>
-      <view class="home-metric">
-        <text class="muted">已完成</text>
-        <text class="home-num">{{doneItemCount}}</text>
-      </view>
-    </view>
-  </view>
-
-  <conflict-sheet
-    visible="{{showConflicts}}"
-    conflicts="{{conflicts}}"
-    bindclose="onCloseConflicts"
-    bindresolve="onResolveConflict"
-  />
 </view>
+<view class="hero {{header.night ? 'night' : ''}}">
+  <include src="../../components/scenery.wxml"/>
+  <view class="greeting">{{header.greeting}}</view>
+  <view class="today">{{date}}</view>
+</view>
+<view class="stack home">
+  <view class="panel row shortcuts">
+    <view class="shortcut tap" bindtap="onOpenLedger"><view class="center tile"><image src="/assets/wallet-white.svg"/></view>账单</view>
+    <view class="shortcut tap" bindtap="onOpenTodos"><view class="center tile honey"><image src="/assets/checkList.svg"/></view>待办</view>
+    <view class="shortcut tap" bindtap="onOpenProjects"><view class="center tile indigo"><image src="/assets/folder.svg"/></view>项目</view>
+  </view>
+  <view wx:if="{{error}}" class="notice" bindtap="loadData">{{error}}</view>
+  <view wx:if="{{!ready && !error}}" class="panel empty-state">正在加载今日概览…</view>
+  <block wx:if="{{ready}}">
+    <view class="panel preview money mono" bindtap="onOpenLedger">
+      <view class="row">
+        <text class="heading">本月支出</text>
+        <view class="center eye" catchtap="onMask" aria-label="{{masked ? '显示金额' : '隐藏金额'}}">
+          <image class="tiny" src="/assets/{{masked ? 'hide' : 'eye'}}.svg"/>
+        </view>
+        <view class="grow"></view><image class="tiny" src="/assets/go.svg"/>
+      </view>
+      <view class="row primary-amount {{monthExpense.length > 12 ? 'large' : ''}}">
+        <view class="grow total {{monthExpense.length > 9 ? 'smaller' : ''}}">
+          <text wx:if="{{!masked}}" class="currency">¥</text>{{masked ? '••••' : monthExpense}}
+        </view>
+        <view wx:if="{{!masked && bars.length}}" class="chart">
+          <view class="bars"><view class="bar" wx:for="{{bars}}" wx:key="date" style="height:{{item.height}}%"></view></view>
+          <view>近 7 天支出</view>
+        </view>
+      </view>
+      <view class="row subtotals">
+        <view>今日支出 <text class="bold">{{masked ? '••••' : todayExpense}}</text></view>
+        <view>本月收入 <text class="bold">{{masked ? '••••' : monthIncome}}</text></view>
+      </view>
+    </view>
+    <view class="panel preview tap" bindtap="onOpenTodos">
+      <view class="row">
+        <text class="grow heading">今日待办</text><text class="muted">{{completed}} / {{total}} 已完成</text><image class="tiny" src="/assets/go.svg"/>
+      </view>
+      <view wx:for="{{todayTodos}}" wx:key="id" class="row preview-line">
+        <view class="dot dot-{{index}}"></view><text class="grow cut">{{item.title}}</text>
+        <view class="row muted" wx:if="{{item.time}}"><image class="clock" src="/assets/clock.svg"/>{{item.time}}</view>
+      </view>
+      <view wx:if="{{!todayTodos.length}}" class="preview-line muted">{{total ? '今日待办已全部完成' : '今天还没有待办'}}</view>
+    </view>
+    <view class="panel preview tap" bindtap="onOpenProjects">
+      <view class="row">
+        <text class="grow heading">项目进度</text><text class="muted">{{error ? '最近查看' : projectCount === 2 ? '展示 2 个项目' : projectCount + ' 个项目'}}</text><image class="tiny" src="/assets/go.svg"/>
+      </view>
+      <view wx:for="{{projects}}" wx:key="id" class="row preview-line {{index ? '' : 'first'}}" data-id="{{item.id}}" catchtap="onOpenProjects">
+        <image class="folder" src="/assets/folder-{{index ? 'green' : 'blue'}}.svg"/>
+        <text class="grow cut">{{item.name}}</text>
+        <view class="progress"><view class="progress-fill" style="width:{{item.progressPct}}%"></view></view>
+        <text class="pct">{{item.progressPct}}%</text>
+      </view>
+      <view wx:if="{{!projects.length}}" class="preview-line muted">{{error ? '联网后查看' : '创建第一个项目'}}</view>
+    </view>
+  </block>
+</view>
+<conflict-sheet visible="{{showConflicts}}" conflicts="{{conflicts}}" bindclose="onCloseConflicts" bindresolve="onResolveConflict" />

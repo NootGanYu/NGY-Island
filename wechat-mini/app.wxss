@@ -161,3 +161,107 @@ input.input-box {
   line-height: 84rpx;
   padding: 0 24rpx;
 }
+
+.stack { padding: 30rpx 30rpx calc(178rpx + env(safe-area-inset-bottom)); }
+.stack > view + view { margin-top: 24rpx; }
+.panel {
+  background: #fff;
+  border-radius: 38rpx;
+  box-shadow: 0 4rpx 20rpx rgba(29,59,66,.03);
+  color: var(--ink);
+  overflow: hidden;
+}
+.row, .center, .lines .line, .caption, .actions, .dock .btn-primary {
+  display: flex;
+  align-items: center;
+}
+.center, .dock .btn-primary { justify-content: center; }
+.grow { flex: 1; min-width: 0; }
+.bold { font-weight: 600; }
+.mono { font-variant-numeric: tabular-nums; }
+.cut { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.positive, .link { color: var(--brand); }
+.link { font-weight: 600; font-size: 26rpx; }
+.icon { width: 38rpx; height: 38rpx; flex-shrink: 0; }
+.tiny { width: 29rpx; height: 29rpx; flex-shrink: 0; }
+.segments {
+  display: flex;
+  background: #e7edee;
+  padding: 8rpx;
+  border-radius: 28rpx;
+}
+.segment {
+  flex: 1;
+  text-align: center;
+  line-height: 68rpx;
+  font-size: 26rpx;
+  color: var(--muted);
+  border-radius: 20rpx;
+}
+.segment.active { background: white; color: var(--brand); font-weight: 600; box-shadow: 0 3rpx 12rpx rgba(29,59,66,.035); }
+.caption { color: var(--muted); padding: 6rpx 12rpx 16rpx; font-size: 25rpx; }
+.lines { padding: 0 30rpx; }
+.lines .line { min-height: 112rpx; gap: 22rpx; padding: 22rpx 0; }
+.line + .line { border-top: 1px solid #e7edee; }
+.line:active, .tap:active { opacity: .62; }
+.line-title { font-size: 29rpx; font-weight: 550; word-break: break-all; }
+.line-detail { color: var(--muted); font-size: 23rpx; margin-top: 5rpx; }
+.spot { width: 74rpx; height: 74rpx; border-radius: 27rpx; flex-shrink: 0; }
+.green { background: var(--mint); }
+.blue { background: #ebf0ff; }
+.orange { background: #fff3e1; }
+.rose { background: #ffede8; }
+.dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  margin: 0;
+  border-top: 1px solid #e7edee;
+  padding: 23rpx 30rpx calc(18rpx + env(safe-area-inset-bottom));
+  background: #fff;
+  box-shadow: 0 -6rpx 34rpx rgba(36,64,74,.035);
+}
+.dock .btn-primary { height: 90rpx; gap: 8rpx; box-shadow: 0 10rpx 26rpx rgba(8,125,113,.19); }
+.notice { background: #fff3e1; color: var(--amber); padding: 15rpx 24rpx; font-size: 24rpx; border-radius: 20rpx; }
+@keyframes sheet-in {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.sheet-panel { animation: sheet-in 185ms ease-out; padding-bottom: calc(32rpx + env(safe-area-inset-bottom)); }
+@media (prefers-reduced-motion: reduce) {
+  .sheet-panel { animation: none; }
+}
+.sheet-panel .pill-row, .sheet-panel .segments { margin-bottom: 24rpx; }
+.sheet-panel .field { display: block; color: var(--muted); font-size: 24rpx; margin: 18rpx 0 10rpx; }
+.sheet-panel .picker-row { gap: 16rpx; }
+.sheet-panel .picker-row .icon { margin-right: 12rpx; }
+.actions { gap: 18rpx; margin-top: 28rpx; }
+.actions .btn-primary { flex: 1; }
+.actions .btn-danger { padding: 22rpx 38rpx; }
+.progress { height: 12rpx; border-radius: 30rpx; background: #e7edee; overflow: hidden; }
+.progress-fill { height: 100%; border-radius: 30rpx; background: var(--teal); }
+
+.root-nav { padding-bottom: 11rpx; }
+.root-title { position: relative; color: var(--ink); font-weight: 600; font-size: 32rpx; }
+.nav-sync { position: absolute; left: 38rpx; max-width: 31%; }
+.hero { position: relative; height: 223rpx; }
+.night .root-title { color: #f7fbff; }
+.night .nav-sync { filter: brightness(0) invert(1); }
+.scenery { position: absolute; top: 0; left: 0; width: 100%; height: 315rpx; z-index: 0; pointer-events: none; }
+.scenery::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: -2rpx;
+  height: 24rpx;
+  background: linear-gradient(transparent, var(--bg-paper) 75%);
+}
+.scene { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0s .9s; }
+.scene.visible { opacity: 1; z-index: 1; transition: opacity .9s ease-in-out; }
+@media (prefers-reduced-motion: reduce) {
+  .scene, .scene.visible { transition: none; }
+}

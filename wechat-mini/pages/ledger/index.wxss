@@ -1,113 +1,44 @@
-.ledger-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 20rpx;
-}
-
-.ledger-period-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 24rpx;
-}
-
-.ledger-nav {
-  width: 60rpx;
-  height: 60rpx;
-  border-radius: 50%;
-  background: #f3f6f7;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 34rpx;
-  color: #162c33;
-}
-
-.ledger-period-text {
-  font-size: 32rpx;
-  font-weight: 700;
-  color: #162c33;
-}
-
-.ledger-summary {
-  display: flex;
-  gap: 16rpx;
-}
-
-.ledger-stat {
-  flex: 1;
-  background: #f3f6f7;
-  border-radius: 22rpx;
-  padding: 18rpx;
-  display: flex;
-  flex-direction: column;
-  gap: 6rpx;
-}
-
-.ledger-expense {
-  color: #aa5c19;
-  font-weight: 700;
-}
-
-.ledger-income {
-  color: #087d71;
-  font-weight: 700;
-}
-
-.ledger-net {
-  color: #162c33;
-  font-weight: 700;
-}
-
-.ledger-add-btn {
-  padding: 10rpx 22rpx;
-  font-size: 24rpx;
-}
-
-.ledger-month-row,
-.ledger-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 20rpx 0;
-  border-top: 1rpx solid rgba(22, 44, 51, 0.06);
-}
-
-.ledger-month-name,
-.ledger-item-cat {
-  font-size: 28rpx;
-  font-weight: 600;
-  color: #162c33;
-}
-
-.ledger-month-nums {
-  display: flex;
-  gap: 20rpx;
-  font-size: 26rpx;
-}
-
-.ledger-item-main {
-  display: flex;
-  flex-direction: column;
-  gap: 6rpx;
-}
-
-.ledger-item-amt {
-  font-size: 30rpx;
-}
-
-.ledger-kind-row,
-.ledger-cat-row {
-  margin-bottom: 20rpx;
-}
-
-.ledger-editor-actions {
-  display: flex;
-  gap: 16rpx;
-  margin-top: 12rpx;
-}
-
-.ledger-editor-btn {
-  flex: 1;
-}
+.ledger-head { background: linear-gradient(118deg, #08675e, #087d71 60%, #149f8d); padding: 23rpx 23rpx 30rpx; color: white; }
+.step { width: 65rpx; height: 69rpx; }
+.step .icon { width: 34rpx; height: 34rpx; }
+.period { min-width: 174rpx; font-size: 31rpx; text-align: center; font-weight: 600; }
+.jump { font-size: 23rpx; padding: 14rpx; margin-right: 14rpx; }
+.mode { padding: 6rpx; border-radius: 20rpx; background: rgba(255,255,255,.26); }
+.mode-tab { width: 81rpx; line-height: 58rpx; text-align: center; font-size: 25rpx; border-radius: 14rpx; }
+.mode-tab.active { background: white; color: var(--brand-strong); font-weight: 600; }
+.totals { display: flex; margin: 23rpx -12rpx 0; text-align: center; font-size: 23rpx; }
+.sum { flex: 1; }
+.sum + .sum { border-left: 1px solid rgba(255,255,255,.26); }
+.sum-value { margin-top: 4rpx; font-size: 29rpx; font-weight: 600; line-height: 1.35; letter-spacing: -.45rpx; }
+.vertical { display: block; margin: 16rpx 8rpx 0; }
+.vertical .sum { display: flex; align-items: center; justify-content: space-between; border: 0; }
+.days, .months { display: grid; padding: 15rpx; gap: 4rpx; grid-template-columns: repeat(7, minmax(0,1fr)); }
+.weekday { line-height: 54rpx; text-align: center; color: var(--muted); font-size: 23rpx; }
+.cell { position: relative; flex-direction: column; gap: 2rpx; border-radius: 19rpx; line-height: 1.22; }
+.day { height: 84rpx; color: var(--muted); font-weight: 500; }
+.day.populated, .month { background: #f0f5f6; color: var(--ink); font-weight: 600; }
+.value { min-height: 1.22em; font-size: 21rpx; white-space: nowrap; font-weight: 500; letter-spacing: -.4rpx; }
+.cost { color: var(--amber); }
+.day .small { font-size: 18rpx; letter-spacing: -.7rpx; }
+.months { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8rpx; }
+.month { height: 125rpx; font-size: 25rpx; }
+.month .value { font-size: 23rpx; }
+.month .bold { margin-bottom: 3rpx; }
+.cell.current { background: var(--mint); color: var(--brand-strong); box-shadow: inset 0 0 0 1px #b8e7dd; }
+.current::after { content: ""; width: 8rpx; height: 8rpx; background: var(--teal); border-radius: 50%; position: absolute; top: 11rpx; right: 11rpx; }
+.future { opacity: .42; }
+.day.selected { background: var(--brand); color: white; box-shadow: none; }
+.selected .value { color: white; }
+.selected::after { background: white; }
+.clear { padding: 0 24rpx; }
+.bill .line-title { font-weight: 550; }
+.amount { color: var(--ink); font-size: 30rpx; font-weight: 600; }
+.amount.positive { color: var(--brand); }
+.table { padding: 0 23rpx; font-size: 25rpx; text-align: right; }
+.month-name { width: 73rpx; text-align: left; }
+.heading { height: 69rpx; color: var(--muted); font-size: 23rpx; }
+.summary { min-height: 96rpx; border-top: 1px solid #e7edee; }
+.stacked .heading { display: none; }
+.stacked .entries { display: block; padding: 18rpx; }
+.stacked .entry { display: flex; justify-content: space-between; }
+.money-input { font-size: 38rpx; font-weight: 600; }

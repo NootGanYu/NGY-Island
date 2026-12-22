@@ -1,4 +1,6 @@
 {
+  "navigationStyle": "custom",
+  "navigationBarBackgroundColor": "#d9f1f1",
   "navigationBarTitleText": "我的",
   "usingComponents": {
     "sync-badge": "../../components/sync-badge/index",

@@ -1,20 +1,26 @@
-import { logoutSession } from "../../services/api";
+import { fetchHome, logoutSession } from "../../services/api";
+import { headerAt, headerNav, watchHeader } from "../../services/header";
+import { localParts } from "../../services/date";
 import { loadSession } from "../../services/cache";
 import { loadConflicts } from "../../services/queue";
 import {
   drainQueue,
   resolveConflict,
+  reportRefresh,
+  getSyncState,
   subscribeSyncState,
 } from "../../services/sync";
 import type { ConflictItem, SyncBadgeState } from "../../services/types";
 
+const labels = { synced: "已同步", syncing: "同步中", offline: "离线", pending: "待同步", conflict: "有冲突" };
+let stopHeader: (() => void) | null = null;
 let unsubscribe: (() => void) | null = null;
 
 Page({
   data: {
     email: "",
-    serverUrl: "",
-    timezone: "Asia/Shanghai",
+    header: headerAt(), nav: { top: 44, height: 32 },
+    sheet: "", lastSync: "", label: "", refreshing: false,
     syncBadge: "synced" as SyncBadgeState,
     pendingCount: 0,
     conflictCount: 0,
@@ -30,14 +36,16 @@ Page({
     }
     this.setData({
       email: session.user.email,
-      serverUrl: session.serverUrl,
-      timezone: session.timezone,
+      nav: headerNav(),
       conflicts: loadConflicts(),
     });
+    stopHeader?.();
+    stopHeader = watchHeader(header => this.setData({ header }));
     if (unsubscribe) unsubscribe();
     unsubscribe = subscribeSyncState((state) => {
       this.setData({
-        syncBadge: state.badge,
+        syncBadge: state.badge, label: labels[state.badge],
+        lastSync: state.lastSyncedAt ? localParts(session.timezone, state.lastSyncedAt).time : "暂无记录",
         pendingCount: state.pendingCount,
         conflictCount: state.conflictCount,
         conflicts: loadConflicts(),
@@ -50,20 +58,39 @@ Page({
   },
 
   onHide() {
+    stopHeader?.();
+    stopHeader = null;
     if (unsubscribe) {
       unsubscribe();
       unsubscribe = null;
     }
   },
 
+  noop() {},
+  onStatus() { this.setData({ sheet: "status" }); },
+  onScope() { this.setData({ sheet: "scope" }); },
+  onClose() { this.setData({ sheet: "" }); },
+
   async onSyncNow() {
-    await drainQueue();
-    wx.showToast({ title: "已同步", icon: "success" });
+    if (this.data.refreshing) return;
+    this.setData({ refreshing: true });
+    try {
+      await drainQueue();
+      await fetchHome();
+      reportRefresh(true);
+      const state = getSyncState();
+      wx.showToast({ title: labels[state.badge], icon: "none" });
+    } catch {
+      reportRefresh(false);
+      wx.showToast({ title: "同步失败，请稍后重试", icon: "none" });
+    } finally {
+      this.setData({ refreshing: false });
+    }
   },
 
   onOpenConflicts() {
     if (this.data.conflictCount === 0) return;
-    this.setData({ showConflicts: true, conflicts: loadConflicts() });
+    this.setData({ sheet: "", showConflicts: true, conflicts: loadConflicts() });
   },
 
   onCloseConflicts() {
@@ -80,12 +107,29 @@ Page({
   },
 
   onLogout() {
+    const { pendingCount, conflictCount, badge } = getSyncState();
+    if (badge === "syncing" || this.data.refreshing) return this.onStatus();
+    if (pendingCount || conflictCount) {
+      this.setData({ sheet: "logout" });
+      return;
+    }
+    this.confirmLogout();
+  },
+
+  confirmLogout() {
+    const { pendingCount, conflictCount, badge } = getSyncState();
+    if (badge === "syncing") return this.onStatus();
+    const discard = pendingCount > 0 || conflictCount > 0;
     wx.showModal({
       title: "退出登录",
-      content: "将撤销当前小程序会话并清除本地所有缓存数据。",
-      confirmText: "退出",
+      content: discard ? "尚未上传的修改和本地冲突会被清除，无法恢复。" : "退出后将清除本机缓存，云端记录会保留。",
+      confirmText: discard ? "放弃并退出" : "退出",
       success: async (res) => {
         if (!res.confirm) return;
+        const current = getSyncState();
+        if (current.badge === "syncing" || current.pendingCount !== pendingCount || current.conflictCount !== conflictCount) {
+          return this.onStatus();
+        }
         await logoutSession();
         wx.reLaunch({ url: "/pages/login/index" });
       },

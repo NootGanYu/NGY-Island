@@ -206,6 +206,9 @@ export function PluginMarket({ settings, onSettingsChange, onOpenSettings, child
           } else void switchPackage(id, checked);
         };
         const changeInstallation = () => {
+          // The click can reorder cards before the browser delivers the last scroll event.
+          const panel = sectionRef.current?.closest<HTMLElement>(".editor-panel");
+          if (panel) scrollTop.current = panel.scrollTop;
           if (!isNative) changePackage(id, isInstalled);
           else if (isInstalled) setNativePluginInstalled(id, false);
           else install(id);

@@ -86,6 +86,7 @@ export type LedgerResponse = {
     expense: string[];
     income: string[];
   };
+  daily?: Record<string, { expenseCents: number; incomeCents: number }>;
   records?: LedgerRecord[];
   months?: Array<{
     month: number;

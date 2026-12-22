@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="164" viewBox="0 0 390 164" preserveAspectRatio="none">
+  <title>风车原野</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#cbecfb"/><stop offset="0.3" stop-color="#acdef5"/><stop offset="0.56" stop-color="#fff4cc"/></linearGradient>
+    <linearGradient id="quiet" x1=".21" y1=".34" x2=".42" y2=".54"><stop stop-color="#cbecfb" stop-opacity=".95"/><stop offset=".28" stop-color="#cbecfb" stop-opacity=".74"/><stop offset=".53" stop-color="#cbecfb" stop-opacity="0"/></linearGradient>
+    <linearGradient id="fade" x2="0" y2="1"><stop stop-color="#f3f6f7" stop-opacity="0"/><stop offset="1" stop-color="#f3f6f7"/></linearGradient>
+
+  </defs>
+  <path fill="url(#sky)" d="M0 0h390v164H0z"/>
+  <circle cx="351" cy="24" r="15" fill="#fffbd0"/>
+  <path transform="translate(131 57) scale(1.26)" fill="#fff" opacity="0.85" d="M0 0q3-3 10-3 2-6 10-4 7-14 21-8 7 3 9 9 8-1 11 3L78 0Z"/>
+  <path transform="translate(223 34) scale(0.78)" fill="#fff" opacity="0.85" d="M0 0q3-3 10-3 2-6 10-4 7-14 21-8 7 3 9 9 8-1 11 3L78 0Z"/>
+  <path transform="translate(319 45) scale(1.05)" fill="#fff" opacity="0.85" d="M0 0q3-3 10-3 2-6 10-4 7-14 21-8 7 3 9 9 8-1 11 3L78 0Z"/>
+  <path transform="translate(172 25) scale(0.82)" d="M0 0q4-.5 7 3 2-5 7-6m7-6q5-1 8 3 2-5 7-6m-3 14q3-1 6 2 1-4 5-4" fill="none" stroke="#24555d" stroke-width="1.5" stroke-linecap="round"/>
+  <path fill="#88beaf" d="M0 81Q74 57 143 68Q176 47 245 65Q273 43 334 66Q353 56 390 51V164H0Z"/>
+  <path fill="#609f7b" d="M0 83q73-36 160-5l73-12 91 12q28-15 66-10v88H0Z"/>
+  <path fill="#b1cc66" d="M0 90q84-22 152-19l147 19 91-4v78H0Z"/>
+  <path fill="#86b85c" d="M174 97q91-30 216-25v92H144Z"/>
+  <path fill="#f7d156" d="M0 106q155-26 245-15l-84 23H0Z"/>
+  <path fill="#fff085" d="M221 100q64-21 169-24v4q-111 4-169 20zm-139 5q59-18 187-13l-67-3Z"/>
+  <g fill="#286d5c"><ellipse cx="245" cy="69" rx="3" ry="10"/>
+  <ellipse cx="253" cy="66" rx="4" ry="14"/>
+  <ellipse cx="337" cy="68" rx="4" ry="11"/>
+  <ellipse cx="364" cy="61" rx="5" ry="17"/>
+  <ellipse cx="375" cy="60" rx="4" ry="18"/>
+  <ellipse cx="184" cy="77" rx="3" ry="8"/>
+  <ellipse cx="193" cy="76" rx="3" ry="11"/></g>
+  <path fill="#fff7d8" d="M264 79V68h19v11zm76-5V63h15v11z"/>
+  <path fill="#d76b47" d="m261 68 6-7h12l6 7zm76-5 5-6h11l6 6Z"/>
+  <path fill="#1b5c5d" d="M271 72h4v7h-4zm76-6h4v6h-4z"/>
+  <g transform="translate(301 43)">
+    <path fill="#fff8d9" d="M-20 40l7-39h26l7 39Z"/>
+  <path fill="#ebc390" d="M6 3h7l7 37H9Z"/>
+    <path fill="#c7523e" d="M-18 4Q-17-3 0-15 15-6 18 4Z"/>
+    <path fill="#385653" d="M-5 40V29q5-6 10 0v11M-2 15h4v7h-4z"/>
+    <g transform="rotate(32)" fill="#794c37"><g transform="rotate(0)"><path fill="none" stroke="#614633" stroke-width="2" stroke-linecap="round" d="M0 0V-38"/>
+  <path fill="#fff5d6" stroke="#7a5037" d="M0-38H8L5-13H0Z"/>
+  <path stroke="#b78e6d" d="M0-34h7m-7 5h7m-7 6h6m-6 5h6"/></g>
+  <g transform="rotate(90)"><path fill="none" stroke="#614633" stroke-width="2" stroke-linecap="round" d="M0 0V-38"/>
+  <path fill="#fff5d6" stroke="#7a5037" d="M0-38H8L5-13H0Z"/>
+  <path stroke="#b78e6d" d="M0-34h7m-7 5h7m-7 6h6m-6 5h6"/></g>
+  <g transform="rotate(180)"><path fill="none" stroke="#614633" stroke-width="2" stroke-linecap="round" d="M0 0V-38"/>
+  <path fill="#fff5d6" stroke="#7a5037" d="M0-38H8L5-13H0Z"/>
+  <path stroke="#b78e6d" d="M0-34h7m-7 5h7m-7 6h6m-6 5h6"/></g>
+  <g transform="rotate(270)"><path fill="none" stroke="#614633" stroke-width="2" stroke-linecap="round" d="M0 0V-38"/>
+  <path fill="#fff5d6" stroke="#7a5037" d="M0-38H8L5-13H0Z"/>
+  <path stroke="#b78e6d" d="M0-34h7m-7 5h7m-7 6h6m-6 5h6"/></g></g>
+    <circle r="4" fill="#693a35"/>
+  <circle r="2" fill="#ffd7a2"/>
+  </g>
+  <path fill="#53965c" d="M0 126Q150 74 278 85q67 4 112 3v76H0Z"/>
+  <path fill="#ffeab3" d="M298 83q-22 7-4 11 26 6-8 17l-71 20h49q75-27 42-37-21-6-4-11Z"/>
+  <path fill="#2c775d" d="M0 117q86-36 208-17l53 10-6 15H0Zm301 4q63-27 89-21v64h-89Z"/>
+  <circle cx="121" cy="96" r="2" fill="#ffdd7b"/>
+  <circle cx="127" cy="94" r="1.6" fill="#fff9ce"/>
+  <circle cx="31" cy="109" r="2" fill="#ffdd7b"/>
+  <circle cx="37" cy="107" r="1.6" fill="#fff9ce"/>
+  <circle cx="152" cy="104" r="2" fill="#ffdd7b"/>
+  <circle cx="158" cy="102" r="1.6" fill="#fff9ce"/>
+  <circle cx="327" cy="112" r="2" fill="#ffdd7b"/>
+  <circle cx="333" cy="110" r="1.6" fill="#fff9ce"/>
+  <circle cx="369" cy="109" r="2" fill="#ffdd7b"/>
+  <circle cx="375" cy="107" r="1.6" fill="#fff9ce"/>
+  <circle cx="231" cy="110" r="2" fill="#ffdd7b"/>
+  <circle cx="237" cy="108" r="1.6" fill="#fff9ce"/>
+  <circle cx="101" cy="101" r="2" fill="#ffdd7b"/>
+  <circle cx="107" cy="99" r="1.6" fill="#fff9ce"/>
+  <circle cx="199" cy="100" r="2" fill="#ffdd7b"/>
+  <circle cx="205" cy="98" r="1.6" fill="#fff9ce"/>
+  <circle cx="253" cy="95" r="2" fill="#ffdd7b"/>
+  <circle cx="259" cy="93" r="1.6" fill="#fff9ce"/>
+  <circle cx="359" cy="114" r="2" fill="#ffdd7b"/>
+  <circle cx="365" cy="112" r="1.6" fill="#fff9ce"/>
+  <circle cx="70" cy="105" r="2" fill="#ffdd7b"/>
+  <circle cx="76" cy="103" r="1.6" fill="#fff9ce"/>
+  <circle cx="49" cy="104" r="2" fill="#ffdd7b"/>
+  <circle cx="55" cy="102" r="1.6" fill="#fff9ce"/>
+  <circle cx="383" cy="105" r="2" fill="#ffdd7b"/>
+  <circle cx="389" cy="103" r="1.6" fill="#fff9ce"/>
+  <path fill="url(#quiet)" d="M0 0h390v164H0z"/>
+  <path fill="url(#fade)" d="M0 108h390v56H0z"/>
+</svg>

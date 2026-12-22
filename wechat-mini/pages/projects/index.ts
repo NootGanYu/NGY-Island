@@ -1,396 +1,232 @@
-import { fetchProjectDetail, fetchProjects } from "../../services/api";
-import { loadSession, readCache, writeCache } from "../../services/cache";
+import { ApiError, fetchProjectDetail, fetchProjects } from "../../services/api";
+import { loadSession, readCache, replaceView } from "../../services/cache";
 import { generateClientId } from "../../services/date";
-import { drainQueue, queueAndSync, subscribeSyncState } from "../../services/sync";
+import { confirmDelete, edits, type Input, type Tap } from "../../services/editor";
+import { loadPendingOps } from "../../services/queue";
+import { drainQueue, queueAndSync, reportRefresh, subscribeSyncState } from "../../services/sync";
 import type {
-  ProjectDetailResponse,
-  ProjectItem,
-  ProjectsResponse,
-  ProjectStatus,
-  ProjectSummary,
-  SyncBadgeState,
+  MobileOperation, ProjectDetailResponse, ProjectItem, ProjectsResponse, ProjectStatus, SyncBadgeState,
 } from "../../services/types";
-
 import {
-  STATUS_CYCLE, STATUS_FILTERS, STATUS_OPTIONS, toDisplayItems, toDisplayProject, projectDetailView,
+  STATUS_FILTERS, STATUS_OPTIONS, toDisplayItems, toDisplayProject, projectDetailView, withPendingItems,
   type DisplayItem, type DisplayProject,
 } from "./display";
 
+const recent = "project_recent";
+const empty = { activeProject: null, allItems: [] as ProjectItem[], filteredItems: [] as DisplayItem[] };
 let unsubscribe: (() => void) | null = null;
+let list: ProjectsResponse | null = null;
+let version = 0;
 
 Page({
   data: {
-    projects: [] as DisplayProject[],
-    activeProject: null as ProjectSummary | null,
-    allItems: [] as ProjectItem[],
-    filteredItems: [] as DisplayItem[],
-    statusFilter: "all" as "all" | ProjectStatus,
-    statusFilters: STATUS_FILTERS,
-    statusOptions: STATUS_OPTIONS,
-    syncBadge: "synced" as SyncBadgeState,
-    pendingCount: 0,
-    conflictCount: 0,
-    showProjectEditor: false,
-    editingProjectId: "",
-    projectFormName: "",
-    projectFormDesc: "",
-    showItemEditor: false,
-    editingItemId: "",
-    editingItem: null as ProjectItem | null,
-    itemFormTitle: "",
-    itemFormNote: "",
-    itemFormStatus: "todo" as ProjectStatus,
+    allItems: [] as ProjectItem[], filteredItems: [] as DisplayItem[],
+    selected: "", projects: [] as DisplayProject[], activeProject: null as DisplayProject | null,
+    statusFilter: "all" as "all" | ProjectStatus, filters: STATUS_FILTERS, statuses: STATUS_OPTIONS,
+    syncBadge: "synced" as SyncBadgeState, pendingCount: 0, conflictCount: 0,
+    sheet: "", loading: true, busy: false, error: "",
+    editingProject: null as DisplayProject | null, editingItem: null as ProjectItem | null,
+    title: "", note: "", status: "todo" as ProjectStatus,
   },
 
-  async loadProjects() {
-    const cached = readCache<ProjectsResponse>("projects_list");
-    if (cached) this.setData({ projects: (cached.projects || []).map(toDisplayProject) });
-    try {
-      const res = await fetchProjects();
-      if (!res.notModified && res.data) {
-        writeCache("projects_list", res.data);
-        this.setData({ projects: (res.data.projects || []).map(toDisplayProject) });
-      }
-    } catch {
-      // Offline: keep cached list.
-    }
-  },
-
-  async loadProjectDetail(projectId: string) {
-    const cacheName = `project_detail_${projectId}`;
-    const cached = readCache<ProjectDetailResponse>(cacheName);
-    if (cached) this.setData(projectDetailView(cached, this.data.statusFilter));
-    try {
-      const res = await fetchProjectDetail(projectId);
-      if (!res.notModified && res.data) {
-        writeCache(cacheName, res.data);
-        if (this.data.activeProject?.id !== projectId) return;
-        this.setData(projectDetailView(res.data, this.data.statusFilter));
-      }
-    } catch {
-      // Offline or newly created local project: keep current detail view.
-    }
+  onLoad(options) {
+    const cached = readCache<ProjectDetailResponse>(recent);
+    this.setData({ selected: options.id ? decodeURIComponent(options.id) : cached?.project.id || "" });
   },
 
   onShow() {
-    if (!loadSession()) {
-      wx.reLaunch({ url: "/pages/login/index" });
-      return;
-    }
-    if (unsubscribe) unsubscribe();
-    unsubscribe = subscribeSyncState((state) => {
-      this.setData({
-        syncBadge: state.badge,
-        pendingCount: state.pendingCount,
-        conflictCount: state.conflictCount,
-      });
+    if (!loadSession()) return wx.reLaunch({ url: "/pages/login/index" });
+    unsubscribe?.();
+    unsubscribe = subscribeSyncState(({ badge, pendingCount, conflictCount }) => {
+      this.setData({ syncBadge: badge, pendingCount, conflictCount });
     }, async () => {
-      if (!this.data.showProjectEditor && !this.data.showItemEditor) await this.loadCurrent();
+      if (!this.data.sheet && !this.data.busy) await this.loadData();
     });
-    void this.loadCurrent();
-  },
-
-  loadCurrent() {
-    const project = this.data.activeProject;
-    return project ? this.loadProjectDetail(project.id) : this.loadProjects();
-  },
-
-  onUnload() {
-    this.onHide();
+    void this.loadData();
   },
 
   onHide() {
+    ++version;
     unsubscribe?.();
     unsubscribe = null;
   },
 
+  onUnload() {
+    this.onHide();
+    list = null;
+  },
+
   async onPullDownRefresh() {
-    await this.onManualSync();
-    wx.stopPullDownRefresh();
-  },
-
-  async onManualSync() {
-    await drainQueue();
-    await this.loadCurrent();
-  },
-
-  onSelectProject(event: WechatMiniprogram.CustomEvent) {
-    const id = event.currentTarget.dataset.id;
-    const found = this.data.projects.find((p) => p.id === id);
-    if (!found) return;
-    this.setData({
-      activeProject: found,
-      statusFilter: "all",
-      allItems: [],
-      filteredItems: [],
-    });
-    void this.loadProjectDetail(found.id);
-  },
-
-  onBackToList() {
-    this.setData({ activeProject: null, allItems: [], filteredItems: [] });
-    void this.loadProjects();
-  },
-
-  onSwitchStatusFilter(event: WechatMiniprogram.CustomEvent) {
-    const status = event.currentTarget.dataset.status as "all" | ProjectStatus;
-    if (!status) return;
-    this.setData({
-      statusFilter: status,
-      filteredItems: toDisplayItems(this.data.allItems, status),
-    });
-  },
-
-  noop() {},
-
-  onOpenCreateProject() {
-    this.setData({
-      showProjectEditor: true,
-      editingProjectId: "",
-      projectFormName: "",
-      projectFormDesc: "",
-    });
-  },
-
-  onOpenEditProject() {
-    const proj = this.data.activeProject;
-    if (!proj) return;
-    this.setData({
-      showProjectEditor: true,
-      editingProjectId: proj.id,
-      projectFormName: proj.name,
-      projectFormDesc: proj.description || "",
-    });
-  },
-
-  onCloseProjectEditor() {
-    this.setData({ showProjectEditor: false });
-  },
-
-  onProjectNameInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
-    this.setData({ projectFormName: event.detail.value });
-  },
-
-  onProjectDescInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
-    this.setData({ projectFormDesc: event.detail.value });
-  },
-
-  async onSaveProject() {
-    const name = this.data.projectFormName.trim();
-    const description = this.data.projectFormDesc.trim();
-    if (!name) {
-      wx.showToast({ title: "请输入项目名称", icon: "none" });
-      return;
+    try {
+      await drainQueue();
+      if (!this.data.sheet) await this.loadData();
+    } finally {
+      wx.stopPullDownRefresh();
     }
-    if (this.data.editingProjectId && this.data.activeProject) {
-      const prev = this.data.activeProject;
-      const base: Record<string, unknown> = {};
-      const changes: Record<string, unknown> = {};
-      if (prev.name !== name) {
-        base.name = prev.name;
-        changes.name = name;
-      }
-      if ((prev.description || "") !== description) {
-        base.description = prev.description || "";
-        changes.description = description;
-      }
-      if (Object.keys(changes).length > 0) {
-        this.setData({ activeProject: { ...prev, name, description } });
-        await queueAndSync({
-          entity: "project",
-          action: "update",
-          id: prev.id,
-          base,
-          changes,
-          label: name,
-        });
-      }
-      this.setData({ showProjectEditor: false });
-      void this.loadProjectDetail(prev.id);
-      return;
+  },
+
+  applyDetail(data: ProjectDetailResponse) {
+    const detail = withPendingItems(data, loadPendingOps());
+    const view = projectDetailView(detail, this.data.statusFilter);
+    const projects = this.data.projects.map(p => p.id === detail.project.id ? view.activeProject : p);
+    this.setData({ ...view, projects, selected: detail.project.id, loading: false });
+  },
+
+  async loadData() {
+    const request = ++version;
+    const saved = readCache<ProjectDetailResponse>(recent);
+    const { selected } = this.data;
+    if (saved && saved.project.id === selected && !this.data.activeProject) this.applyDetail(saved);
+    let online = true;
+    try {
+      const response = await fetchProjects(list ?? undefined);
+      if (request !== version) return;
+      if (response.data) list = response.data;
+    } catch {
+      if (request !== version || !loadSession()) return;
+      online = false;
+      reportRefresh(false);
     }
-
-    const id = generateClientId("proj");
-    const created: ProjectSummary = {
-      id,
-      name,
-      description,
-      doneCount: 0,
-      totalCount: 0,
-    };
-    this.setData({
-      showProjectEditor: false,
-      projects: [toDisplayProject(created), ...this.data.projects],
-      activeProject: created,
-      allItems: [],
-      filteredItems: [],
-    });
-    await queueAndSync({
-      entity: "project",
-      action: "create",
-      id,
-      changes: { name, description },
-      label: name,
-    });
-    void this.loadProjectDetail(id);
-  },
-
-  onOpenCreateItem() {
-    this.setData({
-      showItemEditor: true,
-      editingItemId: "",
-      editingItem: null,
-      itemFormTitle: "",
-      itemFormNote: "",
-      itemFormStatus: "todo",
-    });
-  },
-
-  onOpenEditItem(event: WechatMiniprogram.CustomEvent) {
-    const id = event.currentTarget.dataset.id;
-    const item = this.data.allItems.find((i) => i.id === id);
-    if (!item) return;
-    this.setData({
-      showItemEditor: true,
-      editingItemId: item.id,
-      editingItem: item,
-      itemFormTitle: item.title,
-      itemFormNote: item.note || "",
-      itemFormStatus: item.status,
-    });
-  },
-
-  onCloseItemEditor() {
-    this.setData({ showItemEditor: false });
-  },
-
-  onItemTitleInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
-    this.setData({ itemFormTitle: event.detail.value });
-  },
-
-  onItemNoteInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
-    this.setData({ itemFormNote: event.detail.value });
-  },
-
-  onItemStatusPick(event: WechatMiniprogram.CustomEvent) {
-    const status = event.currentTarget.dataset.status as ProjectStatus;
-    if (status) this.setData({ itemFormStatus: status });
-  },
-
-  async onCycleItemStatus(event: WechatMiniprogram.CustomEvent) {
-    const id = event.currentTarget.dataset.id;
-    const proj = this.data.activeProject;
-    const item = this.data.allItems.find((i) => i.id === id);
-    if (!proj || !item) return;
-    const idx = STATUS_CYCLE.indexOf(item.status);
-    const nextStatus = STATUS_CYCLE[(idx + 1) % STATUS_CYCLE.length];
-    const nextItems = this.data.allItems.map((i) =>
-      i.id === id ? { ...i, status: nextStatus } : i,
-    );
-    this.setData({
-      allItems: nextItems,
-      filteredItems: toDisplayItems(nextItems, this.data.statusFilter),
-    });
-    await queueAndSync({
-      entity: "projectItem",
-      action: "update",
-      id: item.id,
-      projectId: proj.id,
-      base: { status: item.status },
-      changes: { status: nextStatus },
-      label: item.title,
-    });
-    void this.loadProjectDetail(proj.id);
-  },
-
-  async onSaveItem() {
-    const proj = this.data.activeProject;
-    if (!proj) return;
-    const title = this.data.itemFormTitle.trim();
-    const note = this.data.itemFormNote.trim();
-    const status = this.data.itemFormStatus;
-    if (!title) {
-      wx.showToast({ title: "请输入事项标题", icon: "none" });
-      return;
+    const projects = (online ? list?.projects || [] : saved ? [saved.project] : []).map(toDisplayProject);
+    const local = new Set<string>();
+    for (const op of loadPendingOps()) {
+      if (op.entity !== "project" || op.action !== "create" || projects.some(p => p.id === op.id)) continue;
+      projects.unshift(toDisplayProject({
+        id: op.id, name: String(op.changes?.name), description: String(op.changes?.description || ""),
+        doneCount: 0, totalCount: 0,
+      }));
+      local.add(op.id);
     }
-    const prev = this.data.editingItem;
-    if (prev) {
-      const base: Record<string, unknown> = {};
-      const changes: Record<string, unknown> = {};
-      if (prev.title !== title) {
-        base.title = prev.title;
-        changes.title = title;
-      }
-      if ((prev.note || "") !== note) {
-        base.note = prev.note || "";
-        changes.note = note;
-      }
-      if (prev.status !== status) {
-        base.status = prev.status;
-        changes.status = status;
-      }
-      if (Object.keys(changes).length > 0) {
-        const nextItems = this.data.allItems.map((i) =>
-          i.id === prev.id ? { ...i, title, note, status } : i,
-        );
-        this.setData({
-          allItems: nextItems,
-          filteredItems: toDisplayItems(nextItems, this.data.statusFilter),
-        });
-        await queueAndSync({
-          entity: "projectItem",
-          action: "update",
-          id: prev.id,
-          projectId: proj.id,
-          base,
-          changes,
-          label: title,
-        });
-      }
-    } else {
-      const id = generateClientId("pitem");
-      const created: ProjectItem = {
-        id,
-        projectId: proj.id,
-        title,
-        note,
-        status,
-      };
-      const nextItems = [created, ...this.data.allItems];
+    this.setData({ projects, error: online ? "" : "离线时只能查看最近的项目和未上传的修改" });
+    const project = selected ? projects.find(p => p.id === selected) : projects[0];
+    if (!project) {
+      if (online) reportRefresh(true);
+      if (online && selected) replaceView("project", recent, null);
       this.setData({
-        allItems: nextItems,
-        filteredItems: toDisplayItems(nextItems, this.data.statusFilter),
+        ...empty, loading: false, selected: online ? "" : selected,
+        sheet: projects.length && online ? "choose" : "",
+        error: online ? (selected ? "项目已不存在，请重新选择" : "") : "无法加载此项目，点此重试",
       });
-      await queueAndSync({
-        entity: "projectItem",
-        action: "create",
-        id,
-        projectId: proj.id,
-        changes: { projectId: proj.id, title, note, status },
-        label: title,
-      });
+      return;
     }
-    this.setData({ showItemEditor: false });
-    void this.loadProjectDetail(proj.id);
+    if (local.has(project.id)) return this.applyDetail({ project, items: [] });
+    if (!online) {
+      if (saved && saved.project.id === project.id) this.applyDetail(saved);
+      return;
+    }
+    const cached = saved?.project.id === project.id ? saved : undefined;
+    try {
+      const { data } = await fetchProjectDetail(project.id, cached);
+      if (request !== version) return;
+      if (data) replaceView("project", recent, data);
+      if (data || cached) this.applyDetail((data || cached)!);
+      reportRefresh(true);
+    } catch (error) {
+      if (request !== version) return;
+      if (error instanceof ApiError && error.statusCode === 404) {
+        replaceView("project", recent, null);
+        this.setData({
+          ...empty, loading: false, selected: "", sheet: "choose", error: "项目已不存在，请重新选择",
+          projects: projects.filter(p => p.id !== project.id),
+        });
+        list = null;
+        return;
+      }
+      this.setData({ error: "项目详情更新失败，点此重试", loading: false });
+      reportRefresh(false);
+    }
   },
 
-  async onDeleteItem() {
-    const proj = this.data.activeProject;
-    const prev = this.data.editingItem;
-    if (!proj || !prev) return;
-    const nextItems = this.data.allItems.filter((i) => i.id !== prev.id);
+  onSyncDetails() { wx.switchTab({ url: "/pages/mine/index" }); },
+  noop() {},
+  close() { if (!this.data.busy) this.setData({ sheet: "", editingItem: null, editingProject: null }); },
+  choose() { ++version; this.setData({ sheet: "choose" }); },
+  selectProject(event: Tap) {
+    const id = event.currentTarget.dataset.id;
+    this.close();
+    if (!id || id === this.data.activeProject?.id) return;
+    this.setData({ ...empty, selected: id, loading: true, statusFilter: "all" });
+    void this.loadData();
+  },
+  filter(event: Tap) {
+    const statusFilter = event.currentTarget.dataset.status as "all" | ProjectStatus;
+    this.setData({ statusFilter, filteredItems: toDisplayItems(this.data.allItems, statusFilter) });
+  },
+
+  openProject(event: Tap) {
+    ++version;
+    const project = event.currentTarget.dataset.edit ? this.data.activeProject : null;
     this.setData({
-      allItems: nextItems,
-      filteredItems: toDisplayItems(nextItems, this.data.statusFilter),
-      showItemEditor: false,
+      sheet: "project", editingProject: project, title: project?.name || "", note: project?.description || "",
     });
-    await queueAndSync({
-      entity: "projectItem",
-      action: "delete",
-      id: prev.id,
-      projectId: proj.id,
-      label: prev.title,
+  },
+  openItem(event: Tap) {
+    const { id, mode } = event.currentTarget.dataset;
+    const item = this.data.allItems.find(i => i.id === id) || null;
+    if (id && !item) return;
+    ++version;
+    this.setData({
+      sheet: mode === "status" ? "status" : "item", editingItem: item,
+      title: item?.title || "", note: item?.note || "", status: item?.status || "todo",
     });
-    void this.loadProjectDetail(proj.id);
+  },
+  onTitle(event: Input) { this.setData({ title: event.detail.value }); },
+  onNote(event: Input) { this.setData({ note: event.detail.value }); },
+  onStatus(event: Tap) {
+    const status = event.currentTarget.dataset.status as ProjectStatus;
+    if (!STATUS_OPTIONS.some(option => option.value === status)) return;
+    this.setData({ status });
+    if (this.data.sheet === "status") void this.saveItem();
+  },
+
+  async submit(op: Omit<MobileOperation, "operationId" | "createdAt">) {
+    if (this.data.busy) return;
+    if (op.action === "update" && !Object.keys(op.changes || {}).length) return this.close();
+    this.setData({ busy: true });
+    try {
+      if (!await queueAndSync(op)) return;
+      this.setData({ sheet: "", editingProject: null, editingItem: null });
+      if (op.entity === "project" && op.action === "create") {
+        this.setData({ ...empty, selected: op.id, loading: true, statusFilter: "all" });
+      }
+      const newStatus = op.changes?.status;
+      if (op.entity === "projectItem" && (op.action === "create" || (newStatus && newStatus !== this.data.statusFilter))) {
+        this.setData({ statusFilter: "all" });
+      }
+      await this.loadData();
+    } finally {
+      this.setData({ busy: false });
+    }
+  },
+
+  saveProject() {
+    const { editingProject: project, title, note } = this.data;
+    const values = { name: title.trim(), description: note.trim() };
+    if (!values.name) return wx.showToast({ title: "请输入项目名称", icon: "none" });
+    void this.submit({
+      entity: "project", action: project ? "update" : "create", id: project?.id || generateClientId("proj"),
+      ...(project ? edits(project, values) : { changes: values }), label: values.name,
+    });
+  },
+
+  async saveItem() {
+    const { activeProject, editingItem: item, title, note, status, sheet } = this.data;
+    if (!activeProject || (item && item.projectId !== activeProject.id)) return;
+    const values = { title: title.trim(), note: note.trim(), status };
+    if (!values.title) return wx.showToast({ title: "请输入事项标题", icon: "none" });
+    const fields = item ? edits(item, sheet === "status" ? { status } : values)
+      : { changes: { ...values, projectId: activeProject.id } };
+    await this.submit({
+      entity: "projectItem", action: item ? "update" : "create", id: item?.id || generateClientId("pitem"),
+      projectId: activeProject.id, ...fields, label: values.title,
+    });
+  },
+
+  async deleteItem() {
+    const { editingItem: item, busy } = this.data;
+    if (!item || busy || !await confirmDelete("删除事项", item.title)) return;
+    await this.submit({
+      entity: "projectItem", action: "delete", id: item.id, projectId: item.projectId, label: item.title,
+    });
   },
 });

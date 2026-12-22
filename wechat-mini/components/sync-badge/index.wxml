@@ -1,4 +1,4 @@
 <view class="sync-badge sync-badge--{{state}}" bindtap="onTap">
-  <view class="sync-badge-dot"></view>
-  <text class="sync-badge-text">{{label}}</text>
+  <image class="sync-icon" src="/assets/{{state === 'synced' ? 'cloud' : state === 'syncing' ? 'sync' : 'offline'}}.svg" />
+  <text>{{label}}</text>
 </view>

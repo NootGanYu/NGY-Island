@@ -9,7 +9,7 @@ export function yuanInputToCents(input: string | number): number | null {
   if (!Number.isSafeInteger(whole)) return null;
   const frac = Number.parseInt((fracPart + "00").slice(0, 2), 10);
   const cents = whole * 100 + frac;
-  if (cents <= 0 || cents > 100_000_000_00) return null;
+  if (cents <= 0 || cents > 9_999_999_999) return null;
   return cents;
 }
 
@@ -38,4 +38,9 @@ export function sumLedgerCents(
     else expenseCents += cents;
   }
   return { expenseCents, incomeCents, netCents: incomeCents - expenseCents };
+}
+
+export function displayMoney(cents: number, currency = ""): string {
+  const [whole, fraction] = formatCents(Math.abs(cents)).split(".");
+  return (cents < 0 ? "−" : "") + currency + whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + fraction;
 }
