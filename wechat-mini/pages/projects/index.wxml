@@ -50,7 +50,7 @@
         </view>
       </view>
 
-      <scroll-view class="filter-strip" scroll-x show-scrollbar="{{false}}">
+      <view class="filter-strip">
         <view
           wx:for="{{filters}}"
           wx:key="value"
@@ -62,7 +62,7 @@
           <text>{{item.label}}</text>
           <text class="filter-count mono">{{filterCounts[item.value]}}</text>
         </view>
-      </scroll-view>
+      </view>
 
       <view wx:if="{{filteredItems.length}}" class="item-list">
         <view wx:for="{{filteredItems}}" wx:key="id" class="panel item-card {{item.status === 'done' ? 'is-done' : ''}}">

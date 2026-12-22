@@ -151,33 +151,39 @@
   flex-shrink: 0;
 }
 
-/* Status filter chips with markers and counts. */
+/* Fixed single-row status filter bar without horizontal scroll. */
 .filter-strip {
-  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4rpx;
   margin-bottom: 20rpx;
 }
 
 .filter-chip {
   display: inline-flex;
   align-items: center;
-  vertical-align: middle;
-  gap: 8rpx;
-  height: 54rpx;
-  padding: 0 20rpx;
-  margin-right: 12rpx;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 5rpx;
+  height: 50rpx;
+  padding: 0 13rpx;
   border-radius: 999rpx;
   background: transparent;
   color: var(--muted);
-  font-size: 24rpx;
+  font-size: 23rpx;
   font-weight: 500;
+  white-space: nowrap;
 }
 
-.filter-chip:last-child {
-  margin-right: 0;
+.filter-chip .marker {
+  width: 13rpx;
+  height: 13rpx;
+  border-width: 2.5rpx;
 }
 
 .filter-count {
-  font-size: 22rpx;
+  font-size: 20rpx;
   opacity: 0.78;
 }
 
