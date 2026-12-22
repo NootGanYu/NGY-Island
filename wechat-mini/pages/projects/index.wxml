@@ -1,79 +1,136 @@
 <page-meta page-style="{{sheet ? 'overflow:hidden' : ''}}"/>
-<view class="stack">
+<view class="projects-page">
   <sync-badge wx:if="{{syncBadge !== 'synced' && syncBadge !== 'syncing'}}" bindtapbadge="onSyncDetails" state="{{syncBadge}}" pending-count="{{pendingCount}}" conflict-count="{{conflictCount}}" />
   <view wx:if="{{error}}" class="notice" bindtap="loadData">{{error}}</view>
-  <block wx:if="{{activeProject}}">
-    <view class="panel overview">
-      <view class="row title-row">
-        <view class="row grow selector tap" bindtap="choose">
-          <image class="icon" src="/assets/folder-green.svg"/>
-          <text class="cut bold">{{activeProject.name}}</text>
-          <image class="tiny" src="/assets/down.svg"/>
+
+  <block wx:if="{{projects.length}}">
+    <view class="panel switcher-card">
+      <scroll-view class="switcher-tabs" scroll-x show-scrollbar="{{false}}" scroll-into-view="{{selectedViewId}}" scroll-with-animation>
+        <view
+          wx:for="{{projects}}"
+          wx:key="id"
+          id="proj-tab-{{index}}"
+          data-id="{{item.id}}"
+          class="switcher-tab tap {{item.id === activeProject.id ? 'active' : ''}}"
+          bindtap="selectProject"
+        >
+          <text class="switcher-name">{{item.name}}</text>
+          <text class="switcher-count mono">{{item.remainingCount}}</text>
         </view>
-        <view class="center edit tap" bindtap="openProject" data-edit="1" aria-label="编辑项目"><image class="icon" src="/assets/edit.svg"/></view>
-      </view>
-      <view wx:if="{{activeProject.description}}" class="description">{{activeProject.description}}</view>
-      <view class="row numbers">
-        <text class="grow muted">已完成 {{activeProject.doneCount}} / {{activeProject.totalCount}} 项</text>
-        <text class="positive bold">{{activeProject.progressPct}}%</text>
-      </view>
-      <view class="progress"><view class="progress-fill" style="width:{{activeProject.progressPct}}%"></view></view>
-    </view>
-    <view class="row heading">
-      <text class="card-title grow">项目事项</text>
-      <view class="row link new-project" bindtap="openProject"><image class="tiny" src="/assets/plus.svg"/>新项目</view>
-    </view>
-    <view class="segments">
-      <view wx:for="{{filters}}" wx:key="value" data-status="{{item.value}}" class="segment {{item.value === statusFilter ? 'active' : ''}}" bindtap="filter">{{item.label}}</view>
-    </view>
-    <view wx:if="{{filteredItems.length}}" class="panel lines">
-      <view wx:for="{{filteredItems}}" wx:key="id" class="line item">
-        <view class="grow content" data-id="{{item.id}}" bindtap="openItem">
-          <view class="line-title">{{item.title}}</view>
-          <view wx:if="{{item.note}}" class="line-detail">{{item.note}}</view>
+      </scroll-view>
+      <view class="switcher-actions">
+        <view wx:if="{{activeProject}}" class="center switcher-btn tap" bindtap="openProject" data-edit="1" aria-label="编辑项目">
+          <image class="action-icon" src="/assets/edit.svg"/>
         </view>
-        <view class="row stage {{item.status}}" data-mode="status" data-id="{{item.id}}" bindtap="openItem">
-          {{item.statusLabel}}<image class="tiny" src="/assets/down.svg"/>
+        <view class="center switcher-btn switcher-add tap" bindtap="openProject" aria-label="新建项目">
+          <image class="action-icon" src="/assets/plus.svg"/>
         </view>
       </view>
     </view>
-    <view wx:else class="panel empty-state">
-      这里还没有事项
-      <view class="line-detail">切换筛选，或点下方「添加事项」</view>
-    </view>
+
+    <block wx:if="{{activeProject}}">
+      <view class="row items-head">
+        <text class="items-title">事项</text>
+        <view class="row progress-wrap grow">
+          <view class="progress grow"><view class="progress-fill" style="width:{{activeProject.progressPct}}%"></view></view>
+          <text class="progress-text mono">{{activeProject.doneCount}} / {{activeProject.totalCount}}</text>
+        </view>
+        <view class="row add-item-btn tap" bindtap="openItem">
+          <image class="add-icon" src="/assets/plus-white.svg"/>
+          <text>添加事项</text>
+        </view>
+      </view>
+
+      <scroll-view class="filter-strip" scroll-x show-scrollbar="{{false}}">
+        <view
+          wx:for="{{filters}}"
+          wx:key="value"
+          data-status="{{item.value}}"
+          class="filter-chip tap {{item.value}} {{item.value === statusFilter ? 'active' : ''}}"
+          bindtap="filter"
+        >
+          <view wx:if="{{item.value !== 'all'}}" class="marker {{item.value}}"></view>
+          <text>{{item.label}}</text>
+          <text class="filter-count mono">{{filterCounts[item.value]}}</text>
+        </view>
+      </scroll-view>
+
+      <view wx:if="{{filteredItems.length}}" class="item-list">
+        <view wx:for="{{filteredItems}}" wx:key="id" class="panel item-card {{item.status === 'done' ? 'is-done' : ''}}">
+          <view class="grow item-body tap" data-id="{{item.id}}" data-mode="detail" bindtap="openItem">
+            <view class="item-title">{{item.title}}</view>
+            <view wx:if="{{item.note}}" class="item-note">{{item.note}}</view>
+          </view>
+          <view class="row stage tap {{item.status}}" data-mode="status" data-id="{{item.id}}" bindtap="openItem">
+            <view class="marker {{item.status}}"></view>
+            <text>{{item.statusLabel}}</text>
+            <image class="stage-arrow" src="/assets/down.svg"/>
+          </view>
+          <view class="center item-edit tap" data-id="{{item.id}}" bindtap="openItem" aria-label="编辑事项">
+            <image class="edit-icon" src="/assets/edit.svg"/>
+          </view>
+        </view>
+      </view>
+      <view wx:else class="panel empty-state">
+        这里还没有事项
+        <view class="line-detail">切换筛选，或点上方「添加事项」</view>
+      </view>
+    </block>
+    <view wx:elif="{{loading}}" class="empty-state">正在加载项目…</view>
+    <view wx:else class="panel empty-state link" bindtap="choose">选择项目</view>
   </block>
   <view wx:elif="{{loading}}" class="empty-state">正在加载项目…</view>
-  <view wx:elif="{{projects.length}}" class="panel empty-state link" bindtap="choose">选择项目</view>
-  <view wx:elif="{{!error}}" class="panel empty-state">
-    创建第一个项目
+  <view wx:elif="{{!error}}" class="panel empty-state empty-projects">
+    <view>创建第一个项目</view>
     <view class="line-detail">用项目整理事项和跟踪进度</view>
+    <view class="btn-primary empty-create-btn" bindtap="openProject">
+      <image class="add-icon" src="/assets/plus-white.svg"/>
+      <text>新建项目</text>
+    </view>
   </view>
 </view>
-<view class="dock" wx:if="{{!loading}}">
-  <view wx:if="{{activeProject}}" class="btn-primary" bindtap="openItem"><image class="icon" src="/assets/plus-white.svg"/>添加事项</view>
-  <view wx:else class="btn-primary" bindtap="openProject"><image class="icon" src="/assets/plus-white.svg"/>新建项目</view>
-</view>
+
 <view wx:if="{{sheet}}" class="sheet-mask" bindtap="close">
   <view class="sheet-panel" catchtap="noop">
     <view class="card-title-row">
       <text class="card-title" wx:if="{{sheet === 'choose'}}">切换项目</text>
       <text class="card-title" wx:elif="{{sheet === 'status'}}">更改状态</text>
+      <text class="card-title" wx:elif="{{sheet === 'detail'}}">事项详情</text>
       <text class="card-title" wx:elif="{{sheet === 'project'}}">{{editingProject ? '编辑项目' : '新建项目'}}</text>
       <text class="card-title" wx:else>{{editingItem ? '编辑事项' : '添加事项'}}</text>
-      <text class="muted" bindtap="close">取消</text>
+      <text class="muted" bindtap="close">{{sheet === 'detail' ? '关闭' : '取消'}}</text>
     </view>
     <block wx:if="{{sheet === 'choose'}}">
       <view wx:for="{{projects}}" wx:key="id" class="row line option" data-id="{{item.id}}" bindtap="selectProject">
         <image class="icon" src="/assets/folder-green.svg"/>
         <text class="grow cut">{{item.name}}</text>
-        <text class="muted">{{item.doneCount}} / {{item.totalCount}} 已完成</text>
+        <text class="muted mono">{{item.doneCount}} / {{item.totalCount}} 已完成</text>
         <image class="icon" wx:if="{{item.id === selected}}" src="/assets/check.svg"/>
       </view>
       <view class="btn-ghost" bindtap="openProject">新建项目</view>
     </block>
+    <block wx:elif="{{sheet === 'detail'}}">
+      <view class="row detail-meta">
+        <text class="detail-project cut">{{activeProject.name}}</text>
+        <view class="row stage {{status}}">
+          <view class="marker {{status}}"></view>
+          <text>{{detailStatusLabel}}</text>
+        </view>
+      </view>
+      <text class="detail-title" selectable>{{title}}</text>
+      <view wx:if="{{note}}" class="detail-note-box">
+        <text class="field">备注</text>
+        <text class="detail-note" selectable>{{note}}</text>
+      </view>
+      <view class="actions">
+        <view class="btn-ghost grow" bindtap="editFromDetail">编辑</view>
+        <view class="btn-primary" bindtap="close">关闭</view>
+      </view>
+    </block>
     <block wx:elif="{{sheet === 'status'}}">
       <view class="line-detail cut">{{title}}</view>
       <view wx:for="{{statuses}}" wx:key="value" class="row line option" bindtap="onStatus" data-status="{{item.value}}">
+        <view class="marker {{item.value}}"></view>
         <text class="grow">{{item.label}}</text>
         <image class="icon" wx:if="{{item.value === status}}" src="/assets/check.svg"/>
       </view>

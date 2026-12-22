@@ -8,24 +8,36 @@ import type {
   MobileOperation, ProjectDetailResponse, ProjectItem, ProjectsResponse, ProjectStatus, SyncBadgeState,
 } from "../../services/types";
 import {
-  STATUS_FILTERS, STATUS_OPTIONS, toDisplayItems, toDisplayProject, projectDetailView, withPendingItems,
-  type DisplayItem, type DisplayProject,
+  STATUS_FILTERS, STATUS_OPTIONS, countItemsByStatus, statusLabel, toDisplayItems, toDisplayProject,
+  projectDetailView, withPendingItems,
+  type DisplayItem, type DisplayProject, type FilterCounts,
 } from "./display";
 
 const recent = "project_recent";
-const empty = { activeProject: null, allItems: [] as ProjectItem[], filteredItems: [] as DisplayItem[] };
+const emptyCounts: FilterCounts = { all: 0, todo: 0, inProgress: 0, verify: 0, done: 0 };
+const empty = {
+  activeProject: null, allItems: [] as ProjectItem[], filteredItems: [] as DisplayItem[],
+  filterCounts: emptyCounts,
+};
 let unsubscribe: (() => void) | null = null;
 let list: ProjectsResponse | null = null;
 let version = 0;
 
+function tabViewId(projects: DisplayProject[], selected: string): string {
+  const index = projects.findIndex(p => p.id === selected);
+  return index >= 0 ? `proj-tab-${index}` : "";
+}
+
 Page({
   data: {
     allItems: [] as ProjectItem[], filteredItems: [] as DisplayItem[],
-    selected: "", projects: [] as DisplayProject[], activeProject: null as DisplayProject | null,
+    filterCounts: emptyCounts as FilterCounts,
+    selected: "", selectedViewId: "", projects: [] as DisplayProject[], activeProject: null as DisplayProject | null,
     statusFilter: "all" as "all" | ProjectStatus, filters: STATUS_FILTERS, statuses: STATUS_OPTIONS,
     syncBadge: "synced" as SyncBadgeState, pendingCount: 0, conflictCount: 0,
     sheet: "", loading: true, busy: false, error: "",
     editingProject: null as DisplayProject | null, editingItem: null as ProjectItem | null,
+    detailStatusLabel: "",
     title: "", note: "", status: "todo" as ProjectStatus,
   },
 
@@ -69,7 +81,10 @@ Page({
     const detail = withPendingItems(data, loadPendingOps());
     const view = projectDetailView(detail, this.data.statusFilter);
     const projects = this.data.projects.map(p => p.id === detail.project.id ? view.activeProject : p);
-    this.setData({ ...view, projects, selected: detail.project.id, loading: false });
+    this.setData({
+      ...view, projects, selected: detail.project.id,
+      selectedViewId: tabViewId(projects, detail.project.id), loading: false,
+    });
   },
 
   async loadData() {
@@ -97,13 +112,16 @@ Page({
       }));
       local.add(op.id);
     }
-    this.setData({ projects, error: online ? "" : "离线时只能查看最近的项目和未上传的修改" });
+    this.setData({
+      projects, selectedViewId: tabViewId(projects, selected),
+      error: online ? "" : "离线时只能查看最近的项目和未上传的修改",
+    });
     const project = selected ? projects.find(p => p.id === selected) : projects[0];
     if (!project) {
       if (online) reportRefresh(true);
       if (online && selected) replaceView("project", recent, null);
       this.setData({
-        ...empty, loading: false, selected: online ? "" : selected,
+        ...empty, loading: false, selected: online ? "" : selected, selectedViewId: "",
         sheet: projects.length && online ? "choose" : "",
         error: online ? (selected ? "项目已不存在，请重新选择" : "") : "无法加载此项目，点此重试",
       });
@@ -126,7 +144,8 @@ Page({
       if (error instanceof ApiError && error.statusCode === 404) {
         replaceView("project", recent, null);
         this.setData({
-          ...empty, loading: false, selected: "", sheet: "choose", error: "项目已不存在，请重新选择",
+          ...empty, loading: false, selected: "", selectedViewId: "", sheet: "choose",
+          error: "项目已不存在，请重新选择",
           projects: projects.filter(p => p.id !== project.id),
         });
         list = null;
@@ -145,12 +164,19 @@ Page({
     const id = event.currentTarget.dataset.id;
     this.close();
     if (!id || id === this.data.activeProject?.id) return;
-    this.setData({ ...empty, selected: id, loading: true, statusFilter: "all" });
+    this.setData({
+      ...empty, selected: id, selectedViewId: tabViewId(this.data.projects, id),
+      loading: true, statusFilter: "all",
+    });
     void this.loadData();
   },
   filter(event: Tap) {
     const statusFilter = event.currentTarget.dataset.status as "all" | ProjectStatus;
-    this.setData({ statusFilter, filteredItems: toDisplayItems(this.data.allItems, statusFilter) });
+    this.setData({
+      statusFilter,
+      filterCounts: countItemsByStatus(this.data.allItems),
+      filteredItems: toDisplayItems(this.data.allItems, statusFilter),
+    });
   },
 
   openProject(event: Tap) {
@@ -165,9 +191,18 @@ Page({
     const item = this.data.allItems.find(i => i.id === id) || null;
     if (id && !item) return;
     ++version;
+    const nextSheet = mode === "status" ? "status" : mode === "detail" && item ? "detail" : "item";
+    const nextStatus = item?.status || "todo";
     this.setData({
-      sheet: mode === "status" ? "status" : "item", editingItem: item,
-      title: item?.title || "", note: item?.note || "", status: item?.status || "todo",
+      sheet: nextSheet, editingItem: item, detailStatusLabel: statusLabel(nextStatus),
+      title: item?.title || "", note: item?.note || "", status: nextStatus,
+    });
+  },
+  editFromDetail() {
+    const item = this.data.editingItem;
+    if (!item) return;
+    this.setData({
+      sheet: "item", title: item.title, note: item.note || "", status: item.status,
     });
   },
   onTitle(event: Input) { this.setData({ title: event.detail.value }); },

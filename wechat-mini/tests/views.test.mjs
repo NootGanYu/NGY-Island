@@ -261,8 +261,49 @@ describe("项目及首页", () => {
     ]);
     const view = projectDetailView(data, "todo");
     assert.equal(view.activeProject.progressPct, 100);
+    assert.equal(view.activeProject.remainingCount, 0);
+    assert.deepEqual(view.filterCounts, { all: 2, todo: 0, inProgress: 0, verify: 0, done: 2 });
     assert.equal(view.filteredItems.length, 0);
     assert.equal(items[0].status, "inProgress");
+  });
+  it("opens full item detail read-only and transitions into editing without premature writes", async () => {
+    const p = page("projects", { selected: "p" });
+    await p.loadData();
+    assert.equal(p.data.selectedViewId, "proj-tab-0");
+    assert.equal(p.data.projects[0].remainingCount, 1);
+    assert.deepEqual(p.data.filterCounts, { all: 2, todo: 0, inProgress: 1, verify: 0, done: 1 });
+    p.openItem(event({ id: "x", mode: "detail" }));
+    assert.equal(p.data.sheet, "detail");
+    assert.equal(p.data.detailStatusLabel, "进行中");
+    assert.equal(p.data.title, "联调");
+    assert.equal(p.data.note, "保留");
+    assert.equal(posts.length, 0);
+    p.editFromDetail();
+    assert.equal(p.data.sheet, "item");
+    assert.equal(p.data.editingItem.id, "x");
+    p.onUnload();
+  });
+  it("computes home project board stats from server summary with safe legacy fallback", async () => {
+    const p = page("home");
+    wx.request = req => respond(req, {
+      today: "2026-12-22", timezone: zone,
+      projects: [project, { ...project, id: "p2", doneCount: 2, totalCount: 3 }],
+      projectSummary: { projectCount: 5, inProgressCount: 3, doneCount: 7 },
+      ledger: { month: "2026-12", monthExpenseCents: 0, monthIncomeCents: 0, todayExpenseCents: 0, last7Days: [] },
+      todos: { completedCount: 0, totalCount: 0, openItems: [] },
+    });
+    await p.loadData();
+    assert.deepEqual(p.data.projectStats, { projectCount: "5", inProgressCount: "3", doneCount: "7" });
+    assert.equal(readCache("home_today").projectSummary, undefined);
+
+    wx.request = req => respond(req, {
+      today: "2026-12-22", timezone: zone, projects: [project],
+      ledger: { month: "2026-12", monthExpenseCents: 0, monthIncomeCents: 0, todayExpenseCents: 0, last7Days: [] },
+      todos: { completedCount: 0, totalCount: 0, openItems: [] },
+    });
+    await p.loadData();
+    assert.deepEqual(p.data.projectStats, { projectCount: "1", inProgressCount: "—", doneCount: "1" });
+    p.onUnload();
   });
   it("masks amounts without writing and opens the todo page instead of changing tasks", () => {
     const p = page("home");

@@ -2,7 +2,7 @@
 .greeting { padding-top: 31rpx; width: 68%; font-weight: 700; font-size: 45rpx; line-height: 1.35; }
 .night .greeting, .night .today { color: #f7fbff; }
 .today { margin-top: 8rpx; font-size: 25rpx; font-weight: 500; word-spacing: 10rpx; }
-.home { position: relative; padding: 0 30rpx 52rpx; }
+.home { position: relative; padding: 0 30rpx calc(56rpx + env(safe-area-inset-bottom)); }
 .shortcuts { text-align: center; padding: 23rpx 20rpx; }
 .shortcut { flex: 1; font-size: 26rpx; font-weight: 600; }
 .tile { margin: 0 auto 9rpx; width: 83rpx; height: 83rpx; border-radius: 29rpx; background: linear-gradient(145deg,#46ccaf,#169e8d); box-shadow: 0 7rpx 14rpx #c1e9e2; }
@@ -31,8 +31,20 @@
 .dot-0 { background: var(--honey); }
 .dot-1 { background: var(--teal); }
 .clock { width: 24rpx; height: 24rpx; margin-right: 8rpx; }
-.folder { width: 32rpx; height: 32rpx; }
-.preview-line .progress { width: 156rpx; }
-.pct { font-size: 25rpx; width: 69rpx; text-align: right; color: var(--brand); font-weight: 600; }
-.first .pct { color: var(--blue); }
-.first .progress-fill { background: #647edf; }
+.board-head { margin-bottom: 24rpx; }
+.board-enter { font-size: 26rpx; font-weight: 500; color: var(--brand); }
+.board-enter .board-arrow { margin-left: 4rpx; }
+.board-stats { display: flex; gap: 18rpx; }
+.board-stat {
+  flex: 1;
+  min-width: 0;
+  background: #f5f7f8;
+  border-radius: 24rpx;
+  padding: 24rpx 20rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+.board-label { font-size: 24rpx; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.board-value { font-size: 44rpx; font-weight: 600; line-height: 1.15; color: var(--ink); }
+.board-value.accent { color: var(--blue); }
