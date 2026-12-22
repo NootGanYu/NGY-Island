@@ -111,7 +111,12 @@
       <text class="card-title" wx:elif="{{sheet === 'detail'}}">事项详情</text>
       <text class="card-title" wx:elif="{{sheet === 'project'}}">{{editingProject ? '编辑项目' : '新建项目'}}</text>
       <text class="card-title" wx:else>{{editingItem ? '编辑事项' : '添加事项'}}</text>
-      <text class="muted" bindtap="close">{{sheet === 'detail' ? '关闭' : '取消'}}</text>
+      <view wx:if="{{sheet === 'project' || sheet === 'item'}}" class="row sheet-head-actions">
+        <view wx:if="{{sheet === 'project'}}" class="sheet-save-btn tap" bindtap="saveProject">{{busy ? '保存中…' : '保存'}}</view>
+        <view wx:else class="sheet-save-btn tap" bindtap="saveItem">{{busy ? '保存中…' : '保存'}}</view>
+        <text class="muted sheet-cancel" bindtap="close">取消</text>
+      </view>
+      <text wx:else class="muted" bindtap="close">{{sheet === 'detail' ? '关闭' : '取消'}}</text>
     </view>
     <block wx:if="{{sheet === 'choose'}}">
       <view wx:for="{{projects}}" wx:key="id" class="row line option" data-id="{{item.id}}" bindtap="selectProject">
@@ -167,10 +172,8 @@
       <view wx:if="{{sheet === 'item'}}" class="segments">
         <view wx:for="{{statuses}}" wx:key="value" class="segment {{item.value === status ? 'active' : ''}}" bindtap="onStatus" data-status="{{item.value}}">{{item.label}}</view>
       </view>
-      <view class="actions">
-        <view wx:if="{{sheet === 'item' && editingItem}}" class="btn-danger" bindtap="deleteItem">删除</view>
-        <view wx:if="{{sheet === 'project'}}" class="btn-primary" bindtap="saveProject">{{busy ? '保存中…' : '保存'}}</view>
-        <view wx:else class="btn-primary" bindtap="saveItem">{{busy ? '保存中…' : '保存'}}</view>
+      <view wx:if="{{sheet === 'item' && editingItem}}" class="actions">
+        <view class="btn-danger grow" bindtap="deleteItem">删除</view>
       </view>
     </block>
   </view>
