@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -262,5 +262,44 @@ describe("wechat-mini live session", () => {
     await poll();
     off2();
     assert.equal(count, 1);
+  });
+});
+
+function parseWxssRule(css, selector) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = css.match(new RegExp(`(^|\\n)\\s*${escaped}\\s*\\{([^}]*)\\}`));
+  if (!match) return null;
+  const props = {};
+  for (const decl of match[2].split(";")) {
+    const idx = decl.indexOf(":");
+    if (idx === -1) continue;
+    props[decl.slice(0, idx).trim()] = decl.slice(idx + 1).trim();
+  }
+  return props;
+}
+
+describe("wechat-mini input styling", () => {
+  it("overrides default input height so border-box padding cannot clip characters", () => {
+    const wxss = readFileSync(new URL("../app.wxss", import.meta.url), "utf8");
+    const base = parseWxssRule(wxss, ".input-box");
+    const input = parseWxssRule(wxss, "input.input-box");
+    assert.ok(base, "missing .input-box rule");
+
+    const merged = { ...base, ...(input ?? {}) };
+    const fontSize = Number.parseFloat(merged["font-size"] ?? "");
+    const height = Number.parseFloat(merged.height ?? "");
+    const minHeight = Number.parseFloat(merged["min-height"] ?? "");
+    const padParts = (merged.padding ?? "0").split(/\s+/).map((v) => Number.parseFloat(v) || 0);
+    const padTop = padParts[0] ?? 0;
+    const padBottom = padParts.length >= 3 ? padParts[2] : padTop;
+
+    assert.ok(Number.isFinite(fontSize) && fontSize > 0, "input font-size must be set in rpx");
+    assert.ok(Number.isFinite(height), "input must declare explicit height to override WeChat default 1.4rem");
+    assert.ok(Number.isFinite(minHeight), "input must declare explicit min-height to override WeChat default 1.4rem");
+    assert.ok(height >= minHeight && height - padTop - padBottom >= fontSize * 1.4, "input content height must fit font line-height without clipping");
+
+    // Ensure shared .input-box does not force single-line height onto textarea elements.
+    assert.equal(base.height, undefined, ".input-box should not hardcode single-line height that affects textarea");
+    assert.ok(input && input.height, "single-line height override should be scoped to input.input-box");
   });
 });

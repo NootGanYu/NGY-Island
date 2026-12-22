@@ -149,7 +149,15 @@ view, text, input, textarea, button, scroll-view {
   border-radius: 20rpx;
   padding: 20rpx 24rpx;
   font-size: 28rpx;
+  line-height: 1.5;
   color: var(--ink);
   width: 100%;
   margin-bottom: 20rpx;
+}
+
+input.input-box {
+  height: 84rpx;
+  min-height: 84rpx;
+  line-height: 84rpx;
+  padding: 0 24rpx;
 }
