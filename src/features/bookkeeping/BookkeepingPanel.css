@@ -412,9 +412,19 @@
   color: var(--text-3);
 }
 
-.bookkeeping-panel__item-amount {
+.bookkeeping-panel__item-date {
   flex: 0 0 auto;
   margin-left: auto;
+  padding-inline-end: 6px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bookkeeping-panel__item-amount {
+  flex: 0 0 auto;
+  min-width: 7ch;
+  text-align: right;
   font-variant-numeric: tabular-nums;
   font-weight: var(--island-text-weight-secondary);
 }
