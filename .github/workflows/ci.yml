@@ -5,11 +5,14 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    # 03:00 Asia/Shanghai nightly full check including real Windows Chrome regression.
+    - cron: '0 19 * * *'
 
 # Pull requests only need their newest push checked. Every commit on main gets its own run that
 # is never cancelled, so a failure is pinned to the commit that caused it.
 concurrency:
-  group: ci-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || 'pr' }}
+  group: ci-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -37,7 +40,7 @@ jobs:
           wechat_mini=false
           all=false
 
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.event_name }}" = "schedule" ]; then
             all=true
           else
             if [ "${{ github.event_name }}" = "pull_request" ]; then
@@ -171,7 +174,7 @@ jobs:
 
   regression-windows:
     needs: [changes, frontend]
-    if: needs.changes.outputs.frontend == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: needs.changes.outputs.frontend == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: windows-latest
     timeout-minutes: 20
     strategy:
