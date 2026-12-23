@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { browserWorkers, machine, yieldToDesktop } from "./machine-budget.mjs";
 import { PAGES } from "./regression-pages.mjs";
 import { capturePixelProbe } from "./regression-pixels.mjs";
+import { parseShard, selectShardPages } from "./regression-shard.mjs";
 
 export { PAGES };
 
@@ -269,7 +270,8 @@ async function launchBrowser() {
   // REGRESSION_GPU=1 draws on the graphics card through Direct3D, as WebView2 does
   // (scripts/measure-island-motion.mjs --gpu); otherwise in software, the same on every machine.
   const graphics = process.env.REGRESSION_GPU ? ["--use-angle=d3d11", "--enable-gpu-rasterization", "--ignore-gpu-blocklist"] : ["--disable-gpu"];
-  const browser = spawn(findBrowser(), ["--headless=new", ...graphics, "--no-first-run", "--no-default-browser-check", `--remote-debugging-port=${debugPort}`, `--user-data-dir=${profile}`, `--lang=${language}`, `--accept-lang=${language}`, "--window-size=1280,900", "about:blank"], { stdio: "ignore" });
+  const sandbox = process.platform === "linux" ? ["--no-sandbox"] : [];
+  const browser = spawn(findBrowser(), ["--headless=new", ...sandbox, ...graphics, "--no-first-run", "--no-default-browser-check", `--remote-debugging-port=${debugPort}`, `--user-data-dir=${profile}`, `--lang=${language}`, `--accept-lang=${language}`, "--window-size=1280,900", "about:blank"], { stdio: "ignore" });
   let session;
   const stop = async () => {
     session?.close();
@@ -339,10 +341,14 @@ async function main() {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const args = process.argv.slice(2);
   const option = args.find((arg) => arg.startsWith("--workers="));
-  const filters = args.filter((arg) => arg !== option);
+  const shardOption = args.find((arg) => arg.startsWith("--shard="));
+  const shard = shardOption ? parseShard(shardOption.slice("--shard=".length)) : null;
+  const filters = args.filter((arg) => arg !== option && arg !== shardOption);
   const candidates = filters.includes("shapePerf") ? SHAPE_PERF_PAGES : PAGES;
-  const pages = candidates.filter((page) => filters.length === 0 || filters.some((word) => page.includes(word)));
-  if (pages.length === 0) throw new Error(`No regression page matches ${filters.join(", ")}.`);
+  const matched = candidates.filter((page) => filters.length === 0 || filters.some((word) => page.includes(word)));
+  if (matched.length === 0) throw new Error(`No regression page matches ${filters.join(", ")}.`);
+  const pages = shard ? selectShardPages(matched, shard) : matched;
+  if (pages.length === 0) { console.log(`Shard ${shardOption.slice(8)}: 0 pages.`); return 0; }
   yieldToDesktop();
   const serial = filters.includes("shapePerf");
   const workers = workerCount({
