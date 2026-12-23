@@ -350,38 +350,15 @@ if (!automated) {
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
     check(recordButtonText() === "Ctrl+Shift+/", `The General page shows the recorded clipboard shortcut when opened again (${recordButtonText()})`);
 
-    // About: one group holds the community group (red dots lead to it until it is opened), the star
-    // and the tip; no update row, history or issue links (the changelog and the group took them over).
-    localStorage.removeItem("fly-island-community-invite-seen");
-    await act(async () => { window.dispatchEvent(new StorageEvent("storage", { key: "fly-island-community-invite-seen" })); });
-    check(document.querySelector("[data-category='about'] .settings-sidebar__dot"), "Until the invite is seen, About carries a red dot");
+    // About: community group, tipping row and sidebar author link are hidden; only the GitHub star link remains.
     await openPage("about");
-    check(!document.querySelector(".settings-sidebar__dot, .community-group__dot") && localStorage.getItem("fly-island-community-invite-seen") === "true",
-      "One click on About clears the red dots for good");
     const linkCard = [...document.querySelectorAll<HTMLElement>(".settings-group__card")].find((card) => card.querySelector(".project-link"));
     const linkTitles = [...(linkCard?.querySelectorAll<HTMLElement>(".project-link__copy strong") ?? [])].map((title) => title.textContent);
-    check(linkTitles.join() === "用户交流群,觉得小岛还不错？,打赏作者", `About lists the community group, the star and the tip in one group (${linkTitles.join()})`);
-    const authorLink = document.querySelector<HTMLAnchorElement>(".settings-sidebar a.settings-sidebar__item--link");
+    check(linkTitles.join() === "觉得小岛还不错？", `About shows only the star link (${linkTitles.join()})`);
+    check(!document.querySelector(".community-group, .support-author"), "Community group and support rows are hidden on About");
     const sidebarItems = [...document.querySelectorAll<HTMLElement>(".settings-sidebar__item")].map((item) => item.textContent);
-    check(authorLink?.getAttribute("href") === null && sidebarItems.slice(-2).join() === "关于,关于作者", "关于作者是侧栏里关于下面的一项，地址待填写时保留界面");
-    const communityToggle = element<HTMLButtonElement>(".community-group .support-author__toggle");
-    check(communityToggle.textContent?.includes("遇到问题、想要新功能，都可以来群里问问、聊聊"), "The group row says questions go there");
-    await act(async () => { communityToggle.click(); });
-    check(communityToggle.getAttribute("aria-expanded") === "true"
-      && !document.querySelector(".community-group__code img")
-      && document.querySelector(".community-group .support-author__thanks")?.textContent === "新的群二维码正在准备中，稍后再来看看。",
-      "Opening the group keeps the row UI and shows the pending notice until the new code is ready");
-    await act(async () => { communityToggle.click(); });
-    check(!document.querySelector(".community-group__code"), "Clicking the group again closes the code");
-    const supportToggle = element<HTMLButtonElement>(".support-author:not(.community-group) .support-author__toggle");
-    check(supportToggle.getAttribute("aria-expanded") === "false" && !document.querySelector(".support-author__code"), "Support the author starts closed");
-    await act(async () => { supportToggle.click(); });
-    check(supportToggle.getAttribute("aria-expanded") === "true"
-      && document.querySelectorAll(".support-author__code").length === 0
-      && document.querySelector(".support-author__thanks")?.textContent === "新的收款码正在准备中，稍后再来看看。",
-      "Clicking Support the author keeps the row UI and shows the pending notice until the new codes are ready");
-    await act(async () => { supportToggle.click(); });
-    check(!document.querySelector(".support-author__code"), "Clicking it again closes the codes");
+    check(!document.querySelector(".settings-sidebar a.settings-sidebar__item--link") && sidebarItems.slice(-2).join() === "插件,关于",
+      "About is the last sidebar entry and the author link is hidden");
     const aboutLink = (label: string) =>
       [...document.querySelectorAll<HTMLButtonElement>(".settings-link-button")].find((button) => button.textContent === label);
     await act(async () => { aboutLink("退出")!.click(); });

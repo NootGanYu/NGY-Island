@@ -1494,6 +1494,18 @@ const es: Translations = {
           plugin_uninstall_failed: "No se pudo eliminar el complemento. Intentar otra vez.",
           plugin_install_cancelled: "Instalación cancelada.",
         },
+        basicDescriptions: {
+          "base-todo": "Gestiona tareas diarias, temporizador, historial del calendario y recordatorios desde la isla, con reordenación y exportación.",
+          "base-music": "Controla la reproducción, el progreso y la letra en tiempo real desde la isla con atajos globales y cambio de reproductor.",
+          "base-translation": "Traduce texto rápido mediante atajo o panel con varios servicios, detección automática y pegado desde el portapapeles.",
+          "base-clipboard": "Guarda texto e imágenes copiados recientemente con búsqueda rápida, ventana fijada y pegado en un clic.",
+          "base-shelf": "Suelta archivos en la isla como bandeja temporal: abre, copia, arrastra a otras apps y limpia rutas perdidas.",
+          "base-qq": "Supervisa las notificaciones de QQ y muestra vistas previas en la isla; haz clic para volver al chat.",
+          "base-wechat": "Detecta avisos de WeChat en la isla con vista previa opcional y ocultación en la barra de tareas al minimizar.",
+          "base-mail": "Conecta varios correos IMAP con alertas de nuevos mensajes, vista previa, adjuntos y extracción de códigos.",
+          "base-capture": "Captura notificaciones del sistema por aplicación con filtros de palabras clave, modo silencio e historial.",
+          "base-agents": "Reúne sesiones, cuotas y avisos de herramientas de IA con consulta y aprobación directa en la isla.",
+        },
         items: {
           "externalStorage": { name: "Almacenamiento externo", description: "Consulte antes de leer una unidad USB o un disco externo, explore y administre archivos en la isla y arrástrelos al explorador o a un chat." },
           appleMusicLyrics: {

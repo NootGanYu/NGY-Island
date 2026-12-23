@@ -29,7 +29,7 @@ import { checkReleaseGate } from "./release-gate.mjs";
 const CONFIG = "src-tauri/tauri.conf.json";
 const OVERLAY = "src-tauri/tauri.release.conf.json";
 const CARGO = "src-tauri/Cargo.toml";
-const REPO = "flyl1u/fly-island";
+const REPO = "NootGanYu/NGY-Island";
 const LEGACY_NAME_PATTERN = /focus[\s_-]?d(?![a-z])/i;
 
 let flags;

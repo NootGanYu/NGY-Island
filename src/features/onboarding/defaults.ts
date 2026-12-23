@@ -16,7 +16,6 @@ export const FIRST_LAUNCH_STORAGE: Readonly<Record<string, string>> = {
   "fly-island-wechat-message-preview-enabled": "false",
   "fly-island-wechat-hide-minimized-taskbar": "false",
   "fly-island-office-im-enabled": JSON.stringify({ dingtalk: true, feishu: true, wecom: true }),
-  "fly-island-settings-legacy-ui": "true",
   "fly-island-clock-weather": JSON.stringify({
     showClock: false,
     showWeather: true,

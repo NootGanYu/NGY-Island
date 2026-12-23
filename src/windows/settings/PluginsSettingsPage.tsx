@@ -29,8 +29,9 @@ type OpenSettings = (plugin: PlacedPlugin) => void;
  * The built-in plugin market comes first; the external data host below follows the release flag.
  * Only installing and managing happen here: a plugin's settings live on the page its catalog entry names.
  */
-export function PluginsSettingsPage({ settings, onSettingsChange, onOpenSettings, children, embedded, searchQuery: controlledQuery, onSearchQueryChange }: {
+export function PluginsSettingsPage({ settings, onSettingsChange, onOpenSettings, leading, children, embedded, searchQuery: controlledQuery, onSearchQueryChange }: {
   embedded?: boolean;
+  leading?: ReactNode | ((searchQuery: string) => ReactNode);
   children?: ReactNode | ((searchQuery: string) => ReactNode);
   settings: IslandSettings;
   onSettingsChange: (settings: IslandSettings) => void;
@@ -44,7 +45,8 @@ export function PluginsSettingsPage({ settings, onSettingsChange, onOpenSettings
   const search = PLUGIN_MARKET_ENABLED ? <PluginMarketSearchField value={searchQuery} onChange={setSearchQuery} /> : null;
   return <div className="plugins-page">
     {(PLUGINS_ENABLED || PLUGIN_MARKET_ENABLED) && <ExternalPlugins embedded={embedded} search={search} />}
-    {PLUGIN_MARKET_ENABLED && <PluginMarket settings={settings} onSettingsChange={onSettingsChange} onOpenSettings={onOpenSettings} searchQuery={searchQuery}>
+    {PLUGIN_MARKET_ENABLED && <PluginMarket settings={settings} onSettingsChange={onSettingsChange} onOpenSettings={onOpenSettings} searchQuery={searchQuery}
+      leading={typeof leading === "function" ? leading(searchQuery) : leading}>
       {typeof children === "function" ? children(searchQuery) : children}
     </PluginMarket>}
     {(PLUGINS_ENABLED || PLUGIN_MARKET_ENABLED) && <EnabledPluginsSettingsPage onOpenSettings={onOpenSettings} />}

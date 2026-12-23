@@ -1,13 +1,11 @@
 import { act, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { PluginAuthors } from "../../src/features/plugins/PluginAuthors";
-import { githubAvatarUrl, loadAuthorAvatar } from "../../src/features/plugins/authorAvatarCache";
 import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const author = { name: "flyliu", url: "https://github.com/flyl1u" };
-const source = githubAvatarUrl(author.url)!;
 const live = new URLSearchParams(location.search).has("live");
 const originalFetch = globalThis.fetch;
 let requests = 0;
@@ -36,22 +34,15 @@ const check = (condition: unknown, message: string) => {
 };
 try {
   await act(async () => root.render(<StrictMode><Page /></StrictMode>));
-  await act(async () => { await loadAuthorAvatar(source); });
   if (!live) {
-    const avatars = () => [...document.querySelectorAll<HTMLImageElement>(".plugin-author__avatar")];
-    const cached = avatars()[0]?.src;
-    check(requests === 1 && avatars().length === 2 && avatars().every((image) => image.src === cached && image.naturalWidth > 0), "Two mounted author rows share one decoded avatar request");
+    const names = () => [...document.querySelectorAll<HTMLElement>(".plugin-author__name")].map((el) => el.textContent);
+    check(requests === 0 && !document.querySelector(".plugin-author__avatar") && names().join() === "flyliu,flyliu",
+      "PluginAuthors renders compact text links without fetching or showing GitHub avatars");
     const toggle = () => act(async () => document.getElementById("toggle")!.click());
     await toggle();
-    check(avatars().length === 0, "Leaving the market unmounts the avatars");
+    check(names().length === 0, "Leaving the market unmounts author links");
     await toggle();
-    check(requests === 1 && avatars().length === 2 && avatars().every((image) => image.src === cached), "Reentering mounts cached blob URLs immediately, without another network request");
-    await act(async () => avatars().forEach((image) => image.dispatchEvent(new Event("error"))));
-    check(document.querySelectorAll(".plugin-author__avatar--fallback").length === 2, "An image failure shows initials");
-    const offline = { name: "Offline", url: "https://github.com/offline-example" };
-    await act(async () => root.render(<PluginAuthors authors={[offline]} label="Authors" />));
-    await act(async () => { await loadAuthorAvatar(githubAvatarUrl(offline.url)!); });
-    check(document.querySelector(".plugin-author__avatar--fallback")?.textContent === "O", "Offline first visits retain a visible fallback");
+    check(requests === 0 && names().length === 2, "Reentering renders author links without avatar network requests");
     document.documentElement.dataset.testResult = "passed";
   }
 } catch (error) {

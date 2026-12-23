@@ -41,6 +41,8 @@ import type { IslandSettings } from "../../features/appearance/types";
 import type { BarPageState } from "../../features/appearance/barPages";
 import type { QQNotificationsController } from "../../features/messages/qq-notifications/QQNotifications";
 import type { WeChatRemindersController } from "../../features/messages/wechat/WeChatReminders";
+import { useClipboardSettings } from "../../features/clipboard/useClipboardSettings";
+import { getCaptureConfig, listenCaptureChanged } from "../../features/notification-capture/api";
 import { useSaveDirectorySetting } from "../../features/todos/useSaveDirectorySetting";
 import { useLocale, useTranslation } from "../../i18n";
 import { usePlatformCapabilities } from "../../lib/usePlatformCapabilities";
@@ -119,11 +121,58 @@ export function SettingsPanel({
   const [pluginSearchQuery, setPluginSearchQuery] = useState("");
   const capabilities = usePlatformCapabilities();
   const placed = usePlacedPlugins();
+  const [clipboardSettings] = useClipboardSettings();
+  const [captureEnabled, setCaptureEnabled] = useState<boolean | null>(capabilities.notificationCapture ? null : false);
+  useEffect(() => {
+    if (!capabilities.notificationCapture) {
+      setCaptureEnabled(false);
+      return;
+    }
+    let active = true;
+    const refresh = () => {
+      void getCaptureConfig()
+        .then((config) => { if (active) setCaptureEnabled(config.enabled); })
+        .catch(() => { if (active) setCaptureEnabled(false); });
+    };
+    refresh();
+    let unlisten: (() => void) | null = null;
+    void listenCaptureChanged(refresh).then((stop) => {
+      if (active) unlisten = stop;
+      else stop();
+    }).catch(() => {});
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, [capabilities.notificationCapture]);
+  const hasMessagePlugin = placed.some((plugin) => plugin.category === "messages");
+  const hiddenCategories = useMemo<ReadonlySet<SettingsCategory>>(() => {
+    const hidden = new Set<SettingsCategory>();
+    if (!settings.todoEnabled) hidden.add("todos");
+    if (!settings.musicEnabled) hidden.add("music");
+    if (!settings.translationEnabled) hidden.add("translation");
+    if (!clipboardSettings.enabled && !settings.shelfEnabled) hidden.add("clipboard");
+    const messagesOn = (capabilities.qqNotifications && qqNotifications.snapshot.enabled)
+      || (capabilities.wechatReminders && wechatReminders.snapshot.enabled)
+      || settings.mailEnabled
+      || (capabilities.notificationCapture && captureEnabled !== false)
+      || hasMessagePlugin;
+    if (!messagesOn) hidden.add("messages");
+    if (!settings.agentStatusEnabled) hidden.add("agents");
+    return hidden;
+  }, [
+    settings.todoEnabled, settings.musicEnabled, settings.translationEnabled, settings.shelfEnabled,
+    settings.mailEnabled, settings.agentStatusEnabled, clipboardSettings.enabled,
+    capabilities.qqNotifications, qqNotifications.snapshot.enabled,
+    capabilities.wechatReminders, wechatReminders.snapshot.enabled,
+    capabilities.notificationCapture, captureEnabled, hasMessagePlugin,
+  ]);
   const categoryTitle = useCategoryTitle();
   const pluginPages = standalonePages(placed);
   const categoryList = useMemo(
-    () => settingsGroups(pluginPages.map((plugin) => plugin.category as SettingsCategory), capabilities).flatMap((group) => group.categories),
-    [pluginPages, capabilities],
+    () => settingsGroups(pluginPages.map((plugin) => plugin.category as SettingsCategory), capabilities, hiddenCategories)
+      .flatMap((group) => group.categories),
+    [pluginPages, capabilities, hiddenCategories],
   );
   const revealSetting = useCallback((target: SettingsSearchTarget) => {
     const tool = classic && target.category === "agents" && /^(builtin|native|package):/.test(target.anchor ?? "");
@@ -174,8 +223,10 @@ export function SettingsPanel({
         {pluginPage && CustomPage && <CustomPage settings={settings} onSettingsChange={setSettings} onPreview={onPreview} liveBarState={liveBarState} />}
         {pluginPage && <PluginPageGroups page={pluginPage.category} />}
         {entry === "plugins" && <PluginsSettingsPage embedded={!standalone} settings={settings} onSettingsChange={setSettings} onOpenSettings={openPluginSettings}
-          searchQuery={pluginSearchQuery} onSearchQueryChange={setPluginSearchQuery}>
-          {!indexing ? (query: string) => <BasicPluginCards settings={settings} onSettingsChange={updateFeatureSettings}
+          searchQuery={pluginSearchQuery} onSearchQueryChange={setPluginSearchQuery}
+          leading={!indexing ? (query: string) => <BasicPluginCards group="basic" settings={settings} onSettingsChange={updateFeatureSettings}
+            qq={qqNotifications} wechat={wechatReminders} onOpen={setCategory} searchQuery={query} /> : null}>
+          {!indexing ? (query: string) => <BasicPluginCards group="agents" settings={settings} onSettingsChange={updateFeatureSettings}
             qq={qqNotifications} wechat={wechatReminders} onOpen={setCategory} searchQuery={query} /> : null}
         </PluginsSettingsPage>}
         {entry === "about" && <AboutSettingsPage />}
@@ -205,7 +256,7 @@ export function SettingsPanel({
     setCategory(next);
   }, [clearSearch]);
 
-  const activeCategory = useAvailableCategory(category, placed, changeCategory);
+  const activeCategory = useAvailableCategory(category, placed, changeCategory, hiddenCategories);
   const highlightSaveDirectory = saveDirectory.highlight;
 
   // The island asks for the save path when an export has nowhere to go; it lives on the todos page.
@@ -281,6 +332,7 @@ export function SettingsPanel({
       titleAction={activeCategory === "appearance" && <ResetAppearanceButton onReset={resetAppearance} />}
       search={search}
       target={searchTarget}
+      hiddenCategories={hiddenCategories}
     >
       {pageFor(activeCategory)}
     </LayoutEditor>

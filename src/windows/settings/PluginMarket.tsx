@@ -35,14 +35,32 @@ import "./PluginMarket.css";
 
 const TOPMOST_SETTINGS = { id: "window-topmost", native: "window-topmost", category: "plugin:window-topmost", actionsCategory: "plugin:window-topmost", standalone: true } as const;
 
-// Match the first three rows of the 3.3 market without reordering settings groups or providers.
-const FIRST_ROWS: readonly NativePluginId[] = ["dingtalk", "feishu", "wecom", "cursor", "kimiCode", "zcode", "hermes", "calendarMarks", "clockWeather"];
-const MARKET_CARDS = [
-  ...FIRST_ROWS.flatMap((id) => NATIVE_PLUGINS.filter((item) => item.id === id)),
-  ...NATIVE_PLUGINS.filter((item) => !FIRST_ROWS.includes(item.id)),
-  ...PACKAGED_MARKET_PLUGINS,
+// Place core utility plugins before message sources, and keep AI Agent plugins at the end.
+const UTILITY_ORDER: readonly string[] = [
+  "clockWeather", "calendarMarks", "goldPrice", "bookkeeping", "projects", "sync",
+  "screenshot", "window-topmost", "offWorkCountdown", "battery", "externalStorage",
+  "appleMusicLyrics", "device-battery", "eye-care", "wireless-battery",
 ];
+const MESSAGE_ORDER: readonly string[] = ["dingtalk", "feishu", "wecom", "telegram"];
+const AGENT_ORDER: readonly string[] = [
+  "cursor", "kimiCode", "codebuddy", "antigravity", "zcode", "hermes", "relay",
+  "minimax", "doubao-sessions",
+];
+const MARKET_ORDER: readonly string[] = [...UTILITY_ORDER, ...MESSAGE_ORDER, ...AGENT_ORDER];
+const ALL_MARKET_CARDS = [...NATIVE_PLUGINS, ...PACKAGED_MARKET_PLUGINS];
+const MARKET_CARDS = [
+  ...MARKET_ORDER.flatMap((id) => ALL_MARKET_CARDS.filter((item) => item.id === id)),
+  ...ALL_MARKET_CARDS.filter((item) => !MARKET_ORDER.includes(item.id)),
+];
+
+function marketGroupRank(id: string): number {
+  if (AGENT_ORDER.includes(id)) return 2;
+  if (MESSAGE_ORDER.includes(id)) return 1;
+  return 0;
+}
+
 type PluginMarketProps = {
+  leading?: ReactNode;
   children?: ReactNode;
   searchQuery?: string;
   settings: IslandSettings;
@@ -52,10 +70,10 @@ type PluginMarketProps = {
 };
 
 /**
- * The built-in plugins as square cards, installed ones first: icon and name, the authors, a short
- * pitch and installation controls. No plugin's settings are drawn here; each card links to where they were placed.
+ * The built-in plugins as compact cards: basic features first, utility and message plugins next,
+ * and AI Agent plugins last. Within each tier, installed cards stay ahead of uninstalled ones.
  */
-export function PluginMarket({ settings, onSettingsChange, onOpenSettings, children, searchQuery = "" }: PluginMarketProps) {
+export function PluginMarket({ settings, onSettingsChange, onOpenSettings, leading, children, searchQuery = "" }: PluginMarketProps) {
   const capabilities = usePlatformCapabilities();
   const classic = useLegacySettingsUi();
   const text = useTranslation().settings.plugins;
@@ -135,7 +153,12 @@ export function PluginMarket({ settings, onSettingsChange, onOpenSettings, child
   const activeIds = new Set(Object.values(jobs).filter(isJobActive).map((job) => job.id));
   const supportedCards = MARKET_CARDS.filter(({ id }) =>
     isNativePluginId(id) ? isNativePluginSupported(id, capabilities) : isPackagedPluginSupported(id, capabilities));
-  const cards = orderMarketCards(listedMarketCards(supportedCards, isCardInstalled), isCardInstalled, activeIds, shown);
+  const listedCards = listedMarketCards(supportedCards, isCardInstalled);
+  const cards = [0, 1, 2].flatMap((rank) => {
+    const group = listedCards.filter((card) => marketGroupRank(card.id) === rank);
+    const groupIds = new Set<string>(group.map((card) => card.id));
+    return orderMarketCards(group, isCardInstalled, activeIds, shown.filter((id) => groupIds.has(id)));
+  });
   // Moving an installed card to the front must not drag the settings page back to the top.
   const sectionRef = useRef<HTMLElement>(null);
   const scrollTop = useRef(0);
@@ -173,6 +196,7 @@ export function PluginMarket({ settings, onSettingsChange, onOpenSettings, child
       </p>}
     </header>
     <ul className="plugin-market__grid">
+      {leading}
       {visibleCards.map(({ id, accent, authors }) => {
         const item = t.items[id];
         const keywords = pluginSearchKeywords(searchableFor(id, authors));
@@ -213,9 +237,9 @@ export function PluginMarket({ settings, onSettingsChange, onOpenSettings, child
           else if (isInstalled) setNativePluginInstalled(id, false);
           else install(id);
         };
-        return <PluginMarketCard classic={classic} key={id} name={item.name} description={item.description} accent={accent} authors={authors}
+        return <PluginMarketCard key={id} name={item.name} description={item.description} accent={accent}
           searchId={`plugin-card:${id}`} searchLabels={keywords}
-          icon={<NativePluginIcon id={id} classic={classic} size={44} className="plugin-card__tile" />}
+          icon={<NativePluginIcon id={id} classic={classic} size={36} className="plugin-card__tile" />}
           onOpenSettings={target && isInstalled ? () => onOpenSettings(target) : undefined}
           update={!isNative && version ? { version, onUpdate: () => updatePackage(id) } : undefined}
           installed={isInstalled} enabled={isEnabled} inDevelopment={inDevelopment} comingSoon={comingSoon}
