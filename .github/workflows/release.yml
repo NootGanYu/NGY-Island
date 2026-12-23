@@ -1,20 +1,40 @@
-name: Windows release dry run
+name: Release (Windows signed)
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: Optional HTTPS base URL for installer downloads in latest.json
+        required: false
+        type: string
 
 permissions:
-  contents: read
+  contents: write
+  checks: read
+
+concurrency:
+  group: release-windows
+  cancel-in-progress: false
 
 jobs:
-  build-unsigned:
+  release-windows:
     runs-on: windows-latest
+    timeout-minutes: 35
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/src-tauri/target
 
     steps:
+      - name: Require main branch
+        shell: bash
+        run: |
+          if [ "${{ github.ref }}" != "refs/heads/main" ]; then
+            echo "Releases must run from refs/heads/main (got ${{ github.ref }})." >&2
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
+          ref: main
 
       - uses: pnpm/action-setup@v4
         with:
@@ -37,97 +57,37 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Check frontend
-        run: pnpm check
-
-      - name: Validate version and prepare MSI configuration
-        id: version
-        shell: pwsh
-        run: |
-          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
-          $packageVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          $cargo = Get-Content src-tauri/Cargo.toml -Raw
-          $cargoVersion = [regex]::Match($cargo, '(?m)^version\s*=\s*"([^"]+)"').Groups[1].Value
-          if ($version -ne $packageVersion -or $version -ne $cargoVersion) {
-            throw "Release versions disagree (Tauri: $version, package: $packageVersion, Cargo: $cargoVersion)."
-          }
-          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") {
-            throw "The selected tag must be v$version."
-          }
-
-          $wixVersion = @'
-          import { msiVersion } from "./scripts/release/msi-version.mjs";
-          console.log(msiVersion(process.argv[2]) ?? "");
-          '@ | node --input-type=module - $version
-          if ($LASTEXITCODE -ne 0) { throw 'Could not determine MSI version.' }
-          "value=$version" >> $env:GITHUB_OUTPUT
-          "wix=$wixVersion" >> $env:GITHUB_OUTPUT
-
-      - name: Build unsigned Windows installers
+      - name: Resolve updater public key
+        id: keys
         shell: pwsh
         env:
-          MSI_VERSION: ${{ steps.version.outputs.wix }}
+          SECRET_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
         run: |
-          $config = @{ bundle = @{ createUpdaterArtifacts = $false } }
-          if ($env:MSI_VERSION) {
-            $config.bundle.windows = @{ wix = @{ version = $env:MSI_VERSION } }
+          $pubkey = "$env:SECRET_PUBKEY".Trim()
+          if (-not $pubkey) {
+            $conf = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+            $pubkey = "$($conf.plugins.updater.pubkey)".Trim()
           }
-          $configPath = Join-Path $env:RUNNER_TEMP 'fly-island-unsigned.conf.json'
-          $config | ConvertTo-Json -Depth 8 | Set-Content -Path $configPath
-          pnpm tauri build --ci --no-sign --config $configPath --bundles 'nsis,msi'
-          if ($LASTEXITCODE -ne 0) { throw 'Tauri packaging failed.' }
+          if (-not $pubkey) {
+            throw "Updater public key is missing in both secrets.TAURI_UPDATER_PUBKEY and src-tauri/tauri.conf.json."
+          }
+          "pubkey=$pubkey" >> $env:GITHUB_OUTPUT
 
-      - name: Verify and stage unsigned artifacts
+      - name: Build, sign, verify and publish Windows release
         shell: pwsh
         env:
-          APP_VERSION: ${{ steps.version.outputs.value }}
-          MSI_VERSION: ${{ steps.version.outputs.wix }}
+          GH_TOKEN: ${{ github.token }}
+          TAURI_UPDATER_PUBKEY: ${{ steps.keys.outputs.pubkey }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          BASE_URL: ${{ inputs.base_url }}
         run: |
-          $release = Join-Path $env:CARGO_TARGET_DIR 'release'
-          $app = Join-Path $release 'fly-island.exe'
-          $nsis = Join-Path $release "bundle/nsis/fly-island_${env:APP_VERSION}_x64-setup.exe"
-          $msiNames = @("fly-island_${env:APP_VERSION}_x64_en-US.msi")
-          if ($env:MSI_VERSION) { $msiNames += "fly-island_${env:MSI_VERSION}_x64_en-US.msi" }
-          $msis = @($msiNames | ForEach-Object { Join-Path $release "bundle/msi/$_" } |
-            Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
-          if ($msis.Count -ne 1) { throw "Expected one matching MSI, found $($msis.Count)." }
-
-          $paths = @($app, $nsis, $msis[0])
-          foreach ($path in $paths) {
-            $file = Get-Item -LiteralPath $path
-            if ($file.Length -eq 0) { throw "Empty artifact: $path" }
-            if ((Get-AuthenticodeSignature -LiteralPath $path).Status -ne 'NotSigned') {
-              throw "Expected an unsigned artifact: $path"
-            }
-            if (Test-Path -LiteralPath "$path.sig") { throw "Unexpected updater signature: $path.sig" }
+          if (-not $env:TAURI_SIGNING_PRIVATE_KEY) {
+            throw "Missing secret TAURI_SIGNING_PRIVATE_KEY."
           }
-
-          $staging = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'fly-island-unsigned')
-          foreach ($path in $paths) {
-            Copy-Item -LiteralPath $path -Destination $staging.FullName
+          $argsList = @("scripts/release/release.mjs")
+          if ($env:BASE_URL -and $env:BASE_URL.Trim()) {
+            $argsList += @("--base-url", $env:BASE_URL.Trim())
           }
-
-      - name: Upload unsigned artifacts for testing
-        id: unsigned
-        uses: actions/upload-artifact@v4
-        with:
-          name: fly-island-unsigned-windows-x64
-          path: ${{ runner.temp }}/fly-island-unsigned
-          if-no-files-found: error
-
-      # SignPath phase (pending Foundation approval):
-      # Export steps.unsigned.outputs.artifact-id as a build job output and submit it with
-      # signpath/github-action-submit-signing-request@v3 in a protected job with
-      # actions: read, contents: read and SIGNPATH_API_TOKEN. Configure the
-      # organization ID, project, signing policy and artifact configuration slugs.
-      # Exercise test-signing first. Release signing requires manual approval and
-      # the workflow must download the returned files into a separate directory.
-
-      # Draft release phase (pending signing integration):
-      # Verify signatures, publishers and versions on the returned artifacts.
-      # Use the existing Tauri updater key against the final NSIS and MSI bytes
-      # (tauri signer sign), then generate latest.json and SHA256SUMS.txt from
-      # those files. Enable contents: write only in the protected draft-release
-      # job. Inject the matching updater public key when building the release,
-      # with automatic updater artifact generation still disabled. Leave stable
-      # and beta manifests untouched until manual publication.
+          node @argsList
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
