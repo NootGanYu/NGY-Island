@@ -251,6 +251,7 @@ pub fn run() {
                     let bounds = clipboard_window::remember_bounds(handle);
                     // Hooks still waiting go back to the terminal rather than hit their timeout.
                     agent_approval::shutdown();
+                    system::dianguanjia_push::shutdown();
                     window_topmost::shutdown();
                     wechat_reminders::shutdown();
                     external_storage::shutdown();

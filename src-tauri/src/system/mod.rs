@@ -2,6 +2,7 @@
 //! export, folder picker, full-screen app detection, settings backups.
 
 pub(crate) mod agent_todos;
+pub(crate) mod dianguanjia_push;
 #[cfg(windows)]
 pub(crate) mod battery;
 #[cfg(not(windows))]
@@ -64,6 +65,10 @@ macro_rules! tauri_commands {
             crate::system::todo_cloud_sync::todo_sync_push,
             crate::system::todo_cloud_sync::todo_sync_mobile_access,
             crate::system::todo_cloud_sync::todo_sync_mobile_revoke_access,
+            crate::system::dianguanjia_push::dianguanjia_snapshot,
+            crate::system::dianguanjia_push::dianguanjia_set_enabled,
+            crate::system::dianguanjia_push::dianguanjia_reconnect,
+            crate::system::dianguanjia_push::dianguanjia_open_url,
             crate::system::todo_sync::read_todo_markdown,
             crate::system::todo_sync::save_todo_markdown_if_unchanged,
             crate::system::folder_dialog::pick_folder,

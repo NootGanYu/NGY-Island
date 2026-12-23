@@ -28,6 +28,7 @@ import externalStorageIcon from "../../../assets/plugins/external-storage.svg";
 import bookkeepingIcon from "../../../assets/plugins/bookkeeping.svg";
 import syncIcon from "../../../assets/plugins/sync.svg";
 import projectsIcon from "../../../assets/plugins/projects.svg";
+import dianguanjiaIcon from "../../../assets/plugins/dianguanjia.svg";
 import type { MarketPluginId } from "./catalog";
 import "./NativePluginIcon.css";
 
@@ -62,6 +63,7 @@ const APP_ICONS: Readonly<Record<MarketPluginId, string>> = {
   bookkeeping: bookkeepingIcon,
   projects: projectsIcon,
   sync: syncIcon,
+  dianguanjia: dianguanjiaIcon,
 };
 
 /** Marks that are round themselves: no square shadow behind them on the card. */

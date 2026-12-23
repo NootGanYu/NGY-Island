@@ -58,7 +58,9 @@ import { useIslandPickerOpen } from "../../lib/islandPicker";
 import { IslandGoldAlerts } from "./IslandGoldAlerts";
 import { usePluginAlerts } from "./usePluginAlerts";
 import { useClockWeather, useForecast, useRainAlert, rainAlertText } from "../../features/weather";
+import { dianguanjiaAlertText } from "../../features/dianguanjia";
 import { useExternalStorageAlerts } from "./useExternalStorageAlerts";
+import { useIslandDianguanjia } from "./useIslandDianguanjia";
 import { TODO_DATE_PICKER_EXPANDED_ISLAND_HEIGHT } from "./layout";
 // Must stay the last import: IslandApp.css overrides the feature styles above.
 import "./IslandApp.css";
@@ -87,6 +89,7 @@ export function IslandApp() {
   // Quiet while a full-screen app (usually a game) is in front, if game mode asks for it.
   const game = useGameMode(settings, { mode, isTucked, tuckSource: navigation.tuckSource, collapseIsland, tuckForGame: navigation.tuckForGame, revealIsland });
   const notices = useIslandNotices(settings, { mode, isTucked, quiet: game.quiet });
+  const dianguanjia = useIslandDianguanjia({ settings, mode, isTucked, quiet: game.quiet, openIslandPage });
   useIdleUpdateInstall(mode === "collapsed", game.quiet);
   const { qqNotifications, wechatReminders, qqMail, telegram, preview: realPreview, hasMessagePreview, hasUnseenMessages, markMessagesSeen } = notices;
   // The output level shows only on the visible collapsed island (its waveform).
@@ -149,7 +152,9 @@ export function IslandApp() {
   usePluginAlerts(features, openIslandPage, collapseIsland, game.quiet);
   useExternalStorageAlerts(features, game.quiet, mode, page, openIslandPage);
   const collapsed = mode === "collapsed" && !isTucked;
-  const previewAllowed = !game.quiet && !hasMessagePreview && !quotaAlert && !batteryAlert && !rainAlert;
+  const dgjAlert = !hasMessagePreview && !quotaAlert && !batteryAlert && !rainAlert ? dianguanjia.alert : null;
+  const hasAnyPreview = hasMessagePreview || Boolean(dgjAlert);
+  const previewAllowed = !game.quiet && !hasAnyPreview && !quotaAlert && !batteryAlert && !rainAlert;
   const lyricsPreview = previewAllowed && navigation.previewMode === "lyrics" && settings.musicEnabled;
   const todoIconPreview = previewAllowed && navigation.previewMode === "todoIcon";
   const widthPreview = previewAllowed ? previewCollapsedWidth(navigation.previewRequest, settings) : undefined;
@@ -172,7 +177,7 @@ export function IslandApp() {
         activeIds: settings.todoEnabled ? activeTodoIds : [], timers: settings.todoEnabled ? timers : [],
         // The extra is the source icon and the spacing round the sender's dot, or the code's button.
         notice: collapsed && preview ? { text: collapsedMessageText(preview, t.messages), extraWidth: preview.otpCode ? 140 : 30 } : null,
-        alertText: quotaAlert ? quotaAlertText(quotaAlert, t.agent.quota) : batteryAlert ? t.deviceBattery.lowAlert(batteryAlert.name, batteryAlert.percent) : rainAlert ? rainAlertText(rainAlert, t.forecast, t.settings.plugins.clockWeather.conditions) : null },
+        alertText: quotaAlert ? quotaAlertText(quotaAlert, t.agent.quota) : batteryAlert ? t.deviceBattery.lowAlert(batteryAlert.name, batteryAlert.percent) : rainAlert ? rainAlertText(rainAlert, t.forecast, t.settings.plugins.clockWeather.conditions) : dgjAlert ? dianguanjiaAlertText(dgjAlert, t.dianguanjia.preview.sourceTag) : null },
     );
   const collapsedCover = collapsedItem === "lyrics" ? cover : null;
   const notice = useMessageNotice(preview, settings, { mode, isTucked, quiet: game.quiet, collapsedIslandWidth: collapsedWidthTarget });
@@ -180,12 +185,9 @@ export function IslandApp() {
   const widthMotion = useCollapsedWidthMotion(notice.size?.width ?? collapsedWidthTarget, collapsed, liveWidth);
   const collapsedIslandWidth = widthMotion.width;
   const nativeHoverRef = useIslandTucking({
-    settings,
-    navigation,
-    hasMessagePreview, onHoverEnter: markMessagesSeen,
+    settings, navigation, hasMessagePreview: hasAnyPreview, onHoverEnter: markMessagesSeen,
     activity: { agentVisualState, activeAgentSessionCount, collapsedItem, songPlaying: musicHoldsIsland, activeTodoId, timer, hasUnseenMessages },
-    gameHolds: game.quiet || game.tuck,
-    browserOnIslandMonitor: game.browserOnIslandMonitor,
+    gameHolds: game.quiet || game.tuck, browserOnIslandMonitor: game.browserOnIslandMonitor,
   });
   const { alertedSession, approvals: agentApprovals, agentCardHeight } = useIslandAgentAlerts({
     sessions: agentSessions,
@@ -257,13 +259,10 @@ export function IslandApp() {
   });
 
   const tuckedHover = useIslandHover({
-    settings,
-    navigation,
-    quiet: game.quiet,
-    browserOnIslandMonitor: game.browserOnIslandMonitor,
-    hasMessagePreview,
-    hasAlert: Boolean(quotaAlert || batteryAlert || rainAlert),
-    namesAgent: settings.showCollapsedText && collapsedItem === "agent" && !quotaAlert && !batteryAlert,
+    settings, navigation, quiet: game.quiet, browserOnIslandMonitor: game.browserOnIslandMonitor,
+    hasMessagePreview: hasAnyPreview,
+    hasAlert: Boolean(quotaAlert || batteryAlert || rainAlert || dgjAlert),
+    namesAgent: settings.showCollapsedText && collapsedItem === "agent" && !quotaAlert && !batteryAlert && !dgjAlert,
     openEnabledPage,
   });
 
@@ -343,21 +342,11 @@ export function IslandApp() {
         agentStatusLabel={agentStatusLabel}
         features={features}
         shelfCount={settings.shelfEnabled && settings.shelfShowCount ? fileShelf.items.length : null}
-        quotaAlert={quotaAlert}
-        batteryAlert={batteryAlert}
-        rainAlert={rainAlert}
-        onOpenPage={openEnabledPage}
-        onWindowDragStart={startIslandDrag}
-        onCollapse={collapseIsland}
-        onResetPosition={resetIslandPosition}
-        minimizesToTray={settings.minimizeAction === "tray"}
-        onMinimize={settings.minimizeAction === "tray" ? minimizeIsland : minimizeToEdge}
-        onOpenTranslator={settings.translationEnabled ? openTranslator : null}
-        onOpenSettings={openSettings}
-        onContextTuck={minimizeToEdge}
-        onReveal={tuckedHover.hoverTucked}
-        clickTuckedToOpen={game.browserOnIslandMonitor && settings.browserAutoTuckClickToOpen}
-        onClickTucked={tuckedHover.clickTucked}
+        quotaAlert={quotaAlert} batteryAlert={batteryAlert} rainAlert={rainAlert} dianguanjia={dianguanjia}
+        onOpenPage={openEnabledPage} onWindowDragStart={startIslandDrag} onCollapse={collapseIsland} onResetPosition={resetIslandPosition}
+        minimizesToTray={settings.minimizeAction === "tray"} onMinimize={settings.minimizeAction === "tray" ? minimizeIsland : minimizeToEdge}
+        onOpenTranslator={settings.translationEnabled ? openTranslator : null} onOpenSettings={openSettings} onContextTuck={minimizeToEdge}
+        onReveal={tuckedHover.hoverTucked} clickTuckedToOpen={game.browserOnIslandMonitor && settings.browserAutoTuckClickToOpen} onClickTucked={tuckedHover.clickTucked}
         onPageChange={(target) => target === "clipboard" && settings.clipboardDetached ? openEnabledPage(target) : setPage(target)}
       >
         {features.goldPrice && <IslandGoldAlerts quiet={game.quiet} expanded={mode === "expanded"}
@@ -392,6 +381,7 @@ export function IslandApp() {
           fileShelf={fileShelf}
           isShelfDropping={isShelfDropping}
           notebookProps={notebookProps}
+          dianguanjia={dianguanjia}
           forecast={forecast}
         />
       </IslandShell>

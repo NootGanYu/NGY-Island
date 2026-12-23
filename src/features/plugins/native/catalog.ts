@@ -3,7 +3,7 @@
 
 import marketPackageIds from "../../../../plugins/market-packages.json" with { type: "json" };
 
-export type NativePluginId = "dingtalk" | "feishu" | "wecom" | "telegram" | "cursor" | "kimiCode" | "codebuddy" | "antigravity" | "zcode" | "hermes" | "clockWeather" | "calendarMarks" | "battery" | "centeredClock" | "relay" | "appleMusicLyrics" | "screenshot" | "offWorkCountdown" | "goldPrice" | "window-topmost" | "externalStorage" | "bookkeeping" | "projects" | "sync";
+export type NativePluginId = "dingtalk" | "feishu" | "wecom" | "telegram" | "cursor" | "kimiCode" | "codebuddy" | "antigravity" | "zcode" | "hermes" | "clockWeather" | "calendarMarks" | "battery" | "centeredClock" | "relay" | "appleMusicLyrics" | "screenshot" | "offWorkCountdown" | "goldPrice" | "window-topmost" | "externalStorage" | "bookkeeping" | "projects" | "sync" | "dianguanjia";
 
 /** Where an installed plugin shows up: the Messages page, the Agent page or the collapsed island. */
 export type NativePluginKind = "messages" | "agent" | "island";
@@ -76,6 +76,7 @@ export const NATIVE_PLUGINS: readonly NativePlugin[] = [
   { id: "bookkeeping", kind: "island", accent: "#2ca66d", authors: OWN, settings: { placement: "standalone" } },
   { id: "sync", kind: "island", accent: "#379df6", authors: OWN, settings: { placement: "standalone" } },
   { id: "projects", kind: "island", accent: "#6b7cf5", authors: OWN, settings: { placement: "standalone" } },
+  { id: "dianguanjia", kind: "island", accent: "#f59e0b", authors: [{ name: "NootGanYu", url: "https://github.com/NootGanYu" }], settings: { placement: "standalone" } },
 ];
 
 export const PACKAGED_MARKET_PLUGINS = [

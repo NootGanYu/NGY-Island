@@ -36,6 +36,7 @@ type IslandHeaderProps = {
   qqNotificationCount: number;
   wechatPending: boolean;
   telegramPending?: boolean;
+  dianguanjiaUnreadCount?: number;
   /** The first switched-on office client (DingTalk, Feishu, WeCom) with a new reminder. */
   officePending: OfficeSource | null;
   onPageChange: (page: IslandPage) => void;
@@ -109,6 +110,7 @@ export function IslandHeader({
   qqNotificationCount,
   wechatPending,
   telegramPending,
+  dianguanjiaUnreadCount = 0,
   officePending,
   onPageChange,
   onCollapse,
@@ -143,6 +145,7 @@ export function IslandHeader({
   const attention = (dot: PageDot): PageAttention | undefined => {
     if (dot === "todo" && updatePending) return "update";
     if (dot === "qq" && (qqNotificationCount > 0 || wechatPending || telegramPending || officePending)) return "messages";
+    if (dot === "dianguanjia" && dianguanjiaUnreadCount > 0) return "messages";
     if (pluginPages.some((plugin) => plugin.page === dot && plugin.attention)) return "plugin";
   };
   const renderDot = (dot: PageDot, cell = false) => {

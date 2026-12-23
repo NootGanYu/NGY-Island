@@ -1,0 +1,42 @@
+.dgj-collapsed {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  max-width: 112px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, rgba(217, 119, 6, 0.14) calc(var(--is-light) * 100%), rgba(245, 158, 11, 0.16));
+  color: color-mix(in srgb, #b45309 calc(var(--is-light) * 100%), #fbbf24);
+  font-family: var(--island-font-family);
+  font-size: var(--island-text-size-secondary);
+  font-weight: var(--island-text-weight-secondary);
+  line-height: var(--island-text-line-height);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.dgj-collapsed--danger {
+  background: color-mix(in srgb, rgba(220, 38, 38, 0.14) calc(var(--is-light) * 100%), rgba(255, 92, 108, 0.18));
+  color: color-mix(in srgb, var(--color-danger) calc(var(--is-light) * 100%), #ff8a95);
+}
+
+.dgj-collapsed:hover {
+  filter: brightness(1.08);
+}
+
+.dgj-collapsed:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.dgj-collapsed__icon {
+  flex-shrink: 0;
+}
+
+.dgj-collapsed__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

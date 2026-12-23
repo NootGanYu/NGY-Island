@@ -3,6 +3,7 @@
 pub mod auth;
 pub mod config;
 pub mod db;
+pub mod dianguanjia;
 pub mod error;
 pub mod handlers;
 pub mod mobile;
@@ -16,8 +17,9 @@ use axum::Router;
 use tokio::sync::Semaphore;
 
 use auth::PasswordService;
-use config::{Config, MobileConfig};
+use config::{Config, DianguanjiaConfig, MobileConfig};
 use db::Db;
+use dianguanjia::hub::DianguanjiaHub;
 use error::ApiError;
 use mobile::MobileRateLimiter;
 
@@ -34,6 +36,8 @@ pub struct AppState {
     pub dummy_hash: String,
     pub mobile: MobileConfig,
     pub mobile_limiter: Arc<MobileRateLimiter>,
+    pub dianguanjia: DianguanjiaConfig,
+    pub dianguanjia_hub: Arc<DianguanjiaHub>,
 }
 
 impl AppState {
@@ -50,6 +54,8 @@ impl AppState {
             dummy_hash,
             mobile: config.mobile.clone(),
             mobile_limiter: Arc::new(MobileRateLimiter::new()),
+            dianguanjia: config.dianguanjia.clone(),
+            dianguanjia_hub: Arc::new(DianguanjiaHub::new()),
         })
     }
 }
@@ -69,6 +75,8 @@ pub fn build_app(config: &Config) -> Result<Router, ApiError> {
         .merge(mobile::desktop_routes())
         .merge(mobile::public_routes())
         .merge(mobile::authed_routes())
+        .merge(dianguanjia::internal_routes())
+        .merge(dianguanjia::desktop_routes())
         .fallback(handlers::not_found)
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .layer(middleware::from_fn(handlers::no_store))

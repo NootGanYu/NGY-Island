@@ -33,8 +33,17 @@ export async function checkMusicWaveform({ mount, click, settle, check, setMedia
   await act(async () => toggle!.click());
   check(switchForWaveform()?.checked, "无播放会话时可直接切换并保存波形设置");
   await act(async () => switchByTitle("启用音乐控制")!.click());
-  check(!switchForWaveform(), "关闭音乐模块时隐藏波形设置");
-  await act(async () => switchByTitle("启用音乐控制")!.click());
+  check(!switchForWaveform() && !document.querySelector(".settings-sidebar__item[data-category='music']"),
+    "关闭音乐模块时隐藏波形设置");
+  // Disabled base modules leave the sidebar, so re-enable Music from Plugins.
+  await click(".settings-sidebar__item[data-category='plugins']");
+  await act(async () => {
+    const musicCard = [...document.querySelectorAll<HTMLElement>(".plugin-card")]
+      .find((card) => card.querySelector("h3")?.textContent === "音乐");
+    (musicCard?.querySelector<HTMLElement>("[role='switch']")
+      ?? musicCard?.querySelector<HTMLElement>(".plugin-card__action"))!.click();
+  });
+  await click(".settings-sidebar__item[data-category='music']");
   check(switchForWaveform()?.checked, "重新开启音乐模块时恢复波形设置及已保存状态");
   await setPlayback("paused");
   check(switchForWaveform()?.checked, "暂停时波形设置保持可见");

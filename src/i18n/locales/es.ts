@@ -1,5 +1,6 @@
 import * as goldPrice from "../sections/goldPrice.ts";
 import * as bookkeeping from "../sections/bookkeeping.ts";
+import * as dianguanjia from "../sections/dianguanjia.ts";
 import * as projects from "../sections/projects.ts";
 import { es as screenshotScroll } from "../sections/screenshotScroll.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
@@ -297,6 +298,7 @@ const es: Translations = {
       goldPrice: "Oro",
       bookkeeping: "Contabilidad",
       projects: "Proyectos",
+      dianguanjia: "Dianguanjia",
       history: "Historial de notificaciones",
       forecast: "Clima",
     },
@@ -963,6 +965,7 @@ const es: Translations = {
   externalStorage: externalStorage.es,
   goldPrice: goldPrice.es,
   bookkeeping: bookkeeping.es,
+  dianguanjia: dianguanjia.es,
   projects: projects.es,
   offWorkCountdown: {
     title: "Aguanta ahí, fuera del trabajo",
@@ -1554,6 +1557,7 @@ const es: Translations = {
           bookkeeping: { name: "Contabilidad", description: "Registra gastos e ingresos rápidamente en la isla, consulta el gasto de hoy en la barra contraída y gestiona registros, categorías y resúmenes mensuales en Ajustes." },
           sync: { name: "Sincronización entre dispositivos", description: "Recupera el estado de los complementos, tareas, proyectos, cuentas y preferencias con la misma cuenta." },
           projects: { name: "Proyectos", description: "Gestiona las tareas de cada proyecto en la isla con estados Por hacer, En curso, Verificar y Hecho, y administra o exporta/importa los datos en Ajustes." },
+          dianguanjia: { name: "Dianguanjia", description: "Suscríbete en vivo por SSE al estado y alertas de Dianguanjia, con resumen en la barra contraída y pestaña dedicada." },
           offWorkCountdown: {
             name: "Cuenta regresiva fuera del trabajo",
             description: "Consulta la cuenta atrás para faltar al trabajo, fin de semana, día de pago y festivos en la isla, con días laborables y salario configurables.",
@@ -1942,6 +1946,7 @@ const es: Translations = {
             offWorkCountdown: "Cuenta atrás de la jornada",
             goldPrice: "Oro",
             bookkeeping: "Gasto de hoy",
+            dianguanjia: "Dianguanjia",
           },
           textSample: "Tarea de muestra",
           moveLabel: (name) => `Mover "${name}": arrastre o presione las teclas de flecha izquierda y derecha; la flecha hacia abajo lo saca de la isla`,

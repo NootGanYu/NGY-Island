@@ -36,6 +36,7 @@ import { isPageEnabled, isPluginPage, pluginIdOfPage } from "./features";
 import type { useIslandAgentAlerts } from "./useIslandAgentAlerts";
 import type { useIslandFeatures } from "./useIslandFeatures";
 import type { useIslandNavigation } from "./useIslandNavigation";
+import type { IslandDianguanjia } from "./useIslandDianguanjia";
 import type { useMessageView } from "./useMessageView";
 
 const DeviceDashboard = lazy(() => import("../../features/device-battery/DeviceDashboard").then(({ DeviceDashboard }) => ({ default: DeviceDashboard })));
@@ -45,6 +46,7 @@ const ExternalStorageIslandPanel = lazy(() => import("../../features/external-st
 const OffWorkCountdownPanel = lazy(() => import("../../features/off-work-countdown/OffWorkCountdownPanel").then(({ OffWorkCountdownPanel }) => ({ default: OffWorkCountdownPanel })));
 const BookkeepingPanel = lazy(() => import("../../features/bookkeeping/BookkeepingPanel").then(({ BookkeepingPanel }) => ({ default: BookkeepingPanel })));
 const ProjectsPanel = lazy(() => import("../../features/projects/ProjectsPanel").then(({ ProjectsPanel }) => ({ default: ProjectsPanel })));
+const DianguanjiaPage = lazy(() => import("../../features/dianguanjia/DianguanjiaPage").then(({ DianguanjiaPage }) => ({ default: DianguanjiaPage })));
 const PluginPanel = lazy(() => import("../../features/plugins/PluginPanel").then(({ PluginPanel }) => ({ default: PluginPanel })));
 
 type MessageView = ReturnType<typeof useMessageView>;
@@ -84,6 +86,7 @@ type IslandPagesProps = {
   fileShelf: ReturnType<typeof useFileShelf>;
   isShelfDropping: boolean;
   notebookProps: ReturnType<typeof useTodos>["notebookProps"];
+  dianguanjia?: IslandDianguanjia;
   /** The 15-day outlook for the weather page, or null before the first answer. */
   forecast?: WeatherForecast | null;
 };
@@ -120,6 +123,7 @@ export function IslandPages({
   fileShelf,
   isShelfDropping,
   notebookProps,
+  dianguanjia,
   forecast = null,
 }: IslandPagesProps): ReactNode {
   const {
@@ -213,6 +217,14 @@ export function IslandPages({
       {page === "offWorkCountdown" && <OffWorkCountdownPanel isOpen={mode === "expanded"} />}
       {page === "bookkeeping" && features.bookkeeping && <BookkeepingPanel isOpen={mode === "expanded"} />}
       {page === "projects" && features.projects && <ProjectsPanel isOpen={mode === "expanded"} />}
+      {page === "dianguanjia" && features.dianguanjia && dianguanjia && (
+        <DianguanjiaPage
+          controller={dianguanjia.controller}
+          subTab={dianguanjia.subTab}
+          onSubTabChange={dianguanjia.setSubTab}
+          onOpenSyncSettings={() => void openSettingsWindow("plugin:sync")}
+        />
+      )}
       {page === "todo" && (
         <TodoNotebook
           {...notebookProps}

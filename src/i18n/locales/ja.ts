@@ -1,5 +1,6 @@
 import * as goldPrice from "../sections/goldPrice.ts";
 import * as bookkeeping from "../sections/bookkeeping.ts";
+import * as dianguanjia from "../sections/dianguanjia.ts";
 import * as projects from "../sections/projects.ts";
 import { ja as screenshotScroll } from "../sections/screenshotScroll.ts";
 import * as externalStorage from "../sections/externalStorage.ts";
@@ -297,6 +298,7 @@ const ja: Translations = {
       goldPrice: "金価格",
       bookkeeping: "家計簿",
       projects: "プロジェクト",
+      dianguanjia: "店管家",
       history: "通知履歴",
       forecast: "天気",
     },
@@ -963,6 +965,7 @@ const ja: Translations = {
   externalStorage: externalStorage.ja,
   goldPrice: goldPrice.ja,
   bookkeeping: bookkeeping.ja,
+  dianguanjia: dianguanjia.ja,
   projects: projects.ja,
   offWorkCountdown: {
     title: "ちょっと待ってください、仕事はお休みしてください",
@@ -1554,6 +1557,7 @@ const ja: Translations = {
           bookkeeping: { name: "家計簿", description: "展開アイランドで日々の収支をすばやく記録し、折りたたみアイランドで今日の支出を確認。設定画面で記録・カテゴリ・月次集計を管理できます。" },
           sync: { name: "デバイス間同期", description: "同じアカウントでプラグインの状態、タスク、プロジェクト、家計簿、設定を復元します。" },
           projects: { name: "プロジェクト", description: "展開アイランドでプロジェクトごとの項目を未着手・進行中・検証・完了の状態で管理し、設定画面で一括管理やデータの入出力ができます。" },
+          dianguanjia: { name: "店管家", description: "SSE で店管家の状態スナップショットと通知をリアルタイム購読し、折りたたみ要約と専用タブで表示します。" },
           offWorkCountdown: {
             name: "オフワークカウントダウン",
             description: "設定可能な勤務日と給与を使用して、島の休日、週末、給料日、休日へのカウントダウンを確認します。",
@@ -1942,6 +1946,7 @@ const ja: Translations = {
             offWorkCountdown: "退勤までのカウントダウン",
             goldPrice: "金価格",
             bookkeeping: "今日の支出",
+            dianguanjia: "店管家",
           },
           textSample: "サンプルタスク",
           moveLabel: (name) => `「${name}」を移動: ドラッグするか、左右の矢印キーを押します。下矢印を押すと島から外れます`,

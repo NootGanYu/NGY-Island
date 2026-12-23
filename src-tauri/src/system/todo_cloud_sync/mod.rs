@@ -6,9 +6,11 @@ mod mobile;
 mod session;
 
 use serde::Serialize;
+use tauri::AppHandle;
 
 use mobile::MobileAccessStatus;
-use session::{SessionInfo, StoredSession};
+pub(crate) use session::StoredSession;
+use session::SessionInfo;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -27,6 +29,14 @@ pub struct TodoSyncPushResult {
     pub updated_at: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub data: Option<serde_json::Value>,
+}
+
+pub(crate) async fn load_current_session(interactive: bool) -> Result<Option<StoredSession>, String> {
+    load_session(interactive).await
+}
+
+pub(crate) async fn invalidate_session(expired: StoredSession) {
+    clear_invalid_session(expired).await;
 }
 
 async fn load_session(interactive: bool) -> Result<Option<StoredSession>, String> {
@@ -60,6 +70,7 @@ pub async fn todo_sync_status(interactive: Option<bool>) -> Result<Option<Sessio
 
 #[tauri::command]
 pub async fn todo_sync_register(
+    app: AppHandle,
     server_url: String,
     email: String,
     password: String,
@@ -76,11 +87,13 @@ pub async fn todo_sync_register(
     };
     let info = session.info();
     store_session(session).await?;
+    super::dianguanjia_push::on_session_changed(&app);
     Ok(info)
 }
 
 #[tauri::command]
 pub async fn todo_sync_login(
+    app: AppHandle,
     server_url: String,
     email: String,
     password: String,
@@ -96,15 +109,17 @@ pub async fn todo_sync_login(
     };
     let info = session.info();
     store_session(session).await?;
+    super::dianguanjia_push::on_session_changed(&app);
     Ok(info)
 }
 
 #[tauri::command]
-pub async fn todo_sync_logout() -> Result<(), String> {
+pub async fn todo_sync_logout(app: AppHandle) -> Result<(), String> {
     // Drop local credentials first so logout still works offline and in-flight sync stops.
     let session = tauri::async_runtime::spawn_blocking(session::logout)
         .await
         .map_err(|_| "todo-sync:storage".to_string())??;
+    super::dianguanjia_push::on_session_changed(&app);
     if let Some(session) = session {
         if let Ok(http) = client::http_client() {
             tauri::async_runtime::spawn(async move {

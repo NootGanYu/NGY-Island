@@ -8,6 +8,24 @@
 
 macOS 双端适配（2026-12-16）：新增 `get_platform_capabilities()`，返回 camelCase 能力清单（`os`、`arch` 及 B/C 档布尔能力位）；Windows 全部为 true，macOS 仅 A 档与跨平台插件能力为 true，`clipboard_auto_paste_authorized` 按当前辅助功能授权实时返回。新增只读 `get_clipboard_accessibility_status()` 与 `open_clipboard_accessibility_settings()`（非 macOS 分别返回 true 与成功空操作，查询不触发系统权限弹窗）。新增 `uninstall_agent_status_hooks()`，只移除 Claude Code / Codex 配置中的 `ngy-island-agent-` 受管钩子与受管脚本。macOS 钩子脚本为 `ngy-island-agent-{running,status,session,approval}.sh`，Windows 保持原 `.cmd` / `.ps1`。`get_default_todo_save_directory()` 在 macOS 返回应用数据目录下的 `markdown/`（避免 `~/Documents` TCC 提示），Windows 保持 `~/Documents/ngy-island`；前端拒绝相对路径或含 `..` 的保存目录并显示 `invalidPath` 提示。macOS 快捷键显示使用平台符号，存储格式与 `fly-island-*` 键不变。
 
+## 店管家推送插件
+
+内置原生插件 `dianguanjia`（双端可用，独立设置页 `plugin:dianguanjia`），复用跨设备同步的统一邮箱会话与 `serverUrl`（与同步开关解耦），详细协议见 [docs/dianguanjia-push.md](../dianguanjia-push.md)。
+
+- **Tauri 命令**（Rust `src-tauri/src/system/dianguanjia_push/`，前端 `src/features/dianguanjia/api.ts`）：
+  - `dianguanjia_snapshot()` → 返回当前连接状态、游标、状态面板快照与未解决提醒列表（不含令牌）
+  - `dianguanjia_set_enabled({ enabled })` → 启停单飞 SSE 后台任务（停用或未登录时零请求、零定时器）
+  - `dianguanjia_reconnect()` → 立即重连并按 `since=cursor` 补拉或 `reset` 重拉
+  - `dianguanjia_open_url({ url })` → 严格校验无内嵌凭据的 `https://` 链接后调用系统浏览器打开
+- **Tauri 事件**：`dianguanjia-state-changed`（载荷携带 `enabled`、`status`、`email`、`serverUrl`、`cursor`、`panel`、`events`、`isLive`、`liveEvent?`，不含令牌）。
+- **本机 `localStorage` key**（不参与跨设备同步）：
+  - `fly-island-dianguanjia-settings`：`{ notifyFilter: "all" | "important" }`（缺省 `"all"`）
+  - `fly-island-dianguanjia-read-ids`：本机已读 `eventId` 数组（上限 500，按旧淘汰）
+- **布局与页签契约**：`collapsedLayout` / `collapsedHidden` 新增槽位 `dianguanjia`；`pageOrder` / `pageDrawer` 新增原生页签 `dianguanjia`（顶栏带未读红点，严禁写入「消息」页 `qq` 的未读或来源列表）。
+- **服务端 HTTP / SSE 契约**（`sync-server/src/dianguanjia/`）：
+  - 内网推送（Bearer `<NGY_SYNC_DGJ_PUSH_TOKEN>`，Nginx 对 `/ngy-sync/internal/` 返回 `403`）：`POST /internal/dianguanjia/v1/events`（32 KiB，幂等 `201 accepted` / `200 duplicate`）、`POST /internal/dianguanjia/v1/events/resolve`、`PUT /internal/dianguanjia/v1/panel`（64 KiB，全量替换）。
+  - 公网订阅（Bearer 统一邮箱会话令牌，受 `NGY_SYNC_DGJ_ALLOWED_EMAILS` fail-closed 白名单限制）：`GET /api/v1/dianguanjia/snapshot`、`GET /api/v1/dianguanjia/stream?since=<cursor>`（`ready`/`panel`/`event`/`resolve`/25s `heartbeat`/`reset`，全响应 `Cache-Control: no-store`）。
+
 ## 跨设备同步插件
 
 内置插件 `sync` 的设置页为 `plugin:sync`。新登录同步待办、笔记、计划待办、归档、项目、记账、插件开关与白名单配置。旧用户主动扩展范围。剪贴板历史、消息正文、授权、凭据及设备路径留在本机。详细设计与数据模型见 [docs/todo-sync.md](../todo-sync.md)。
