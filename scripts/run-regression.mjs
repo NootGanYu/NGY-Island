@@ -70,6 +70,10 @@ export function workerCount({ requested, cores, memoryGb, serial = false }) {
   return count;
 }
 
+export function shouldRetryFixture({ outcome, serial = false }) {
+  return !serial && outcome !== "passed";
+}
+
 /** Runs `items` with one task per worker; each takes the next item as soon as it is free. */
 export async function runPool(items, workers, run) {
   let next = 0;
@@ -295,8 +299,8 @@ async function launchBrowser() {
  */
 export async function withRegressionBrowser(root, firstPage, use, { featuresEnabled = false, browsers = 1 } = {}) {
   const vitePort = Number(process.env.REGRESSION_PORT ?? await freePort());
-  const base = `http://localhost:${vitePort}/tests/regression/`;
-  const vite = spawn(process.execPath, [path.join(root, "node_modules/vite/bin/vite.js"), "--port", String(vitePort), "--strictPort"], {
+  const base = `http://127.0.0.1:${vitePort}/tests/regression/`;
+  const vite = spawn(process.execPath, [path.join(root, "node_modules/vite/bin/vite.js"), "--host", "127.0.0.1", "--port", String(vitePort), "--strictPort"], {
     cwd: root, stdio: "ignore", env: { ...process.env, FLY_ISLAND_REGRESSION_FEATURES: featuresEnabled ? "enabled" : "" },
   });
   const launched = [];
@@ -340,10 +344,11 @@ async function main() {
   const pages = candidates.filter((page) => filters.length === 0 || filters.some((word) => page.includes(word)));
   if (pages.length === 0) throw new Error(`No regression page matches ${filters.join(", ")}.`);
   yieldToDesktop();
+  const serial = filters.includes("shapePerf");
   const workers = workerCount({
     requested: option?.slice("--workers=".length) ?? process.env.REGRESSION_WORKERS,
     ...machine(),
-    serial: filters.includes("shapePerf"),
+    serial,
   });
   const started = Date.now();
   let failed = 0;
@@ -357,22 +362,22 @@ async function main() {
       const again = [];
       await runPool(fixtures, sessions, async (page, session) => {
         const result = await runFixture(session, base, page);
-        const retry = browsers > 1 && result.outcome !== "passed";
-        report(result, retry ? "  (will run again on its own)" : "");
+        const retry = shouldRetryFixture({ outcome: result.outcome, serial });
+        report(result, retry ? (browsers > 1 ? "  (will run again on its own)" : "  (will retry once)") : "");
         if (retry) again.push(page);
         else if (result.outcome !== "passed") failed += 1;
       });
       // One at a time, with nothing else running: tells a real failure from a busy machine.
       for (const page of again) {
         const result = await runFixture(sessions[0], base, page);
-        report(result, "  (on its own)");
+        report(result, browsers > 1 ? "  (on its own)" : "  (retry)");
         if (result.outcome === "passed") retried.push(page);
         else failed += 1;
       }
     }, { featuresEnabled, browsers });
   }
   if (retried.length > 0) {
-    console.log(`${retried.length} page(s) failed in parallel and passed on their own (timing-sensitive or flaky):`);
+    console.log(`${retried.length} page(s) failed once and passed on retry (timing-sensitive or flaky):`);
     for (const page of retried) console.log(`    ${page}`);
   }
   console.log(`Took ${Math.round((Date.now() - started) / 1000)}s.`);

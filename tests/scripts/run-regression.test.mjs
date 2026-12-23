@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { PAGES, pageOutcome, passedChecks, runPool, workerCount } from "../../scripts/run-regression.mjs";
+import { PAGES, pageOutcome, passedChecks, runPool, shouldRetryFixture, workerCount } from "../../scripts/run-regression.mjs";
 
 test("each way a regression page reports its result is understood", () => {
   assert.equal(pageOutcome({ testResult: "passed" }), "passed");
@@ -54,6 +54,13 @@ test("the pool runs every item once, never more at a time than it has workers", 
   });
   assert.equal(most, 2);
   assert.deepEqual(results, [60, 10, 12, 14, 16]);
+});
+
+test("failed fixtures retry once outside serial performance runs", () => {
+  assert.equal(shouldRetryFixture({ outcome: "failed" }), true);
+  assert.equal(shouldRetryFixture({ outcome: "timeout" }), true);
+  assert.equal(shouldRetryFixture({ outcome: "passed" }), false);
+  assert.equal(shouldRetryFixture({ outcome: "failed", serial: true }), false);
 });
 
 test("each run gets free ports of its own", async () => {
