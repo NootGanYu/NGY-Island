@@ -4,6 +4,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { PAGES, pageOutcome, passedChecks, runPool, shouldRetryFixture, workerCount } from "../../scripts/run-regression.mjs";
+import { parseShard, selectShardPages } from "../../scripts/regression-shard.mjs";
 
 test("each way a regression page reports its result is understood", () => {
   assert.equal(pageOutcome({ testResult: "passed" }), "passed");
@@ -61,6 +62,14 @@ test("failed fixtures retry once outside serial performance runs", () => {
   assert.equal(shouldRetryFixture({ outcome: "timeout" }), true);
   assert.equal(shouldRetryFixture({ outcome: "passed" }), false);
   assert.equal(shouldRetryFixture({ outcome: "failed", serial: true }), false);
+});
+
+test("shards partition pages completely without overlap and reject bad specs", () => {
+  const sample = ["a", "b", "c", "d", "e", "f", "g"];
+  const parts = [1, 2, 3].map((index) => selectShardPages(sample, parseShard(`${index}/3`)));
+  assert.deepEqual(parts, [["a", "d", "g"], ["b", "e"], ["c", "f"]]);
+  assert.deepEqual(parts.flat().sort(), [...sample].sort());
+  for (const bad of ["0/3", "4/3", "1/0", "1", "a/b"]) assert.throws(() => parseShard(bad), /--shard/);
 });
 
 test("each run gets free ports of its own", async () => {

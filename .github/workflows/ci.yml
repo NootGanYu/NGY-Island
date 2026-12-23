@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 # Pull requests only need their newest push checked. Every commit on main gets its own run that
 # is never cancelled, so a failure is pinned to the commit that caused it.
@@ -12,7 +13,193 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  check-platform:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      frontend: ${{ steps.filter.outputs.frontend }}
+      native: ${{ steps.filter.outputs.native }}
+      sync_server: ${{ steps.filter.outputs.sync_server }}
+      wechat_mini: ${{ steps.filter.outputs.wechat_mini }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Classify changed paths
+        id: filter
+        shell: bash
+        run: |
+          set -euo pipefail
+          frontend=false
+          native=false
+          sync_server=false
+          wechat_mini=false
+          all=false
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            all=true
+          else
+            if [ "${{ github.event_name }}" = "pull_request" ]; then
+              base="${{ github.event.pull_request.base.sha }}"
+              head="${{ github.event.pull_request.head.sha }}"
+            else
+              base="${{ github.event.before }}"
+              head="${{ github.sha }}"
+            fi
+
+            if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+              all=true
+            else
+              mapfile -t files < <(git diff --name-only "$base" "$head")
+              for file in "${files[@]}"; do
+                case "$file" in
+                  docs/*|*.md|LICENSE|.gitignore|.gitattributes)
+                    ;;
+                  wechat-mini/*)
+                    wechat_mini=true
+                    ;;
+                  sync-server/*)
+                    sync_server=true
+                    ;;
+                  src-tauri/*|plugins/*)
+                    native=true
+                    ;;
+                  src/*|tests/unit/*|tests/regression/*|tests/scripts/*|scripts/*|web-demo/*|index.html|release-features.json)
+                    frontend=true
+                    ;;
+                  .github/workflows/ci.yml|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|rust-toolchain.toml|tsconfig*.json|eslint.config.js|vite.config.ts)
+                    all=true
+                    ;;
+                  *)
+                    # Fail closed on unrecognized paths so new top-level code never skips CI.
+                    all=true
+                    ;;
+                esac
+              done
+            fi
+          fi
+
+          if [ "$all" = "true" ]; then
+            frontend=true
+            native=true
+            sync_server=true
+            wechat_mini=true
+          fi
+
+          {
+            echo "frontend=$frontend"
+            echo "native=$native"
+            echo "sync_server=$sync_server"
+            echo "wechat_mini=$wechat_mini"
+          } >> "$GITHUB_OUTPUT"
+          echo "frontend=$frontend native=$native sync_server=$sync_server wechat_mini=$wechat_mini"
+
+  wechat-mini:
+    needs: changes
+    if: needs.changes.outputs.wechat_mini == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+
+      - name: WeChat mini-program tests
+        run: node --test "wechat-mini/tests/*.test.mjs"
+
+  frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type check, lint, file size, unit tests
+        run: pnpm check
+
+      - name: Build frontend
+        run: pnpm build
+
+  regression:
+    needs: [changes, frontend]
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/4', '2/4', '3/4', '4/4']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install fonts for Linux Chrome layout checks
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk fonts-liberation
+          fc-cache -f
+
+      - name: Browser regression pages (${{ matrix.shard }})
+        run: node scripts/run-regression.mjs --shard=${{ matrix.shard }}
+
+  regression-windows:
+    needs: [changes, frontend]
+    if: needs.changes.outputs.frontend == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/2', '2/2']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Windows browser regression pages (${{ matrix.shard }})
+        run: node scripts/run-regression.mjs --shard=${{ matrix.shard }}
+
+  native:
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -45,15 +232,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Type check, lint, file size, unit tests
-        run: pnpm check
-
+      # tauri::generate_context!() requires frontendDist (../dist) to exist.
       - name: Build frontend
         run: pnpm build
-
-      # 自带 Vite，用 runner 上预装的 Chrome 跑 tests/regression/ 下的全部回归页。
-      - name: Browser regression pages
-        run: pnpm test:regression
 
       - name: Rust tests
         env:
@@ -83,7 +264,10 @@ jobs:
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 
   sync-server:
+    needs: changes
+    if: needs.changes.outputs.sync_server == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -105,17 +289,31 @@ jobs:
   # Preserve the exact `check` check-run name expected by branch protection and release-gate.mjs.
   check:
     name: check
-    needs: [check-platform, sync-server]
+    needs: [changes, wechat-mini, frontend, regression, regression-windows, native, sync-server]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Verify all checks passed
+        shell: bash
         run: |
-          if [ "${{ needs.check-platform.result }}" != "success" ]; then
-            echo "Platform check matrix finished with result: ${{ needs.check-platform.result }}" >&2
+          if [ "${{ needs.changes.result }}" != "success" ]; then
+            echo "changes job finished with result: ${{ needs.changes.result }}" >&2
             exit 1
           fi
-          if [ "${{ needs.sync-server.result }}" != "success" ]; then
-            echo "Sync server checks finished with result: ${{ needs.sync-server.result }}" >&2
-            exit 1
-          fi
+          check_result() {
+            local name="$1"
+            local result="$2"
+            case "$result" in
+              success|skipped) ;;
+              *)
+                echo "$name finished with result: $result" >&2
+                exit 1
+                ;;
+            esac
+          }
+          check_result "wechat-mini" "${{ needs.wechat-mini.result }}"
+          check_result "frontend" "${{ needs.frontend.result }}"
+          check_result "regression" "${{ needs.regression.result }}"
+          check_result "regression-windows" "${{ needs.regression-windows.result }}"
+          check_result "native" "${{ needs.native.result }}"
+          check_result "sync-server" "${{ needs.sync-server.result }}"
