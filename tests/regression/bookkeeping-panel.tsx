@@ -5,7 +5,7 @@ import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
 import { withPluginDataLock } from "../../src/lib/pluginDataLock";
 import { BookkeepingPanel } from "../../src/features/bookkeeping/BookkeepingPanel";
-import { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES } from "../../src/features/bookkeeping/model";
+import { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, localDateKey } from "../../src/features/bookkeeping/model";
 import { BOOKKEEPING_STORAGE_KEY } from "../../src/features/bookkeeping/storage";
 import { DISABLED_NATIVE_PLUGINS_KEY, NATIVE_PLUGINS_KEY, setNativePluginInstalled } from "../../src/features/plugins/native";
 
@@ -148,7 +148,17 @@ async function run() {
   await fill(fixture.querySelector<HTMLInputElement>(".bookkeeping-panel__note-input"), "签到奖励");
   await click(confirm);
   const item = fixture.querySelector<HTMLElement>(".bookkeeping-panel__item");
+  const expectedDateKey = localDateKey(Date.now());
+  const expectedMonthDay = expectedDateKey.slice(5);
+  const expectedWeekday = new Intl.DateTimeFormat(TRANSLATIONS[locale].localeTag, { weekday: "short" }).format(new Date());
+  const itemDate = item?.querySelector<HTMLTimeElement>(".bookkeeping-panel__item-date");
+  const itemAmount = item?.querySelector<HTMLElement>(".bookkeeping-panel__item-amount");
   check(item?.textContent?.includes(DEFAULT_INCOME_CATEGORIES[1]) && item.textContent.includes("+¥12.34"), "Submitting records the picked category and amount");
+  check(itemDate?.getAttribute("dateTime") === expectedDateKey
+    && itemDate.textContent?.trim() === `${expectedMonthDay} ${expectedWeekday}`,
+    "Recent record shows MM-DD and localized weekday");
+  check(itemDate && itemAmount && itemDate.getBoundingClientRect().right <= itemAmount.getBoundingClientRect().left + 0.5,
+    "Recent record date column sits to the left of the amount without overlap");
 
   const manage = fixture.querySelector<HTMLButtonElement>(".bookkeeping-panel__manage");
   check(manage?.getAttribute("aria-label") === t.manageCategories, "Category management is still available in the recent records header");
@@ -345,6 +355,10 @@ async function run() {
     "Recent list loads first page of 20 records with load-more button");
   check(recentList.scrollHeight > recentList.clientHeight && recentList.scrollWidth <= recentList.clientWidth,
     "Recent list scrolls vertically without horizontal overflow");
+  const recentDates = [...recentList.querySelectorAll<HTMLElement>(".bookkeeping-panel__item-date")];
+  const recentDateRights = recentDates.map((el) => el.getBoundingClientRect().right);
+  check(recentDateRights.length === 20 && recentDateRights.every((right) => Math.abs(right - recentDateRights[0]) <= 1),
+    "Recent record date column stays aligned across varying amount widths");
   check(recentBarW <= 6, `Recent list uses slim WebView scrollbar (${recentBarW}px)`);
   const recentCardBox = fixture.querySelector<HTMLElement>(".bookkeeping-panel__recent")!.getBoundingClientRect();
   check(recentCardBox.bottom >= fixture.getBoundingClientRect().bottom - 14,

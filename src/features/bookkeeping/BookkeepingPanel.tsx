@@ -3,6 +3,7 @@ import { CalendarDays, SquarePen } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import {
   formatCents,
+  localDateKey,
   sortRecordsDesc,
   summarizeTodayAndMonth,
 } from "./model.ts";
@@ -16,12 +17,16 @@ import "./BookkeepingPanel.css";
 
 /** Expanded island page: today/month summary, quick record form and paginated recent records. */
 export function BookkeepingPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
-  const { bookkeeping: t, notebook } = useTranslation();
+  const { bookkeeping: t, notebook, localeTag } = useTranslation();
   const { state, now } = useBookkeeping();
   const [draft, setDraft] = useState<RecordDraft>({ kind: "expense", amount: "", category: "", note: "" });
   const [view, setView] = useState<"form" | "categories" | "calendar">("form");
   const [page, setPage] = useState(1);
 
+  const weekdayFormat = useMemo(
+    () => new Intl.DateTimeFormat(localeTag, { weekday: "short" }),
+    [localeTag],
+  );
   const sortedRecords = useMemo(() => sortRecordsDesc(state.records), [state.records]);
   const summary = useMemo(() => summarizeTodayAndMonth(state.records, now), [state.records, now]);
   const recentPage = paginateRecentRecords(sortedRecords, page, DEFAULT_RECENT_PAGE_SIZE);
@@ -97,19 +102,31 @@ export function BookkeepingPanel({ isOpen = true }: { isOpen?: boolean } = {}) {
           <p className="bookkeeping-panel__empty">{t.noRecords}</p>
         ) : (
           <ul className="bookkeeping-panel__list" onScroll={handleListScroll}>
-            {recentPage.items.map((record) => (
-              <li key={record.id} className="bookkeeping-panel__item">
-                <span className={`bookkeeping-panel__badge bookkeeping-panel__badge--${record.kind}`}>
-                  {record.kind === "expense" ? t.expense : t.income}
-                </span>
-                <span className="bookkeeping-panel__item-category">{record.category}</span>
-                {record.note ? <span className="bookkeeping-panel__item-note">{record.note}</span> : null}
-                <span className={`bookkeeping-panel__item-amount bookkeeping-panel__amount--${record.kind}`}>
-                  {record.kind === "expense" ? "-" : "+"}
-                  {formatCents(record.amountCents)}
-                </span>
-              </li>
-            ))}
+            {recentPage.items.map((record) => {
+              const dateKey = localDateKey(record.occurredAt);
+              const monthDay = dateKey.slice(5);
+              const weekday = weekdayFormat.format(new Date(record.occurredAt));
+              return (
+                <li key={record.id} className="bookkeeping-panel__item">
+                  <span className={`bookkeeping-panel__badge bookkeeping-panel__badge--${record.kind}`}>
+                    {record.kind === "expense" ? t.expense : t.income}
+                  </span>
+                  <span className="bookkeeping-panel__item-category">{record.category}</span>
+                  {record.note ? <span className="bookkeeping-panel__item-note">{record.note}</span> : null}
+                  <time
+                    className="bookkeeping-panel__item-date"
+                    dateTime={dateKey}
+                    title={`${dateKey} ${weekday}`}
+                  >
+                    {monthDay} {weekday}
+                  </time>
+                  <span className={`bookkeeping-panel__item-amount bookkeeping-panel__amount--${record.kind}`}>
+                    {record.kind === "expense" ? "-" : "+"}
+                    {formatCents(record.amountCents)}
+                  </span>
+                </li>
+              );
+            })}
             {recentPage.hasMore ? (
               <li className="bookkeeping-panel__load-more-row">
                 <button type="button" className="bookkeeping-panel__load-more" onClick={loadMore}>
