@@ -1,6 +1,6 @@
 // pnpm test:regression [filter] runs matching pages in headless Chrome/Edge with its own Vite.
 // Pages run in parallel, one browser per worker; --workers=N or REGRESSION_WORKERS sets how many.
-// A page that fails beside others runs once more on its own and is reported as such.
+// Report first-attempt failures separately. Only performance pages skip the single isolated retry.
 // REGRESSION_REDUCED_MOTION=reduce emulates animations off; CHROME_PATH selects the browser.
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
@@ -344,13 +344,12 @@ async function main() {
   const shardOption = args.find((arg) => arg.startsWith("--shard="));
   const shard = shardOption ? parseShard(shardOption.slice("--shard=".length)) : null;
   const filters = args.filter((arg) => arg !== option && arg !== shardOption);
-  const candidates = filters.includes("shapePerf") ? SHAPE_PERF_PAGES : PAGES;
-  const matched = candidates.filter((page) => filters.length === 0 || filters.some((word) => page.includes(word)));
+  const serial = filters.includes("shapePerf");
+  const matched = (serial ? SHAPE_PERF_PAGES : PAGES).filter((page) => filters.length === 0 || filters.some((word) => page.includes(word)));
   if (matched.length === 0) throw new Error(`No regression page matches ${filters.join(", ")}.`);
   const pages = shard ? selectShardPages(matched, shard) : matched;
   if (pages.length === 0) { console.log(`Shard ${shardOption.slice(8)}: 0 pages.`); return 0; }
   yieldToDesktop();
-  const serial = filters.includes("shapePerf");
   const workers = workerCount({
     requested: option?.slice("--workers=".length) ?? process.env.REGRESSION_WORKERS,
     ...machine(),
@@ -386,6 +385,8 @@ async function main() {
     console.log(`${retried.length} page(s) failed once and passed on retry (timing-sensitive or flaky):`);
     for (const page of retried) console.log(`    ${page}`);
   }
+  const firstFailures = failed + retried.length;
+  console.log(`First-attempt failures: ${firstFailures}/${pages.length} (${(100 * firstFailures / pages.length).toFixed(2)}%).`);
   console.log(`Took ${Math.round((Date.now() - started) / 1000)}s.`);
   console.log(failed === 0 ? `All ${pages.length} regression pages passed.` : `${failed} of ${pages.length} regression pages did not pass.`);
   return failed === 0 ? 0 : 1;

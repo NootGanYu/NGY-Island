@@ -264,6 +264,12 @@
   animation-play-state: paused;
 }
 
+/* An archive waits for these finite animations. Cancel them when hidden so the action completes. */
+.island--collapsed .island__expanded .agent-dissolving > *,
+.island--tucked .island__expanded .agent-dissolving > * {
+  animation: none;
+}
+
 .island__expanded {
   width: 560px;
   height: var(--expanded-island-height, 306px);

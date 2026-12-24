@@ -1,7 +1,7 @@
 // pnpm dev, then open /tests/regression/tucked-hover.html?test=1.
 // Drives the island's real navigation hooks with the native hover event mocked:
 // what resting the cursor on a tucked island does, per the expand trigger (tuckedHover.ts).
-import { act, StrictMode, useState } from "react";
+import { act, StrictMode, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { emit } from "@tauri-apps/api/event";
@@ -39,7 +39,8 @@ function Harness() {
   const [preview, changePreview] = useState(false);
   const navigation = useIslandNavigation();
   island = navigation;
-  const tuckClass = useTuckMorph(navigation.isTucked, "line");
+  const islandRef = useRef<HTMLParagraphElement>(null);
+  const tuckClass = useTuckMorph(navigation.isTucked, "line", islandRef);
   setOpensPanel = changeOpensPanel;
   setBrowserHoverDelay = changeBrowserHoverDelay;
   setClickToOpen = changeClickToOpen;
@@ -62,7 +63,7 @@ function Harness() {
   enter = handlers.handleHover;
   clickTucked = handlers.handleClick;
   return (
-    <p className={tuckClass}>
+    <p ref={islandRef} className={tuckClass}>
       mode {navigation.mode} · tucked {String(navigation.isTucked)} · peeking {String(navigation.isPeeking)}{" "}
       <input id="draft" aria-label="draft" />
     </p>

@@ -1,7 +1,9 @@
 // pnpm dev: /tests/regression/agent-sessions.html?test=1 runs checks; without it this is visual QA.
 // Options: &empty=1, &rows=N, &view=cards|compact, &effects=sparkle|gradient.
 import { act, StrictMode } from "react";
+import { checkArchiveDissolve } from "./agentArchiveDissolve";
 import { checkQuotaHover } from "./quotaRingHover";
+import { waitForLayout } from "./waitForLayout";
 import { createRoot } from "react-dom/client";
 import { mockIPC } from "@tauri-apps/api/mocks";
 import "../../src/styles/tokens.css";
@@ -141,10 +143,11 @@ async function runChecks() {
       "归档按钮一直显示在提供方图标右边，图标离岛屿边缘 20px，和顶部按钮对齐");
     check(removeButtons[0].getAttribute("aria-label") === "归档「设置界面完善思路」", "归档按钮的读屏文字说明归档哪个会话");
     const focusesBefore = focusCalls.length;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     removeButtons[2].click();
-    check(removedIds.length === 0, "点归档后，行先播完移出动画才离开列表");
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)); });
-    check(removedIds.join() === "c" && focusCalls.length === focusesBefore, "动画播完只归档这个会话，不去切换窗口");
+    if (reduce) check(removedIds.join() === "c", "减少动态效果时立即归档");
+    else check(removedIds.length === 0, "点归档后，行先播完移出动画才离开列表");
+    check(await waitForLayout(() => removedIds.join() === "c") && focusCalls.length === focusesBefore, "只归档这个会话，不去切换窗口");
     await renderRemoval(sessions[2]);
     const notice = document.querySelector<HTMLElement>(".agent-archived");
     const panelBox = document.querySelector<HTMLElement>(".agent-sessions")!.getBoundingClientRect();
@@ -155,9 +158,8 @@ async function runChecks() {
     notice!.querySelector("button")!.click();
     check(undone === 1, "点撤销把会话放回去");
     await renderRemoval(null);
-    check(document.querySelector(".agent-archived--leaving"), "撤销或到时后胶囊先播移出动画");
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)); });
-    check(!document.querySelector(".agent-archived"), "移出动画播完胶囊消失");
+    if (!reduce) check(document.querySelector(".agent-archived--leaving"), "撤销或到时后胶囊先播移出动画");
+    check(await waitForLayout(() => !document.querySelector(".agent-archived")), "移出动画播完胶囊消失");
     await render("both");
     const panel = document.querySelector<HTMLElement>(".agent-sessions")!;
     check(panel.scrollWidth <= panel.clientWidth, "面板没有横向溢出");
@@ -169,11 +171,7 @@ async function runChecks() {
     check(list.scrollHeight <= list.clientHeight, "设为 3 条时放下 3 个会话，不滚动");
     check(Math.abs(list.getBoundingClientRect().bottom - (fixture.getBoundingClientRect().bottom + 20)) < 1, "列表一直延伸到岛屿底边，底部不留空白条");
     const afterLayout = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
-    const untilLayout = async (predicate: () => boolean, label: string) => {
-      const deadline = performance.now() + 3000;
-      while (!predicate() && performance.now() < deadline) await afterLayout();
-      check(predicate(), label);
-    };
+    const untilLayout = async (predicate: () => boolean, label: string) => check(await waitForLayout(predicate), label);
     await afterLayout();
     const masked = () => getComputedStyle(list).maskImage !== "none";
     await untilLayout(() => !list.dataset.fadeTop && !list.dataset.fadeBottom && !masked(), "放得下时两头都不渐隐");
@@ -371,13 +369,10 @@ async function runChecks() {
     cards = await renderView("compact");
     check(cards.length === 3 && cards.every((card) => card.offsetHeight === 34 && !card.querySelector(".agent-card__status-line") && card.querySelector(".agent-card__bar")) && fits(),
       "紧凑视图每个会话一行 34px，只有色条、标题、状态和时间");
-    const dissolved: string[] = [];
-    await act(async () => root.render(<StrictMode><I18nProvider><AgentSessionsPanel sort="recent" sessions={sessions} view="cards" archiveMotion="dissolve" hostDisplay="both"
-      removal={{ remove: (session) => dissolved.push(session.sessionId), removed: null, undo: () => undefined }} /></I18nProvider></StrictMode>));
-    await act(async () => document.querySelector<HTMLButtonElement>(".agent-session__archive")!.click());
-    check(document.querySelector(".agent-dissolving > .agent-dissolve__dust") && dissolved.length === 0, "选了粒子消散时，归档的卡片先化成粒子，还没从列表移除");
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 800)); });
-    check(dissolved.join() === "a", "粒子散完、收起后才移除这个会话");
+    await checkArchiveDissolve(async (remove) => {
+      await act(async () => root.render(<StrictMode><I18nProvider><AgentSessionsPanel sort="recent" sessions={sessions} view="cards" archiveMotion="dissolve" hostDisplay="both"
+        removal={{ remove, removed: null, undo: () => undefined }} /></I18nProvider></StrictMode>));
+    }, check);
     await act(async () => root.render(<StrictMode><I18nProvider><AgentSessionsPanel sort="recent" sessions={sessions} view="cards" cardEffects="sparkle" hostDisplay="both" /></I18nProvider></StrictMode>));
     check(document.querySelectorAll(".agent-card--sparkle > .agent-card__band").length === 3
       && [...document.querySelectorAll<HTMLElement>(".agent-card--sparkle")].every((card) => card.offsetHeight === 62),"粒子流苏给每张卡片加一条流苏，不改变卡片高度");

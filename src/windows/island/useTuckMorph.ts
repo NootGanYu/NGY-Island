@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import type { TuckStyle } from "../../features/appearance/types";
 
-// Longer than the 380ms closing spring (IslandTuckStyle.css), so the tuck-in class outlives its motion.
+// Usual minimum for the 380ms closing spring (IslandTuckStyle.css).
 const TUCK_MORPH_MS = 400;
 // Longer than the 560ms opening spring (IslandShell.css), so the class outlives the motion it carries.
 const UNTUCK_MORPH_MS = 600;
@@ -12,22 +12,38 @@ const UNTUCK_MORPH_MS = 600;
  * `island--tucking-<style>` on for the closing spring so shouldered islands can retract
  * smoothly before dropping their clip path once settled.
  */
-export function useTuckMorph(isTucked: boolean, tuckStyle: TuckStyle): string {
+export function useTuckMorph(isTucked: boolean, tuckStyle: TuckStyle, islandRef: RefObject<HTMLElement | null>): string {
   const [tucking, setTucking] = useState<TuckStyle | null>(null);
   const [untucking, setUntucking] = useState<TuckStyle | null>(null);
   const [previous, setPrevious] = useState({ isTucked, tuckStyle });
   if (previous.isTucked !== isTucked || previous.tuckStyle !== tuckStyle) {
     // Set during render, so the class arrives in the same frame the tuck class changes.
-    setTucking(!previous.isTucked && isTucked && tuckStyle !== "edge" ? tuckStyle : null);
+    setTucking(isTucked && tuckStyle !== "edge" ? tuckStyle : null);
     setUntucking(previous.isTucked && !isTucked && previous.tuckStyle !== "edge" ? previous.tuckStyle : null);
     setPrevious({ isTucked, tuckStyle });
   }
 
   useEffect(() => {
     if (!tucking) return;
-    const timer = window.setTimeout(() => setTucking(null), TUCK_MORPH_MS);
-    return () => window.clearTimeout(timer);
-  }, [tucking]);
+    let cancelled = false;
+    const settle = () => {
+      if (cancelled) return;
+      // A late first paint can put the closing spring behind the timer. Keep breathing
+      // and clip-path changes off until the island's own transitions have settled.
+      const transitions = islandRef.current?.getAnimations().filter((animation) =>
+        animation instanceof CSSTransition && animation.playState === "running");
+      if (transitions?.length) {
+        void Promise.allSettled(transitions.map((animation) => animation.finished)).then(settle);
+      } else {
+        setTucking(null);
+      }
+    };
+    const timer = window.setTimeout(settle, TUCK_MORPH_MS);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [tucking, islandRef]);
 
   useEffect(() => {
     if (!untucking) return;

@@ -8,6 +8,7 @@ import type { IslandSettings } from "../../src/features/appearance/types";
 import type { IslandInteraction } from "../../src/windows/island/api";
 import { ISLAND_HOVER_CHANGED_EVENT, FOREGROUND_FULLSCREEN_CHANGED_EVENT } from "../../src/windows/island/api";
 import { TOUR_CLIPBOARD, tourMediaState } from "./islandTourMocks";
+import { islandShapeRunning } from "./islandTourShape";
 import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
 
@@ -93,9 +94,15 @@ const geometry = () => {
   return [css.width, css.height, css.backgroundColor, css.borderRadius, css.transform, css.boxShadow].join("|");
 };
 
+// Reproduce a closing spring that outlasts the timer, then use normal timings for the rest of the tour.
+const slowTuck = document.createElement("style");
+slowTuck.textContent = ".island.island--tuck-line { --island-tuck-in-duration: 600ms; }";
+document.head.append(slowTuck);
 try {
   await act(async () => root.render(<StrictMode><I18nProvider><IslandApp /></I18nProvider></StrictMode>));
   await until(settledLine, "browser initially tucks to the line");
+  check(!islandShapeRunning(), "the line is settled only after its shape transition ends");
+  slowTuck.remove();
   check(!breathing() && getComputedStyle(island()).opacity === "1", "no unseen messages: ordinary line");
   const normalGeometry = geometry();
   await notify("First");
@@ -115,8 +122,7 @@ try {
   await notify("Second");
   await until(() => !tucked() && preview(), "normal preview still reveals with the hold off");
   await until(() => settledLine() && breathing(), "after the preview, the line breathes for the unseen message");
-  const geometryDeadline = performance.now() + 3000;
-  while (geometry() !== normalGeometry && performance.now() < geometryDeadline) await wait(50);
+  check(!islandShapeRunning(), "breathing starts after the closing transition");
   check(geometry() === normalGeometry,
     `breathing does not change the line geometry, colour, roundness or shadow (${geometry()} ≠ ${normalGeometry})`);
   const css = getComputedStyle(island());
@@ -169,7 +175,13 @@ try {
   check(tucked() && !breathing(), "edge tuck is never animated by the message reminder");
   await patch({ tuckStyle: "hidden" });
   check(tucked() && !breathing(), "hidden tuck is never made visible by the message reminder");
+  await until(() => !islandShapeRunning() && getComputedStyle(island()).opacity === "0", "hidden tuck settles before changing its style");
   await patch({ tuckStyle: "line" });
+  const lineAnimation = getComputedStyle(island()).animationName;
+  check(!islandShapeRunning() || (!settledLine() && !lineAnimation.includes("island-unseen-breathe")),
+    `switching back to a line waits for the shape before breathing (${lineAnimation})`);
+  await until(() => settledLine() && breathing(), "the unseen reminder returns with the line");
+  check(geometry() === normalGeometry, "switching back to a breathing line restores its geometry");
   await hover(true); await hover(false);
   // Manual minimize peeks and retracts; after viewing, a new arrival may still show its normal preview.
   await until(settledLine, "manual tuck returns after the hover");
@@ -210,6 +222,7 @@ try {
   lines.push(`FAIL ${String(error)}`);
   document.documentElement.dataset.testResult = "failed";
 } finally {
+  slowTuck.remove();
   await act(async () => root.unmount());
   restore();
   results.textContent = lines.join("\n");

@@ -102,10 +102,18 @@ export function SelectControl<T extends string>({
       resize.observe(panel);
       resize.observe(menu);
     }
+    // A panel entrance can move the anchor without resizing it or the scroll pane.
+    const afterMotion = (event: Event) => {
+      if (event.target instanceof Element && event.target.contains(trigger)) place();
+    };
+    viewport?.addEventListener("animationend", afterMotion);
+    viewport?.addEventListener("animationcancel", afterMotion);
     viewport?.addEventListener("scroll", place);
     window.addEventListener("resize", place);
     return () => {
       resize.disconnect();
+      viewport?.removeEventListener("animationend", afterMotion);
+      viewport?.removeEventListener("animationcancel", afterMotion);
       viewport?.removeEventListener("scroll", place);
       window.removeEventListener("resize", place);
     };
