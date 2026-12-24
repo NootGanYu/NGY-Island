@@ -16,6 +16,7 @@ async function fill(name: string, value: string) {
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
   });
 }
 
@@ -27,38 +28,39 @@ export async function checkManualEditor(row: HTMLElement, locale: LocaleCode, ch
   await click(action(t.add));
   const save = () => action(t.save);
   await fill("alias", "  ");
-  await fill("resetsAt", "2031-05-06T08:09");
+  await fill("resetsAt", "20310506080942");
+  check(dialog().querySelector<HTMLInputElement>("[name=resetsAt]")?.value === "2031/05/06 08:09:42", "Digits auto-format into YYYY/MM/DD HH:mm:ss");
   check(save().disabled && dialog().textContent?.includes(t.aliasRequired) && records().length === 0, "Blank alias is rejected with guidance");
   await fill("alias", "  Studio  ");
-  await fill("resetsAt", "");
-  check(save().disabled && dialog().textContent?.includes(t.timeRequired) && records().length === 0, "Missing date is rejected with guidance");
-  await fill("resetsAt", "2031-05-06T08:09");
+  await fill("resetsAt", "20310506");
+  check(save().disabled && dialog().textContent?.includes(t.timeRequired) && records().length === 0, "Incomplete date/time is rejected with guidance");
+  await fill("resetsAt", "20310506080942");
   await fill("note", "备用");
   await click(save());
   const first = records()[0];
   check(document.querySelector("#quota-probe .agent-quota__agent--antigravity .quota-rings__badge")?.textContent === "1",
     "An embedded save immediately updates the existing ring in the same window");
-  check(first?.id && first.alias === "Studio" && first.resetsAt === new Date(2031, 4, 6, 8, 9).getTime() && first.note === "备用"
-    && summary().includes("08:09") && dialog().textContent?.includes("Studio"), "Save persists the trimmed alias, local minute and note and refreshes the summary");
+  check(first?.id && first.alias === "Studio" && first.resetsAt === new Date(2031, 4, 6, 8, 9, 42).getTime() && first.note === "备用"
+    && summary().includes("08:09:42") && dialog().textContent?.includes("Studio"), "Save persists the trimmed alias, local second and note and refreshes the summary");
   await click(action(TRANSLATIONS[locale].common.close));
   await open();
   await click(action(t.edit));
   check(dialog().querySelector<HTMLInputElement>("[name=note]")?.value === "备用", "Reopening loads the note");
   await fill("alias", "Lab");
-  await fill("resetsAt", "2090-11-07T17:24");
+  await fill("resetsAt", "20901107172405");
   await fill("note", "");
   await click(save());
   const edited = records()[0];
   check(records().length === 1 && edited.id === first.id && edited.alias === "Lab" && !edited.note
-    && edited.resetsAt === new Date(2090, 10, 7, 17, 24).getTime(), "Edit preserves identity, replaces the date and clears the note");
+    && edited.resetsAt === new Date(2090, 10, 7, 17, 24, 5).getTime(), "Edit preserves identity, replaces the date/time and clears the note");
   await click(action(t.extend));
   check(records()[0].resetsAt === edited.resetsAt + 604800000, "+7 days saves the future reset immediately");
   await click(action(t.add));
   await fill("alias", "Test");
-  await fill("resetsAt", "2020-01-02T03:04");
+  await fill("resetsAt", "20200102030400");
   await click(save());
   const item = (name: string) => [...dialog().querySelectorAll(".manual-quota__item")].find((node) => node.textContent?.includes(name))!;
-  check(records().length === 2 && item("Test") && item("Lab") && summary().includes("17:24"), "Several accounts share one summary with the next reset");
+  check(records().length === 2 && item("Test") && item("Lab") && summary().includes("17:24:05"), "Several accounts share one summary with the next reset");
   const before = Date.now();
   await click(action(t.extend, item("Test")));
   const updated = records().find((account) => account.alias === "Test")!;

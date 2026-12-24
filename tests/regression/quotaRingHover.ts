@@ -33,7 +33,7 @@ export async function checkQuotaHover(ring: HTMLElement, check: (condition: unkn
 
 export async function checkManualQuotaHover(
   probe: HTMLElement, locale: "zh-CN" | "en", check: (condition: unknown, message: string) => void,
-  commands: string[], toggle: () => Promise<void>,
+  commands: string[], toggle: () => Promise<void>, clicked: string[],
 ) {
   const key = "fly-island-agent-manual-quota-resets";
   const sync = async (value: unknown) => {
@@ -86,7 +86,8 @@ export async function checkManualQuotaHover(
     "A storage event updates all seven counts, the emphasized color and the already-open sorted card");
   await hover("antigravity", false);
   await act(async () => button("antigravity").click());
-  check(!document.querySelector("dialog[open]") && ring("antigravity") === agy, "Clicking a normal ring never edits records");
+  check(clicked.length === 1 && clicked[0] === "antigravity" && ring("antigravity") === agy,
+    "Clicking a normal ring opens its manual records editor");
   await hover("claudeCode", true);
   check(lines()[0].includes("73%") && lines()[1].includes("38%") && lines()[2] === heading
     && lines()[3].includes("Old") && button("claudeCode").ariaLabel?.includes("备用"), "Both automatic windows precede the manual group, also readable by keyboard");

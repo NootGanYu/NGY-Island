@@ -8,6 +8,9 @@ import type { AgentArchiveMotion, AgentCardEffects, AgentHostDisplay, AgentSessi
 import { AgentSessionCard } from "./AgentSessionCard";
 import { AgentProviderIcon } from "./AgentProviderIcon";
 import { AgentQuotaRings } from "./AgentQuotaRings";
+import { ManualQuotaIslandPanel } from "./ManualQuotaIslandPanel";
+import type { ManualQuotaSource } from "./manualQuota";
+import { useManualResets } from "./useManualResets";
 import type { AgentUsages } from "./usage";
 import { focusAgentWindow, type AgentSessionSummary } from "./api";
 import { arrangeSessions, isActivePhase, minutesAgo, modelLabel, sessionProject } from "./sessionList";
@@ -55,6 +58,7 @@ export function AgentSessionsPanel({
   approvals,
   maxVisibleRows = Infinity,
   onListHeightChange,
+  onOpenManualQuota,
 }: {
   /** False while the expanded island is closed, pausing the elapsed-time refresh timer. */
   isOpen?: boolean;
@@ -90,6 +94,8 @@ export function AgentSessionsPanel({
   maxVisibleRows?: number;
   /** Reports the measured unscaled height of the visible sessions and their group headings. */
   onListHeightChange?: (height: number | null) => void;
+  /** Opens the manual reset editor for the clicked quota ring. */
+  onOpenManualQuota?: (source: ManualQuotaSource) => void;
 }) {
   const t = useTranslation();
   // An alert's session alone, kept current from the list; the list may leave it out (only
@@ -101,6 +107,13 @@ export function AgentSessionsPanel({
   const showUsage = usageOn && !reveal;
   const [now, setNow] = useState(() => Date.now());
   const [notFoundId, setNotFoundId] = useState<string | null>(null);
+  const [manualRecords, setManualRecords] = useManualResets();
+  const [editingManual, setEditingManual] = useState<ManualQuotaSource | null>(null);
+  const toggleManual = useCallback((source: ManualQuotaSource) => {
+    setEditingManual((current) => (current === source ? null : source));
+  }, []);
+  const handleRingClick = onOpenManualQuota ?? toggleManual;
+  const showingManual = editingManual !== null && showUsage && !reveal && !approvals?.current;
   // Fade out an end of the list that has more sessions past it, rather than cutting a row in half.
   const scrollKey = useMemo(() => ({ sessions, view, sort, group, maxVisibleRows }), [sessions, view, sort, group, maxVisibleRows]);
   const list = useScrollFade<HTMLUListElement>(scrollKey);
@@ -112,7 +125,7 @@ export function AgentSessionsPanel({
   }, [setFadeElement]);
   const motion = useArchiveMotion(list.element, removal, archiveMotion);
   useAgentListHeight(listRef, {
-    active: Boolean(onListHeightChange) && !reveal && !approvals?.current && sessions.length > 0,
+    active: Boolean(onListHeightChange) && !reveal && !approvals?.current && !showingManual && sessions.length > 0,
     maxVisibleRows,
     sessions,
     view,
@@ -186,10 +199,25 @@ export function AgentSessionsPanel({
 
   const removedNotice = removal && !reveal && <ArchivedNotice removed={removal.removed} onUndo={motion.undo} />;
 
+  if (showingManual && editingManual) {
+    return (
+      <section className="agent-sessions" aria-label={t.agent.sessions.title} data-select-overlay>
+        <AgentQuotaRings usages={usages} manualRecords={manualRecords} onOpenManual={handleRingClick} />
+        <ManualQuotaIslandPanel
+          source={editingManual}
+          all={manualRecords}
+          onAllChange={setManualRecords}
+          onClose={() => setEditingManual(null)}
+          onHeightChange={onListHeightChange}
+        />
+      </section>
+    );
+  }
+
   if (sessions.length === 0) {
     return (
       <section className="agent-sessions" aria-label={t.agent.sessions.title}>
-        {showUsage && <AgentQuotaRings usages={usages} />}
+        {showUsage && <AgentQuotaRings usages={usages} manualRecords={manualRecords} onOpenManual={handleRingClick} />}
         <div className="agent-sessions__empty">
           <strong>{t.agent.sessions.empty}</strong>
           <span>{t.agent.sessions.emptyHint}</span>
@@ -201,7 +229,7 @@ export function AgentSessionsPanel({
 
   return (
     <section className="agent-sessions" aria-label={t.agent.sessions.title}>
-      {showUsage && <AgentQuotaRings usages={usages} />}
+      {showUsage && <AgentQuotaRings usages={usages} manualRecords={manualRecords} onOpenManual={handleRingClick} />}
       <ul
         ref={setListRef}
         className={`agent-sessions__list${view === "list" ? "" : ` agent-sessions__list--${view}`}${removal && !reveal ? " agent-sessions__list--archivable" : ""}`}

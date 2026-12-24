@@ -7,7 +7,7 @@ import { dshBalanceLabel, dshBalanceRings } from "./dshUsage";
 import { isStale } from "./usage";
 
 /** DSH's prepaid wallets use the same ring shape, with availability rather than a fabricated %. */
-export function DshQuotaRing({ usage, now, manual }: { usage: DshUsage; now: number; manual?: ManualQuotaSummary }) {
+export function DshQuotaRing({ usage, now, manual, onClick }: { usage: DshUsage; now: number; manual?: ManualQuotaSummary; onClick?: () => void }) {
   const text = useTranslation().agent.usage;
   if (usage.wallets.length === 0) return null;
   const rings = dshBalanceRings(usage);
@@ -19,18 +19,18 @@ export function DshQuotaRing({ usage, now, manual }: { usage: DshUsage; now: num
   const hint = text.balanceHint(balance);
   return (
       <span className={`agent-quota__agent agent-quota__agent--dsh${stale ? " agent-quota__agent--stale" : ""}`} role="group" aria-label={[text.dshLabel, ...summaries, availability, ...text.dshLegend].join(" · ")}>
-        <QuotaRings {...rings} provider="dsh" hints={[hint, hint]} manual={manual} />
+        <QuotaRings {...rings} provider="dsh" hints={[hint, hint]} manual={manual} onClick={onClick} />
       </span>
   );
 }
 
 /** In place of the ring when DSH is set up but its balance cannot be read: say why, briefly. */
-export function DshProblemNote({ problem, manual }: { problem: DshProblem; manual?: ManualQuotaSummary }) {
+export function DshProblemNote({ problem, manual, onClick }: { problem: DshProblem; manual?: ManualQuotaSummary; onClick?: () => void }) {
   const text = useTranslation().agent.usage;
   const reason = text.dshProblem[problem];
-  if (manual) return (
+  if (manual || onClick) return (
     <span className="agent-quota__agent agent-quota__agent--dsh agent-quota__agent--problem" role="group" aria-label={`${text.dshLabel} · ${reason.detail}`}>
-      <QuotaRings outer={null} inner={null} provider="dsh" hints={[reason.short, reason.short]} manual={manual} />
+      <QuotaRings outer={null} inner={null} provider="dsh" hints={[reason.short, reason.short]} manual={manual} onClick={onClick} />
     </span>
   );
   return (
