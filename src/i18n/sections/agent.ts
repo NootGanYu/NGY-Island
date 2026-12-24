@@ -102,6 +102,12 @@ export type AgentText = {
     modelQuota: string;
     ringHint: (window: string, left: number) => string;
     ringUnknown: (window: string) => string;
+    manual: {
+      heading: string;
+      expired: string;
+      badge: (count: number, expired: boolean) => string;
+      remaining: (parts: { days: number; hours: number; minutes: number }) => string;
+    };
     balanceHint: (balance: string) => string;
     /** The rings' accessible name: the agent's usage, then each window's summary. */
     rings: (label: string, windows: string[]) => string;
@@ -255,6 +261,12 @@ export const zhCN: AgentText = {
     modelQuota: "模型额度",
     ringHint: (window, left) => `${window} · 剩余 ${left}%`,
     ringUnknown: (window) => `${window} · 暂无数据`,
+    manual: {
+      heading: "手动记录", expired: "已到期",
+      badge: (count, expired) => `${count} 条手动记录${expired ? "，有账号已到期" : ""}`,
+      remaining: ({ days, hours, minutes }) =>
+        days > 0 ? `剩余 ${days} 天 ${hours} 小时` : hours > 0 ? `剩余 ${hours} 小时 ${minutes} 分钟` : `剩余 ${minutes} 分钟`,
+    },
     balanceHint: (balance) => `余额 · ${balance}`,
     rings: (label, windows) => [label, ...windows].join("；"),
   },
@@ -405,6 +417,12 @@ export const en: AgentText = {
     modelQuota: "Model quota",
     ringHint: (window, left) => `${window} · ${left}% left`,
     ringUnknown: (window) => `${window} · Unavailable`,
+    manual: {
+      heading: "Manual records", expired: "Due",
+      badge: (count, expired) => `${count} manual ${count === 1 ? "record" : "records"}${expired ? ", reset due" : ""}`,
+      remaining: ({ days, hours, minutes }) =>
+        days > 0 ? `${days}d ${hours}h left` : hours > 0 ? `${hours}h ${minutes}m left` : `${minutes}m left`,
+    },
     balanceHint: (balance) => `Balance · ${balance}`,
     rings: (label, windows) => [label, ...windows].join("; "),
   },

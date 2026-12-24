@@ -1,0 +1,57 @@
+.manual-quota__form,
+.manual-quota__form label,
+.manual-quota__list,
+.manual-quota__item {
+  display: grid;
+  gap: var(--space-sm);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--island-text-size);
+}
+
+.manual-quota__form {
+  gap: var(--space-lg);
+  color-scheme: var(--color-scheme);
+}
+
+.manual-quota__form input {
+  box-sizing: border-box;
+}
+
+.manual-quota__list {
+  overflow: auto;
+  max-height: 52vh;
+}
+
+.manual-quota__item {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: var(--space-md);
+  border-radius: var(--corner-md);
+  background: var(--color-white-a06);
+}
+
+.manual-quota__item time,
+.manual-quota__item span,
+.manual-quota__form [role="status"] {
+  color: var(--color-text-muted);
+}
+
+.manual-quota__item span {
+  grid-column: 1 / -1;
+}
+
+.manual-quota__actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+}
+
+.manual-quota__actions .settings-link-button {
+  white-space: normal;
+}
+
+.manual-quota__error {
+  color: var(--color-error-text);
+}

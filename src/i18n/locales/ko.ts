@@ -529,6 +529,12 @@ const ko: Translations = {
       modelQuota: "모델 할당량",
       ringHint: (window, left) => `${window} · ${left}% 남음`,
       ringUnknown: (window) => `${window} · 사용할 수 없음`,
+      manual: {
+        heading: "수동 기록", expired: "기한 도달",
+        badge: (count, expired) => `수동 기록 ${count}개${expired ? ", 초기화 시간 도달" : ""}`,
+        remaining: ({ days, hours, minutes }) =>
+          days > 0 ? `${days}일 ${hours}시간 남음` : hours > 0 ? `${hours}시간 ${minutes}분 남음` : `${minutes}분 남음`,
+      },
       balanceHint: (balance) => `잔액 · ${balance}`,
       rings: (label, windows) => [label, ...windows].join("; "),
     },

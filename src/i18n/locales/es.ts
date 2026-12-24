@@ -529,6 +529,12 @@ const es: Translations = {
       modelQuota: "Cuota modelo",
       ringHint: (window, left) => `${window} · ${left}% restante`,
       ringUnknown: (window) => `${window} · No disponible`,
+      manual: {
+        heading: "Registros manuales", expired: "Vencido",
+        badge: (count, expired) => `${count} ${count === 1 ? "registro manual" : "registros manuales"}${expired ? ", hay reinicios vencidos" : ""}`,
+        remaining: ({ days, hours, minutes }) =>
+          days > 0 ? `Quedan ${days} d ${hours} h` : hours > 0 ? `Quedan ${hours} h ${minutes} min` : `Quedan ${minutes} min`,
+      },
       balanceHint: (balance) => `Saldo · ${balance}`,
       rings: (label, windows) => [label, ...windows].join("; "),
     },

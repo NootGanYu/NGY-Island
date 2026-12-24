@@ -4,7 +4,7 @@ import { CARD_OFFSET, cardLeft } from "./hoverCardPlacement";
 import "./IslandHoverCard.css";
 
 /** One line of the card; `color` draws a small dot before it (a ring's colour, a status). */
-export type HoverCardLine = { text: string; color?: string; muted?: boolean };
+export type HoverCardLine = { text: string; color?: string; muted?: boolean; note?: string };
 
 type IslandHoverCardProps = {
   /** Lines from top to bottom; the caller translates them. */
@@ -27,6 +27,8 @@ type IslandHoverCardProps = {
   /** Compact quota hints sit beside the ring. */
   placement?: "below" | "right";
   compact?: boolean;
+  /** Keep long lists readable without moving the pointer or focus off the trigger. */
+  scrollable?: boolean;
 };
 
 type Place = { top: number; center: number; right: number; middle: number; root: Element };
@@ -46,6 +48,7 @@ export function IslandHoverCard({
   anchorClassName,
   placement = "below",
   compact = false,
+  scrollable = false,
 }: IslandHoverCardProps) {
   const anchorRef = useRef<HTMLSpanElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -104,6 +107,21 @@ export function IslandHoverCard({
   }, [place, lines, pointerX, placement]);
 
   const open = place !== null && !suppressed && lines.length > 0;
+  useEffect(() => {
+    const anchor = anchorRef.current;
+    const card = cardRef.current;
+    if (!open || !scrollable || !anchor || !card) return;
+    const wheel = (event: WheelEvent) => {
+      if (event.ctrlKey || !event.deltaY || card.scrollHeight <= card.clientHeight) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const unit = event.deltaMode === 1 ? 20 : event.deltaMode === 2 ? card.clientHeight : 1;
+      card.scrollTop += event.deltaY * unit;
+    };
+    anchor.addEventListener("wheel", wheel, { passive: false });
+    return () => anchor.removeEventListener("wheel", wheel);
+  }, [open, scrollable]);
+
   return (
     <span
       ref={anchorRef}
@@ -114,19 +132,32 @@ export function IslandHoverCard({
       onPointerDown={hide}
       onFocus={onFocus}
       onBlur={hide}
+      onKeyDown={scrollable ? (event) => {
+        const card = cardRef.current;
+        if (!card || card.scrollHeight <= card.clientHeight || event.metaKey || event.ctrlKey || event.altKey) return;
+        const moves: Record<string, number> = {
+          ArrowUp: -24, ArrowDown: 24, PageUp: -card.clientHeight, PageDown: card.clientHeight,
+          Home: -card.scrollHeight, End: card.scrollHeight,
+        };
+        if (!moves[event.key]) return;
+        event.preventDefault();
+        event.stopPropagation();
+        card.scrollTop += moves[event.key];
+      } : undefined}
     >
       {children}
       {open && createPortal(
         <div
           ref={cardRef}
-          className={`island-hover-card${compact ? " island-hover-card--compact" : ""}`}
+          className={`island-hover-card${compact ? " island-hover-card--compact" : ""}${scrollable ? " island-hover-card--list" : ""}`}
           role="tooltip"
-          style={{ top, left: left ?? place.center, visibility: left === null ? "hidden" : undefined }}
+          style={{ top, left: left ?? place.center, visibility: left === null ? "hidden" : undefined,
+            maxWidth: scrollable ? `min(360px, max(150px, calc(100vw - ${place.right + 6}px)))` : undefined }}
         >
           {lines.map((line, index) => (
             <div key={index} className={`island-hover-card__line${line.muted ? " island-hover-card__line--muted" : ""}`}>
               {line.color && <span className="island-hover-card__dot" style={{ background: line.color }} aria-hidden="true" />}
-              <span>{line.text}</span>
+              <span>{line.text}{line.note && <span className="island-hover-card__note"> · {line.note}</span>}</span>
             </div>
           ))}
         </div>,

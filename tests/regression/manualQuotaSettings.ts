@@ -1,0 +1,89 @@
+import { act } from "react";
+import { TRANSLATIONS, type LocaleCode } from "../../src/i18n";
+
+const key = "fly-island-agent-manual-quota-resets";
+const records = (): { id: string; alias: string; resetsAt: number; note?: string }[] =>
+  JSON.parse(localStorage.getItem(key) ?? "{}").antigravity ?? [];
+const click = async (button: HTMLElement) => { await act(async () => button.click()); };
+const dialog = () => document.querySelector<HTMLDialogElement>("dialog[open]")!;
+function action(label: string, root: Element = dialog()) {
+  const found = [...root.querySelectorAll("button")].find((button) => button.textContent === label);
+  if (!found) throw new Error(`Missing manual account action: ${label}`);
+  return found;
+}
+async function fill(name: string, value: string) {
+  const input = dialog().querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+export async function checkManualEditor(row: HTMLElement, locale: LocaleCode, check: (condition: unknown, message: string) => void) {
+  const t = TRANSLATIONS[locale].settings.agent.tools.manual;
+  const summary = () => row.querySelector(".settings-row__description")?.textContent ?? "";
+  const open = () => click(row.querySelector("button")!);
+  await open();
+  await click(action(t.add));
+  const save = () => action(t.save);
+  await fill("alias", "  ");
+  await fill("resetsAt", "2031-05-06T08:09");
+  check(save().disabled && dialog().textContent?.includes(t.aliasRequired) && records().length === 0, "Blank alias is rejected with guidance");
+  await fill("alias", "  Studio  ");
+  await fill("resetsAt", "");
+  check(save().disabled && dialog().textContent?.includes(t.timeRequired) && records().length === 0, "Missing date is rejected with guidance");
+  await fill("resetsAt", "2031-05-06T08:09");
+  await fill("note", "备用");
+  await click(save());
+  const first = records()[0];
+  check(document.querySelector("#quota-probe .agent-quota__agent--antigravity .quota-rings__badge")?.textContent === "1",
+    "An embedded save immediately updates the existing ring in the same window");
+  check(first?.id && first.alias === "Studio" && first.resetsAt === new Date(2031, 4, 6, 8, 9).getTime() && first.note === "备用"
+    && summary().includes("08:09") && dialog().textContent?.includes("Studio"), "Save persists the trimmed alias, local minute and note and refreshes the summary");
+  await click(action(TRANSLATIONS[locale].common.close));
+  await open();
+  await click(action(t.edit));
+  check(dialog().querySelector<HTMLInputElement>("[name=note]")?.value === "备用", "Reopening loads the note");
+  await fill("alias", "Lab");
+  await fill("resetsAt", "2090-11-07T17:24");
+  await fill("note", "");
+  await click(save());
+  const edited = records()[0];
+  check(records().length === 1 && edited.id === first.id && edited.alias === "Lab" && !edited.note
+    && edited.resetsAt === new Date(2090, 10, 7, 17, 24).getTime(), "Edit preserves identity, replaces the date and clears the note");
+  await click(action(t.extend));
+  check(records()[0].resetsAt === edited.resetsAt + 604800000, "+7 days saves the future reset immediately");
+  await click(action(t.add));
+  await fill("alias", "Test");
+  await fill("resetsAt", "2020-01-02T03:04");
+  await click(save());
+  const item = (name: string) => [...dialog().querySelectorAll(".manual-quota__item")].find((node) => node.textContent?.includes(name))!;
+  check(records().length === 2 && item("Test") && item("Lab") && summary().includes("17:24"), "Several accounts share one summary with the next reset");
+  const before = Date.now();
+  await click(action(t.extend, item("Test")));
+  const updated = records().find((account) => account.alias === "Test")!;
+  check(updated.resetsAt >= before + 604800000 && updated.resetsAt <= Date.now() + 604800000,
+    "+7 days starts at click time on an expired record");
+  check(dialog().scrollWidth <= dialog().clientWidth + 1, "Manual account list fits the settings dialog");
+  await click(action(t.delete, item("Lab")));
+  check(records().length === 2, "First delete only requests confirmation");
+  await click(action(t.cancel, item("Lab")));
+  check(records().length === 2 && !dialog().textContent?.includes(t.confirmDelete), "Cancelling the deletion keeps both accounts");
+  for (const name of ["Test", "Lab"]) {
+    await click(action(t.delete, item(name)));
+    await click(action(t.confirmDelete, item(name)));
+  }
+  check(!records().length && summary() === t.empty, "Confirmed deletion of the last record restores the empty state");
+  await click(action(t.add));
+  const input = dialog().querySelector("input")!;
+  let escapedWindow = false;
+  const onEscape = () => { escapedWindow = true; };
+  window.addEventListener("keydown", onEscape);
+  await act(async () => {
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    // Untrusted key events do not run the browser's native dialog cancel step.
+    dialog().dispatchEvent(new Event("cancel", { cancelable: true }));
+  });
+  window.removeEventListener("keydown", onEscape);
+  check(!escapedWindow && !dialog() && row.isConnected && records().length === 0, "Escape in the editor never dismisses settings or saves the draft");
+}

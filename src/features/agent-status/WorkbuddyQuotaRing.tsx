@@ -1,8 +1,9 @@
 import { useLocale, useTranslation } from "../../i18n";
 import type { WorkbuddyUsage } from "./api";
+import type { ManualQuotaSummary } from "./manualQuota";
 import { QuotaRings } from "./QuotaRings";
 
-export function WorkbuddyQuotaRing({ usage, now }: { usage: WorkbuddyUsage; now: number }) {
+export function WorkbuddyQuotaRing({ usage, now, manual }: { usage: WorkbuddyUsage; now: number; manual?: ManualQuotaSummary }) {
   const text = useTranslation().agent.usage;
   const { locale } = useLocale();
   const format = new Intl.NumberFormat(locale, { maximumFractionDigits: 4 });
@@ -15,7 +16,7 @@ export function WorkbuddyQuotaRing({ usage, now }: { usage: WorkbuddyUsage; now:
   return (
       <span className="agent-quota__agent agent-quota__agent--workbuddy" role="group"
         aria-label={[text.workbuddy.label, ...details, updated].join(" · ")}>
-        <QuotaRings outer={left} inner={left} provider="workbuddy" hints={[text.workbuddy.credits(remaining), text.workbuddy.credits(remaining)]} />
+        <QuotaRings outer={left} inner={left} provider="workbuddy" manual={manual} hints={[text.workbuddy.credits(remaining), text.workbuddy.credits(remaining)]} />
       </span>
   );
 }
