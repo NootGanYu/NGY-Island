@@ -76,13 +76,25 @@ test("damaged local data recovers on save, rereads preserve another tool and fai
   assert.equal(saved.get(key), before);
 });
 
-test("the minute editor uses local time, rejects calendar rollovers and keeps exact unedited times", async () => {
-  const { resetInputValue, parseResetInput } = await import("../../src/features/agent-status/manualQuota.ts");
+test("the masked second-precision editor formats digits sequentially, rejects rollovers and keeps unedited times", async () => {
+  const { formatResetMask, resetInputValue, parseResetInput, isManualQuotaSource } =
+    await import("../../src/features/agent-status/manualQuota.ts");
+  assert.equal(formatResetMask("2026"), "2026");
+  assert.equal(formatResetMask("202612"), "2026/12");
+  assert.equal(formatResetMask("20261210"), "2026/12/10");
+  assert.equal(formatResetMask("2026121009"), "2026/12/10 09");
+  assert.equal(formatResetMask("202612100908"), "2026/12/10 09:08");
+  assert.equal(formatResetMask("20261210090800"), "2026/12/10 09:08:00");
+  assert.equal(formatResetMask("2026-12-10T09:08:00.999"), "2026/12/10 09:08:00");
   const original = new Date(2028, 1, 29, 9, 4, 10, 25).getTime();
-  assert.equal(resetInputValue(original), "2028-02-29T09:04");
+  assert.equal(resetInputValue(original), "2028/02/29 09:04:10");
+  assert.equal(parseResetInput("2028/02/29 09:04:10", original), original);
   assert.equal(parseResetInput("2028-02-29T09:04", original), original);
-  assert.equal(parseResetInput("2028-02-29T09:05", original), new Date(2028, 1, 29, 9, 5).getTime());
-  for (const bad of ["", "2027-02-29T09:04", "2028-02-30T08:23", "2028-01-01", "2028-01-01T24:00", "invalid"]) {
+  assert.equal(parseResetInput("2028/02/29 09:05:42"), new Date(2028, 1, 29, 9, 5, 42).getTime());
+  assert.equal(parseResetInput("2028/02/29 09:05"), new Date(2028, 1, 29, 9, 5, 0).getTime());
+  assert.equal(isManualQuotaSource("antigravity"), true);
+  assert.equal(isManualQuotaSource("minimax"), false);
+  for (const bad of ["", "2026/12/10", "2027/02/29 09:04:00", "2028/02/30 08:23:00", "2028/01/01 24:00:00", "2028/01/01 00:00:60", "invalid"]) {
     assert.equal(parseResetInput(bad), null);
   }
 });
@@ -112,6 +124,8 @@ test("manual ring summaries put overdue records first, keep notes separate and s
   const lastMinute = quotaResetSummary([at("Soon", 1)], now + 1, "en", en.usage.manual);
   assert.equal(lastMinute.expired, true);
   assert.match(lastMinute.lines[1].text, /Soon · Due · .*08:16/);
+  const withSec = quotaResetSummary([{ id: "s", alias: "Sec", resetsAt: now - 60_000 + 42_000 }], now, "zh-CN", zhCN.usage.manual);
+  assert.equal(withSec.lines[1].text, "Sec · 已到期 · 01-09 08:14:42");
 });
 
 test("less than an hour always uses minutes, including the final partial minute of that hour", async () => {

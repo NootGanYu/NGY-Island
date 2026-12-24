@@ -1,0 +1,137 @@
+.manual-quota-island {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-sm);
+  min-width: 0;
+  margin: 0 6px 8px;
+  padding: var(--space-md) var(--space-lg);
+  color: var(--text-1);
+  background: rgba(var(--agent-ink, 241, 240, 246), 0.06);
+  border: 1px solid rgba(var(--agent-ink, 241, 240, 246), 0.1);
+  border-radius: var(--corner-xl);
+  corner-shape: var(--corner-shape);
+  --color-text: var(--text-1);
+  --color-text-muted: var(--text-2);
+  --color-popover: var(--island-popover-bg, #202229);
+  --color-white-a06: rgba(var(--agent-ink, 241, 240, 246), 0.06);
+  --color-white-a08: rgba(var(--agent-ink, 241, 240, 246), 0.08);
+  --color-white-a10: rgba(var(--agent-ink, 241, 240, 246), 0.12);
+  --color-white-a12: rgba(var(--agent-ink, 241, 240, 246), 0.14);
+  --color-inverse: rgb(var(--agent-ink, 241, 240, 246));
+  --color-inverse-ink: var(--island-bg, #14151a);
+  --color-accent: var(--color-info, #5aa9ff);
+  --color-focus-ring: rgba(var(--agent-ink, 241, 240, 246), 0.45);
+}
+
+.manual-quota-island__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
+.manual-quota-island__title {
+  margin: 0;
+  font-size: calc(13px * var(--island-font-scale, 1));
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.manual-quota-island__actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.manual-quota-island__actions .settings-dialog__primary {
+  min-height: 26px;
+  padding: 2px var(--space-md);
+  font-size: calc(12px * var(--island-font-scale, 1));
+}
+
+.manual-quota-island__body {
+  min-width: 0;
+  overflow: visible;
+}
+
+.manual-quota-island .manual-quota__list {
+  max-height: 220px;
+  gap: var(--space-xs);
+}
+
+/* Single compact row per account inside the wide island card: alias | reset time | actions. */
+.manual-quota-island .manual-quota__item {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 2px var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+}
+
+.manual-quota-island .manual-quota__item strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.manual-quota-island .manual-quota__item time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.manual-quota-island .manual-quota__item > span {
+  grid-column: 1 / -1;
+  font-size: calc(11px * var(--island-font-scale, 1));
+}
+
+.manual-quota-island .manual-quota__actions {
+  grid-column: auto;
+  flex-wrap: nowrap;
+  gap: var(--space-sm);
+  white-space: nowrap;
+}
+
+.manual-quota-island .manual-quota__actions .settings-link-button {
+  white-space: nowrap;
+}
+
+.manual-quota-island .manual-quota__form {
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+}
+
+.manual-quota-island .manual-quota__form > label {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  gap: 0 var(--space-md);
+}
+
+.manual-quota-island .manual-quota__form > label > span {
+  white-space: nowrap;
+  color: var(--text-2);
+  font-size: calc(12px * var(--island-font-scale, 1));
+}
+
+.manual-quota-island .manual-quota__form input {
+  min-height: 28px;
+  padding: 4px var(--space-md);
+  font-size: calc(12px * var(--island-font-scale, 1));
+}
+
+.manual-quota-island .manual-quota__form [role="status"],
+.manual-quota-island .manual-quota__error {
+  grid-column: 1 / -1;
+  font-size: calc(11px * var(--island-font-scale, 1));
+}
+
+.manual-quota-island .manual-quota__error {
+  color: #ff6b6b;
+}

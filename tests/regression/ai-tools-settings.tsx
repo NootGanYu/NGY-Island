@@ -133,9 +133,11 @@ const result = (title: string, tool: string) => [...document.querySelectorAll<HT
 const root = createRoot(element("#root"));
 const mount = () => root.render(<StrictMode><I18nProvider><SettingsWindow /></I18nProvider></StrictMode>);
 
+const clickedManual: string[] = [];
+
 function QuotaProbe({ settings }: { settings: IslandSettings }) {
   const { agentUsages } = useIslandAgents(settings);
-  return <AgentQuotaRings usages={agentUsages} />;
+  return <AgentQuotaRings usages={agentUsages} onOpenManual={(source) => clickedManual.push(source)} />;
 }
 
 if (!automated) {
@@ -253,7 +255,7 @@ if (!automated) {
   await checkManualQuotaHover(probe, locale, check, commands, async () => {
     await click(quota("native:antigravity"));
     await act(async () => renderQuota());
-  });
+  }, clickedManual);
   await act(async () => probeRoot.unmount());
 
   await page("general");

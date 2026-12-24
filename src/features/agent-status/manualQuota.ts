@@ -5,6 +5,9 @@ import type { AgentQuotaSource } from "../appearance/types";
 
 const SOURCES = ["claudeCode", "codex", "dsh", "workbuddy", "kimiCode", "zcode", "antigravity"] as const satisfies readonly AgentQuotaSource[];
 export type ManualQuotaSource = typeof SOURCES[number];
+export function isManualQuotaSource(value: string): value is ManualQuotaSource {
+  return (SOURCES as readonly string[]).includes(value);
+}
 export type ManualReset = { id: string; alias: string; resetsAt: number; note?: string };
 export type ManualResets = Partial<Record<ManualQuotaSource, ManualReset[]>>;
 
@@ -62,17 +65,32 @@ export function changeManualResets(records: readonly ManualReset[], change: Manu
   return records.map((record) => record === current ? next : record);
 }
 
+export function formatResetMask(raw: string): string {
+  const digits = raw.replace(/\D/g, "").slice(0, 14);
+  if (digits.length <= 4) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 4)}/${digits.slice(4)}`;
+  if (digits.length <= 8) return `${digits.slice(0, 4)}/${digits.slice(4, 6)}/${digits.slice(6)}`;
+  if (digits.length <= 10) return `${digits.slice(0, 4)}/${digits.slice(4, 6)}/${digits.slice(6, 8)} ${digits.slice(8)}`;
+  if (digits.length <= 12) return `${digits.slice(0, 4)}/${digits.slice(4, 6)}/${digits.slice(6, 8)} ${digits.slice(8, 10)}:${digits.slice(10)}`;
+  return `${digits.slice(0, 4)}/${digits.slice(4, 6)}/${digits.slice(6, 8)} ${digits.slice(8, 10)}:${digits.slice(10, 12)}:${digits.slice(12)}`;
+}
+
 export function resetInputValue(ms: number): string {
   const date = new Date(ms);
-  return `${getLocalDateString(date).padStart(10, "0")}T${date.toTimeString().slice(0, 5)}`;
+  return `${getLocalDateString(date).padStart(10, "0").replace(/-/g, "/")} ${date.toTimeString().slice(0, 8)}`;
 }
 
 export function parseResetInput(value: string, original?: number): number | null {
-  if (original !== undefined && resetInputValue(original) === value) return original;
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) || value.startsWith("0000")) return null;
+  const normalized = value.trim().replace(/^(\d{4})-(\d{2})-(\d{2})[T ]/, "$1/$2/$3 ");
+  if (original !== undefined) {
+    const orig = resetInputValue(original);
+    if (orig === normalized || orig.slice(0, 16) === normalized) return original;
+  }
+  if (!/^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}(:\d{2})?$/.test(normalized) || normalized.startsWith("0000")) return null;
+  const full = normalized.length === 16 ? `${normalized}:00` : normalized;
   // Round-trip to reject impossible dates and skipped local times at a DST transition.
-  const ms = Date.parse(value);
-  return Number.isFinite(ms) && resetInputValue(ms) === value ? ms : null;
+  const ms = Date.parse(full.replace(/\//g, "-").replace(" ", "T"));
+  return Number.isFinite(ms) && resetInputValue(ms) === full ? ms : null;
 }
 
 type ManualText = Translations["agent"]["usage"]["manual"];
@@ -98,6 +116,9 @@ export function quotaResetSummary(
   const dates = expired && locale !== "zh-CN" ? new Intl.DateTimeFormat(locale, {
     month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
   }) : null;
+  const datesWithSeconds = expired && locale !== "zh-CN" ? new Intl.DateTimeFormat(locale, {
+    month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+  }) : null;
   const lines: ManualQuotaSummary["lines"] = [{ text: text.heading, muted: true }];
   for (const { alias, resetsAt, note } of sorted) {
     const left = due(resetsAt) ? null : untilReset(resetsAt, now);
@@ -106,8 +127,9 @@ export function quotaResetSummary(
       left.hours = 0;
       left.minutes = 60;
     }
+    const hasSeconds = new Date(resetsAt).getSeconds() !== 0;
     const status = left ? text.remaining(left)
-      : `${text.expired} · ${dates?.format(resetsAt) ?? resetInputValue(resetsAt).slice(5).replace("T", " ")}`;
+      : `${text.expired} · ${(hasSeconds ? datesWithSeconds : dates)?.format(resetsAt) ?? resetInputValue(resetsAt).slice(5, hasSeconds ? 19 : 16).replace(/\//g, "-")}`;
     lines.push({ text: `${alias} · ${status}`, ...(note ? { note } : {}) });
   }
   return { count: records.length, expired, label: text.badge(records.length, expired), lines };
