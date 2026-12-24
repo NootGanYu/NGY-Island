@@ -11,7 +11,7 @@ export type AiToolsText = {
   manual: {
     title: string; empty: string; manage: string;
     edit: string; extend: string; delete: string; confirmDelete: string; limit: (count: number) => string;
-    add: string; save: string; cancel: string; alias: string; time: string; date: string; hour: string; minute: string; second: string; note: string;
+    add: string; save: string; cancel: string; alias: string; time: string; note: string;
     aliasRequired: string; timeRequired: string; saveFailed: string;
     summary: (count: number, date: string) => string;
   };
@@ -34,7 +34,7 @@ export const aiTools = {
     manual: {
       title: "手动账号登记", empty: "尚未登记 7 天额度重置时间", manage: "管理",
       edit: "编辑", extend: "+7 天", delete: "删除", confirmDelete: "确认删除", limit: (count) => `每个工具最多登记 ${count} 个账号。`,
-      add: "新增账号", save: "保存", cancel: "取消", alias: "账号别名", time: "7 天额度重置时间", date: "日期", hour: "时", minute: "分", second: "秒", note: "备注（选填）",
+      add: "新增账号", save: "保存", cancel: "取消", alias: "账号别名", time: "7 天额度重置时间", note: "备注（选填）",
       aliasRequired: "请输入账号别名。", timeRequired: "请选择有效的日期和时间。", saveFailed: "未能保存，请检查记录后重试。",
       summary: (count, date) => `${count} 条 · 最近重置 ${date}`,
     },
@@ -53,7 +53,7 @@ export const aiTools = {
     manual: {
       title: "Manual accounts", empty: "No 7-day quota resets recorded", manage: "Manage",
       edit: "Edit", extend: "+7 days", delete: "Delete", confirmDelete: "Confirm deletion", limit: (count) => `Up to ${count} accounts per tool.`,
-      add: "Add account", save: "Save", cancel: "Cancel", alias: "Account alias", time: "7-day quota reset time", date: "Date", hour: "Hour", minute: "Minute", second: "Second", note: "Note (optional)",
+      add: "Add account", save: "Save", cancel: "Cancel", alias: "Account alias", time: "7-day quota reset time", note: "Note (optional)",
       aliasRequired: "Enter an account alias.", timeRequired: "Choose a valid date and time.", saveFailed: "Couldn’t save. Check the record and try again.",
       summary: (count, date) => `${count} ${count === 1 ? "account" : "accounts"} · Reset ${date}`,
     },
@@ -72,7 +72,7 @@ export const aiTools = {
     manual: {
       title: "アカウントの手動登録", empty: "7 日間の使用枠のリセット日時は未登録です", manage: "管理",
       edit: "編集", extend: "+7 日", delete: "削除", confirmDelete: "削除を確定", limit: (count) => `ツールごとに最大 ${count} 件まで登録できます。`,
-      add: "アカウントを追加", save: "保存", cancel: "キャンセル", alias: "アカウントの別名", time: "7 日間の使用枠のリセット日時", date: "日付", hour: "時", minute: "分", second: "秒", note: "メモ（任意）",
+      add: "アカウントを追加", save: "保存", cancel: "キャンセル", alias: "アカウントの別名", time: "7 日間の使用枠のリセット日時", note: "メモ（任意）",
       aliasRequired: "アカウントの別名を入力してください。", timeRequired: "有効な日時を選択してください。", saveFailed: "保存できませんでした。内容を確認して再試行してください。",
       summary: (count, date) => `${count} 件 · リセット ${date}`,
     },
@@ -91,7 +91,7 @@ export const aiTools = {
     manual: {
       title: "계정 수동 등록", empty: "등록된 7일 할당량 초기화 시간이 없습니다", manage: "관리",
       edit: "편집", extend: "+7일", delete: "삭제", confirmDelete: "삭제 확인", limit: (count) => `도구당 최대 ${count}개 계정을 등록할 수 있습니다.`,
-      add: "계정 추가", save: "저장", cancel: "취소", alias: "계정 별칭", time: "7일 할당량 초기화 시간", date: "날짜", hour: "시", minute: "분", second: "초", note: "메모(선택 사항)",
+      add: "계정 추가", save: "저장", cancel: "취소", alias: "계정 별칭", time: "7일 할당량 초기화 시간", note: "메모(선택 사항)",
       aliasRequired: "계정 별칭을 입력하세요.", timeRequired: "올바른 날짜와 시간을 선택하세요.", saveFailed: "저장할 수 없습니다. 내용을 확인하고 다시 시도하세요.",
       summary: (count, date) => `계정 ${count}개 · 초기화 ${date}`,
     },
@@ -110,7 +110,7 @@ export const aiTools = {
     manual: {
       title: "Cuentas manuales", empty: "Sin reinicios de cuota de 7 días registrados", manage: "Gestionar",
       edit: "Editar", extend: "+7 días", delete: "Eliminar", confirmDelete: "Confirmar eliminación", limit: (count) => `Máximo de ${count} cuentas por herramienta.`,
-      add: "Añadir cuenta", save: "Guardar", cancel: "Cancelar", alias: "Alias de la cuenta", time: "Reinicio de la cuota de 7 días", date: "Fecha", hour: "Hora", minute: "Minuto", second: "Segundo", note: "Nota (opcional)",
+      add: "Añadir cuenta", save: "Guardar", cancel: "Cancelar", alias: "Alias de la cuenta", time: "Reinicio de la cuota de 7 días", note: "Nota (opcional)",
       aliasRequired: "Introduce un alias.", timeRequired: "Elige una fecha y hora válidas.", saveFailed: "No se pudo guardar. Revisa los datos e inténtalo de nuevo.",
       summary: (count, date) => `${count} ${count === 1 ? "cuenta" : "cuentas"} · Reinicio ${date}`,
     },

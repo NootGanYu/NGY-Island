@@ -25,7 +25,7 @@ export function ManualQuotaSettingsRow({ source }: { source: ManualQuotaSource }
   const nearest = sorted.find((item) => item.resetsAt >= now) ?? sorted[sorted.length - 1];
   const summary = nearest && dates ? text.summary(records.length, dates.format(nearest.resetsAt)) : text.empty;
   return <div data-settings-row="manual-resets" data-settings-search-labels={JSON.stringify([
-    text.alias, text.time, text.date, text.hour, text.minute, text.second, text.note,
+    text.alias, text.time, text.note,
     text.add, text.save, text.cancel, text.edit, text.extend, text.delete, text.confirmDelete,
   ])}>
     <SettingsRow title={text.title} description={<span role="status">{summary}</span>}

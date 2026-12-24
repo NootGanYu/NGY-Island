@@ -77,11 +77,11 @@ export function ManualQuotaBody({ formId, listRef, editor, dates }: {
 
   return <>
     {draft ? <form className="manual-quota__form" id={formId} onSubmit={(event) => { event.preventDefault(); save(); }}>
-      <label>{text.alias}
+      <label><span>{text.alias}</span>
         <SettingsInput name="alias" required maxLength={MAX_ALIAS_LENGTH} autoComplete="off" autoFocus value={draft.alias}
           onChange={(event) => setDraft({ ...draft, alias: event.currentTarget.value })} />
       </label>
-      <label>{text.time}
+      <label><span>{text.time}</span>
         <SettingsInput
           name="resetsAt"
           className="manual-quota__mask-input"
@@ -108,7 +108,7 @@ export function ManualQuotaBody({ formId, listRef, editor, dates }: {
           }}
         />
       </label>
-      <label>{text.note}
+      <label><span>{text.note}</span>
         <SettingsInput name="note" maxLength={MAX_NOTE_LENGTH} autoComplete="off" value={draft.note}
           onChange={(event) => setDraft({ ...draft, note: event.currentTarget.value })} />
       </label>

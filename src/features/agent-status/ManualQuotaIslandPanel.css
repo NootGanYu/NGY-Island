@@ -101,7 +101,35 @@
 }
 
 .manual-quota-island .manual-quota__form {
-  gap: var(--space-md);
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+}
+
+.manual-quota-island .manual-quota__form > label {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  gap: 0 var(--space-md);
+}
+
+.manual-quota-island .manual-quota__form > label > span {
+  white-space: nowrap;
+  color: var(--text-2);
+  font-size: calc(12px * var(--island-font-scale, 1));
+}
+
+.manual-quota-island .manual-quota__form input {
+  min-height: 28px;
+  padding: 4px var(--space-md);
+  font-size: calc(12px * var(--island-font-scale, 1));
+}
+
+.manual-quota-island .manual-quota__form [role="status"],
+.manual-quota-island .manual-quota__error {
+  grid-column: 1 / -1;
+  font-size: calc(11px * var(--island-font-scale, 1));
 }
 
 .manual-quota-island .manual-quota__error {

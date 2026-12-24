@@ -109,6 +109,7 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 - class 名使用领域前缀（如 `todo-`、`media-`、`clipboard-`、`mail-`），新增 class 不得与已有 class 冲突。搬迁时保持原 class 名不变。
 - 颜色、圆角、间距优先使用 CSS 变量，不新增散落的硬编码值。
 - 保持现有视觉语言：悬浮岛、紧凑面板、透明背景、清晰的控件状态。界面方向以 `DESIGN.md` 为准。
+- **灵动岛内 UI 必须紧凑**（桌面轻量小插件定位）：表单优先「左标签 + 右输入框」同行横排，列表优先「名称 ｜ 时间/关键值 ｜ 操作」单行展示，操作按钮尽量合并进标题行，避免隔行堆叠与重复关闭按钮（详见 `DESIGN.md`）。
 - 图标使用 lucide-react，不手写图标库已有的 SVG。
 - 无障碍：能用键盘到达的控件要有 `:focus-visible` 样式（鼠标操作时 `base.css` 会隐藏按钮的焦点框）；只有图标的按钮写 `aria-label`。新的 `animation` 要在同一个文件里加 `@media (prefers-reduced-motion: reduce)` 停掉或改成不动的形式（`tests/unit/reduced-motion.test.mjs` 会检查）；`transition` 已由 `base.css` 统一处理。岛屿形状的展开、收起及配套的面板进出、翻页淡入和贴边收起、滑出是例外，始终完整播放，只在岛屿局部覆盖（2026-11-13 产品决定，见 `docs/archive/investigations/accessibility.md`）。
 
