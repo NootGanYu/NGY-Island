@@ -65,10 +65,28 @@ export function todoSyncPush(baseRevision: number, data: unknown, accountKey: st
   return invoke<TodoSyncPushResult>("todo_sync_push", { baseRevision, data, accountKey });
 }
 
+export type MobileDeviceInstance = {
+  installId: string;
+  clientType: string;
+  deviceLabel: string;
+  active: boolean;
+  lastSyncAt: number | null;
+  permissionState: string;
+  revokedAt: number | null;
+};
+
 export function todoSyncMobileAccess(accountKey?: string) {
   return invoke<MobileAccessStatus>("todo_sync_mobile_access", { accountKey });
 }
 
 export function todoSyncMobileRevokeAccess(accountKey?: string) {
   return invoke<void>("todo_sync_mobile_revoke_access", { accountKey });
+}
+
+export function todoSyncMobileDevices(accountKey?: string) {
+  return invoke<MobileDeviceInstance[]>("todo_sync_mobile_devices", { accountKey });
+}
+
+export function todoSyncMobileRevokeDevice(installId: string, accountKey?: string) {
+  return invoke<void>("todo_sync_mobile_revoke_device", { installId, accountKey });
 }

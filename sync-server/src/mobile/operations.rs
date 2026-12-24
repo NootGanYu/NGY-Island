@@ -376,6 +376,14 @@ pub async fn post_operation(
                     params![session.user_id, bumped_i64, now, serialized],
                 )
                 .map_err(|_| ApiError::internal())?;
+                if req.entity == "todo" || req.entity == "scheduledTodo" {
+                    crate::mobile::reminders::sync_reminder_plans_in_tx(
+                        &tx,
+                        session.user_id,
+                        &doc,
+                        now,
+                    )?;
+                }
                 bumped
             } else {
                 current_rev

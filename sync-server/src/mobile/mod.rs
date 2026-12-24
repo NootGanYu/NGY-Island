@@ -3,12 +3,13 @@
 pub mod auth;
 pub mod operations;
 pub mod query;
+pub mod reminders;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use axum::extract::DefaultBodyLimit;
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use axum::Router;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
@@ -61,6 +62,14 @@ pub fn desktop_routes() -> Router<Arc<AppState>> {
             "/api/v1/mobile/access",
             get(auth::get_mobile_access).delete(auth::revoke_mobile_access),
         )
+        .route(
+            "/api/v1/mobile/devices",
+            get(reminders::get_desktop_mobile_devices),
+        )
+        .route(
+            "/api/v1/mobile/devices/{install_id}",
+            delete(reminders::revoke_mobile_device_instance),
+        )
         .layer(DefaultBodyLimit::max(MAX_AUTH_BODY_BYTES))
 }
 
@@ -84,6 +93,14 @@ pub fn authed_routes() -> Router<Arc<AppState>> {
         .route(
             "/api/mobile/v1/operations",
             post(operations::post_operation),
+        )
+        .route(
+            "/api/mobile/v1/reminders/delta",
+            get(reminders::get_reminders_delta),
+        )
+        .route(
+            "/api/mobile/v1/reminders/receipts",
+            post(reminders::post_reminder_receipts),
         )
         .layer(DefaultBodyLimit::max(MAX_MOBILE_OP_BODY_BYTES))
 }

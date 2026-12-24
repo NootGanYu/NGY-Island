@@ -41,6 +41,9 @@ pub struct MobileLoginRequest {
     email: String,
     password: String,
     timezone: Option<String>,
+    client_type: Option<String>,
+    install_id: Option<String>,
+    device_label: Option<String>,
 }
 
 pub fn authenticate_mobile_in_tx(
@@ -223,14 +226,18 @@ pub async fn revoke_mobile_access(
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(|_| ApiError::internal())?;
             tx.execute(
-                "UPDATE mobile_accounts \
-                 SET enabled = 0, auth_generation = auth_generation + 1, updated_at = ?2 \
-                 WHERE user_id = ?1",
+                "UPDATE mobile_sessions SET revoked_at = ?2 \
+                 WHERE user_id = ?1 AND revoked_at IS NULL \
+                 AND id NOT IN (\
+                    SELECT session_id FROM mobile_device_instances \
+                    WHERE user_id = ?1 AND client_type = 'android-app' AND revoked_at IS NULL AND session_id IS NOT NULL\
+                 )",
                 params![user_id, now],
             )
             .map_err(|_| ApiError::internal())?;
             tx.execute(
-                "UPDATE mobile_sessions SET revoked_at = ?2 WHERE user_id = ?1 AND revoked_at IS NULL",
+                "UPDATE mobile_device_instances SET revoked_at = ?2, updated_at = ?2 \
+                 WHERE user_id = ?1 AND client_type = 'wechat-mini' AND revoked_at IS NULL",
                 params![user_id, now],
             )
             .map_err(|_| ApiError::internal())?;
@@ -323,11 +330,34 @@ pub async fn login_mobile(
     if !state.mobile.is_email_allowed(&stored_email) {
         return Err(ApiError::status(StatusCode::FORBIDDEN, "not_eligible"));
     }
-    let timezone = normalize_timezone(req.timezone.as_deref());
+    let requested_timezone = normalize_timezone(req.timezone.as_deref());
+    let client_type = match req.client_type.as_deref().map(str::trim) {
+        Some(crate::mobile::reminders::CLIENT_TYPE_ANDROID_APP) => {
+            crate::mobile::reminders::CLIENT_TYPE_ANDROID_APP.to_string()
+        }
+        _ => crate::mobile::reminders::CLIENT_TYPE_WECHAT_MINI.to_string(),
+    };
     let token = new_token();
     let token_hash = hash_token(&token);
     let session_id = new_token();
+    let install_id = req
+        .install_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && s.len() <= 128)
+        .map(str::to_string)
+        .unwrap_or_else(|| format!("{client_type}::{session_id}"));
+    let device_label = req
+        .device_label
+        .as_deref()
+        .map(str::trim)
+        .unwrap_or_default()
+        .chars()
+        .take(64)
+        .collect::<String>();
     let session_ttl_ms = state.mobile.session_ttl_ms;
+    let install_id_for_resp = install_id.clone();
+    let client_type_for_resp = client_type.clone();
 
     let (timezone, expires_at) = state
         .db
@@ -352,18 +382,19 @@ pub async fn login_mobile(
                     "v2_sync_required",
                 ));
             }
+            // 已有账号沿用确认过的业务时区，登录不自动覆盖 timezone
             tx.execute(
                 "INSERT INTO mobile_accounts (user_id, enabled, timezone, min_desktop_capability, auth_generation, updated_at) \
                  VALUES (?1, 1, ?2, ?3, 1, ?4) \
-                 ON CONFLICT(user_id) DO UPDATE SET enabled = 1, timezone = excluded.timezone, updated_at = excluded.updated_at",
-                params![user_id, timezone, DESKTOP_CAPABILITY_FIELD_CONFLICT, now],
+                 ON CONFLICT(user_id) DO UPDATE SET enabled = 1, updated_at = excluded.updated_at",
+                params![user_id, requested_timezone, DESKTOP_CAPABILITY_FIELD_CONFLICT, now],
             )
             .map_err(|_| ApiError::internal())?;
-            let auth_generation: i64 = tx
+            let (persisted_timezone, auth_generation): (String, i64) = tx
                 .query_row(
-                    "SELECT auth_generation FROM mobile_accounts WHERE user_id = ?1",
+                    "SELECT timezone, auth_generation FROM mobile_accounts WHERE user_id = ?1",
                     params![user_id],
-                    |row| row.get(0),
+                    |row| Ok((row.get(0)?, row.get(1)?)),
                 )
                 .map_err(|_| ApiError::internal())?;
             let expires_at = now.saturating_add(session_ttl_ms);
@@ -374,8 +405,23 @@ pub async fn login_mobile(
                 params![session_id, token_hash, user_id, auth_generation, now, expires_at],
             )
             .map_err(|_| ApiError::internal())?;
+            tx.execute(
+                "INSERT INTO mobile_device_instances \
+                 (install_id, user_id, client_type, device_label, session_id, last_sync_at, permission_state, revoked_at, created_at, updated_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'unknown', NULL, ?6, ?6) \
+                 ON CONFLICT(install_id) DO UPDATE SET \
+                 user_id = excluded.user_id, \
+                 client_type = excluded.client_type, \
+                 device_label = excluded.device_label, \
+                 session_id = excluded.session_id, \
+                 last_sync_at = excluded.last_sync_at, \
+                 revoked_at = NULL, \
+                 updated_at = excluded.updated_at",
+                params![install_id, user_id, client_type, device_label, session_id, now],
+            )
+            .map_err(|_| ApiError::internal())?;
             tx.commit().map_err(|_| ApiError::internal())?;
-            Ok((timezone, expires_at))
+            Ok((persisted_timezone, expires_at))
         })
         .await?;
 
@@ -385,6 +431,8 @@ pub async fn login_mobile(
             "token": token,
             "expiresAt": expires_at,
             "timezone": timezone,
+            "clientType": client_type_for_resp,
+            "installId": install_id_for_resp,
             "scope": ["bookkeeping", "todos", "projects"],
             "account": {
                 "id": format!("acct_{user_id}"),
