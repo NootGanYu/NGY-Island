@@ -2,6 +2,8 @@
 
 常规入口见 [AGENTS.md](../AGENTS.md#常用命令)；正式应用/插件发布见 [updater.md](../docs/updater.md)，本页登记不接入常规命令的手动检查。不要把专项浏览器 mock 或历史样本当真机验收。
 
+`pnpm test:regression` 在结尾的 `First-attempt failures` 中报告本次运行（分片时为当前分片）的首跑失败页数、总页数和失败率。普通回归页失败后会单独重跑一次，重跑通过的页面仍计入首跑失败并单独列出。最终退出码以重跑后的结果为准。性能页 `shapePerf` 不重跑。
+
 | 手动专项工具 | 运行方式（仓库根目录） | 用途 |
 | --- | --- | --- |
 | [check-screenshot-scaling.mjs](check-screenshot-scaling.mjs) | `node scripts/check-screenshot-scaling.mjs` | 独立截图缩放检查；启动回归 Vite 与无头 Chrome/Edge，在同一个截图回归页中连续切换分辨率、DPR、自定义缩放及负坐标，按 `screenshot-scaling-cases.mjs` 中的场景并重复部分旧场景，验证坐标/物理像素在不重载 WebView 时仍正确。每场景输出 PASS 及检查数，失败非零退出。常规 `pnpm test:regression` 同样覆盖各缩放场景；本脚本额外检查连续场景，不接入常规命令、不删除。真实多屏 DPI 还需桌面验收。 |

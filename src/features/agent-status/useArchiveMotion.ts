@@ -11,9 +11,7 @@ const EASING = "cubic-bezier(0.2, 0.7, 0.3, 1)";
 /** How far a row slides right as it fades, before its height folds away. */
 const SLIDE_PX = 18;
 
-/** How long a row takes to turn into dust (agent-dissolve-sweep in ArchiveDissolve.css). */
-export const DISSOLVE_MS = 480;
-/** Then its height folds away. */
+/** Time to fold the row after its particles disperse. */
 const FOLD_MS = 160;
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -27,7 +25,7 @@ function dustColor(element: HTMLElement) {
 }
 
 /** Sweeps the row away from left to right behind a front of dust in its light's colour. */
-function dissolve(element: HTMLElement, then: () => void) {
+function dissolve(element: HTMLElement, onDissolved: () => void) {
   const color = dustColor(element);
   if (color) element.style.setProperty("--dust-color", color);
   const dust = document.createElement("span");
@@ -35,7 +33,11 @@ function dissolve(element: HTMLElement, then: () => void) {
   dust.setAttribute("aria-hidden", "true");
   element.append(dust);
   element.classList.add("agent-dissolving");
-  window.setTimeout(then, DISSOLVE_MS);
+  // The CSS clock can start after the click. Ignore unrelated card animations and
+  // still complete the archive if a layout change cancels the dissolve.
+  const particles = element.getAnimations({ subtree: true }).filter((animation) =>
+    animation instanceof CSSAnimation && animation.animationName.startsWith("agent-dissolve-"));
+  void Promise.allSettled(particles.map((animation) => animation.finished)).then(onDissolved);
 }
 
 function undissolve(element: HTMLElement) {

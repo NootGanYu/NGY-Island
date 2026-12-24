@@ -220,7 +220,7 @@ export function IslandShell({
   const islandRef = useRef<HTMLElement>(null);
   const wheelSwitches = !isExpanded && !isTucked && !preview && !quotaAlert && !batteryAlert && !lyricsPreview;
   useCollapsedWheelSwitch(islandRef, wheelSwitches ? onSwitchCollapsedItem ?? null : null);
-  const tuckMorphClass = useTuckMorph(isTucked, tuckStyle);
+  const tuckMorphClass = useTuckMorph(isTucked, tuckStyle, islandRef);
   const contentRef = usePageFadeIn<HTMLDivElement>(page, mode);
   const panelRef = useMotionLayer<HTMLDivElement>(mode, page, expandedHeight);
   const qqNotificationCount = qqNotifications.snapshot.items.length;

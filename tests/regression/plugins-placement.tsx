@@ -14,6 +14,7 @@ import { I18nProvider, LOCALE_STORAGE_KEY, TRANSLATIONS } from "../../src/i18n";
 import { PLUGINS_EVENT, type InstalledPlugin, type PluginManifest } from "../../src/features/plugins/api";
 import { DISABLED_NATIVE_PLUGINS_KEY, NATIVE_PLUGINS_KEY } from "../../src/features/plugins/native";
 import { pluginMock } from "./settingsMocks";
+import { waitForLayout } from "./waitForLayout";
 import eyeCare from "../../plugins/eye-care/fly-island-plugin.json";
 import minimax from "../../plugins/minimax/fly-island-plugin.json";
 import deviceBattery from "../../plugins/device-battery/fly-island-plugin.json";
@@ -145,8 +146,10 @@ if (!query.has("test")) {
     && tool("minimax")?.dataset.agentToolExpanded === "true",
     "MiniMax market settings reveal its named and branded card on AI Tools");
   const panel = one(".editor-panel")!;
-  const offset = tool("minimax")!.getBoundingClientRect().top - panel.getBoundingClientRect().top;
-  check(offset >= 0 && offset < panel.clientHeight, "Open settings scrolls to the tool");
+  check(await waitForLayout(() => {
+    const offset = tool("minimax")!.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+    return offset >= 0 && offset < panel.clientHeight;
+  }), "Open settings scrolls to the tool");
 
   await open("plugins");
   await install("cursor");

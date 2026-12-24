@@ -14,6 +14,7 @@ import { previewCollapsedWidth } from "../../src/windows/island/panelPreviewPlan
 import { useCollapsedTodo } from "../../src/windows/island/useCollapsedTodo";
 import { useSettingsPanelPreview } from "../../src/windows/settings/useSettingsPanelPreview";
 import { PANEL_PREVIEW_STORAGE_KEY, requestPanelPreview, type PanelPreviewMode } from "../../src/windows/settings/storage";
+import { waitForLayout } from "./waitForLayout";
 
 Object.assign(globalThis, { isTauri: true, IS_REACT_ACT_ENVIRONMENT: true });
 mockIPC((command) => command === "get_foreground_fullscreen" ? { active: false, onIslandMonitor: false } : null, { shouldMockEvents: true });
@@ -191,26 +192,19 @@ try {
     );
   }
   await act(async () => root.render(<StrictMode><FixedLyricsShelfHarness /></StrictMode>));
-  await wait(80);
   const barWidth = () => document.querySelector<HTMLElement>(".island__collapsed")!.getBoundingClientRect().width;
   const textWidth = () => document.querySelector<HTMLElement>(".island__text-slot")!.getBoundingClientRect().width;
-  const manualBaseBar = barWidth();
-  const manualBaseText = textWidth();
-  await act(async () => setShelfVisible(true));
-  await wait(80);
-  check(barWidth() >= manualBaseBar + 42 && textWidth() >= manualBaseText - 0.5,
-    "Manual fixed-width lyrics expand for the shelf badge without squeezing lyric space");
+  const checkShelf = async (label: string) => {
+    const baseBar = barWidth(), baseText = textWidth();
+    await act(async () => setShelfVisible(true));
+    check(await waitForLayout(() => barWidth() >= baseBar + 42 && textWidth() >= baseText - 0.5), label);
+    return baseBar;
+  };
+  const manualBaseBar = await checkShelf("Manual fixed-width lyrics expand for the shelf badge without squeezing lyric space");
   await act(async () => setShelfVisible(false));
-  await wait(80);
-  check(barWidth() === manualBaseBar, "Removing the last shelf item restores manual fixed width");
+  check(await waitForLayout(() => barWidth() === manualBaseBar), "Removing the last shelf item restores manual fixed width");
   await act(async () => setAutoWidthMode(true));
-  await wait(80);
-  const preferredBaseBar = barWidth();
-  const preferredBaseText = textWidth();
-  await act(async () => setShelfVisible(true));
-  await wait(80);
-  check(barWidth() >= preferredBaseBar + 42 && textWidth() >= preferredBaseText - 0.5,
-    "Fixed lyrics width in adaptive mode expands for the shelf badge without squeezing lyric space");
+  await checkShelf("Fixed lyrics width in adaptive mode expands for the shelf badge without squeezing lyric space");
   results.textContent = `${messages.join("\n")}\nALL PASS`;
   results.dataset.result = "passed";
 } catch (error) {

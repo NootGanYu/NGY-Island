@@ -1,24 +1,36 @@
 import { act } from "react";
 import { TRANSLATIONS } from "../../src/i18n";
+import { waitForLayout } from "./waitForLayout";
 
 export async function checkNotificationAppDropdown(panel: HTMLElement, check: (ok: unknown, message: string) => void) {
   const t = TRANSLATIONS["zh-CN"].settings.messageSources;
   const toggle = [...panel.querySelectorAll<HTMLLabelElement>("label")].find((label) => label.textContent === t.captureEnable)!;
-  const wait = () => new Promise((resolve) => setTimeout(resolve, 200));
-  await act(wait);
+  check(await waitForLayout(() => !!toggle.control?.matches(":enabled")), "Notification capture settings loaded");
   await act(async () => toggle.click());
   // Also cover a short embedded scroll pane on the runner's taller desktop viewport.
   const previousMaxHeight = panel.style.maxHeight;
   panel.style.maxHeight = "220px";
   const trigger = panel.querySelector<HTMLButtonElement>(`button[aria-label="${t.captureAdd}"]`)!;
+  // Exercise opening during the page's 6px entrance, even on a fast renderer.
+  const entrance = trigger.closest(".editor-panel > *")?.getAnimations()
+    .find((animation) => animation instanceof CSSAnimation && animation.animationName === "settings-page-enter");
+  if (entrance) {
+    entrance.pause();
+    entrance.currentTime = 0;
+  }
   await act(async () => trigger.scrollIntoView({ block: "end" }));
-  await act(async () => { trigger.focus({ preventScroll: true }); trigger.click(); await wait(); });
+  await act(async () => { trigger.focus({ preventScroll: true }); trigger.click(); });
   const menu = panel.querySelector<HTMLElement>(`[role=listbox][aria-label="${t.captureAdd}"]`)!;
-  const menuDeadline = performance.now() + 1500;
-  while (menu.getAnimations().some((animation) => animation.playState === "running") && performance.now() < menuDeadline) await act(wait);
-  const bounds = panel.getBoundingClientRect(), list = menu.getBoundingClientRect();
-  check(list.left >= bounds.left - 2 && list.right <= bounds.right + 2 && list.top >= bounds.top - 2 && list.bottom <= bounds.bottom + 2,
-    `Notification app menu fits the scroll pane in both axes beside the sidebar (${(list.left - bounds.left).toFixed(1)}, ${(bounds.right - list.right).toFixed(1)}, ${(list.top - bounds.top).toFixed(1)}, ${(bounds.bottom - list.bottom).toFixed(1)})`);
+  check(await waitForLayout(() => !menu.getAnimations().some((animation) => animation.playState === "running"), 1500),
+    "Notification menu finishes opening");
+  entrance?.finish();
+  const margins = () => {
+    const bounds = panel.getBoundingClientRect(), list = menu.getBoundingClientRect();
+    return [list.left - bounds.left, bounds.right - list.right, list.top - bounds.top, bounds.bottom - list.bottom];
+  };
+  check(await waitForLayout(() => margins().every((gap) => gap >= -2)),
+    `Notification app menu fits the scroll pane in both axes beside the sidebar (${margins().map((gap) => gap.toFixed(1)).join(", ")})`);
+  const list = menu.getBoundingClientRect();
   check(menu.hasAttribute("data-above") && list.bottom <= trigger.getBoundingClientRect().top,
     "Notification app menu opens above a trigger near the bottom of the scroll pane");
   check(list.height < 232, "Available height in a short scroll pane caps the menu below its default maximum");
