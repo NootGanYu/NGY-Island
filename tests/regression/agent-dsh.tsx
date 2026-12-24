@@ -72,6 +72,24 @@ export async function checkWorkbuddyRing(root: Root, sessions: AgentSessionSumma
   await act(async () => { promptButton?.click(); await new Promise((resolve) => setTimeout(resolve, 20)); });
   check(loginCalls.length === callsBefore + 1 && loginCalls[loginCalls.length - 1] === "open_workbuddy_login",
     "点 WorkBuddy 额度环打开登录窗口");
+  const key = "fly-island-agent-manual-quota-resets";
+  const saved = localStorage.getItem(key);
+  const manual = [{ id: "one", alias: "Studio", resetsAt: Date.now() + 5400000 }];
+  try {
+    await render(filterQuotaUsages(data, ["dsh", "workbuddy"]));
+    await act(async () => {
+      localStorage.setItem(key, JSON.stringify({ dsh: manual, workbuddy: manual }));
+      window.dispatchEvent(new StorageEvent("storage", { key, storageArea: localStorage }));
+    });
+    const labels = [...fixture.querySelectorAll(".quota-rings__target")].map((target) => target.getAttribute("aria-label") ?? "");
+    check(labels.length === 2 && labels[0].includes("¥12.35") && labels[1].includes("125.5 积分")
+      && labels.every((label) => label.includes("Studio") && label.includes("手动记录")), "手动记录和 DSH 余额、WorkBuddy 积分共存");
+    await render(filterQuotaUsages(data, []));
+    check(!fixture.querySelector(".agent-quota"), "已有手动记录时隐藏所有来源仍会收起额度行");
+  } finally {
+    if (saved === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, saved);
+  }
   fixture.style.removeProperty("--island-font-scale");
 }
 

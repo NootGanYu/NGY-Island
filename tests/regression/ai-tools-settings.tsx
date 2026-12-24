@@ -7,6 +7,7 @@ import "../../src/styles/fonts.css";
 import "../../src/styles/base.css";
 import { I18nProvider, LOCALE_STORAGE_KEY, TRANSLATIONS } from "../../src/i18n";
 import { SettingsWindow } from "../../src/windows/settings/SettingsWindow";
+import { installSameWindowStorageEvents } from "../../src/lib/sameWindowStorageEvents";
 import { AgentQuotaRings } from "../../src/features/agent-status/AgentQuotaRings";
 import { useIslandAgents } from "../../src/windows/island/useIslandAgents";
 import { loadSettings } from "../../src/features/appearance/storage";
@@ -18,6 +19,8 @@ import { NATIVE_PLUGINS_KEY, DISABLED_NATIVE_PLUGINS_KEY } from "../../src/featu
 import minimax from "../../plugins/minimax/fly-island-plugin.json";
 import doubao from "../../plugins/doubao-sessions/fly-island-plugin.json";
 import { commands, pluginMock, setMockWorkbuddy } from "./settingsMocks";
+import { checkManualEditor } from "./manualQuotaSettings";
+import { checkManualQuotaHover } from "./quotaRingHover";
 
 const query = new URLSearchParams(location.search);
 const automated = query.has("test");
@@ -36,6 +39,7 @@ localStorage.setItem("fly-island-settings", JSON.stringify({ colorScheme: theme,
 localStorage.setItem(NATIVE_PLUGINS_KEY, JSON.stringify(["cursor", "kimiCode", "codebuddy", "hermes", "antigravity", "zcode", "relay"]));
 localStorage.setItem(DISABLED_NATIVE_PLUGINS_KEY, JSON.stringify(["codebuddy"]));
 localStorage.removeItem("fly-island-agent-approval");
+localStorage.removeItem("fly-island-agent-manual-quota-resets");
 localStorage.removeItem("fly-island-agent-sounds");
 localStorage.removeItem("fly-island-settings-focus");
 localStorage.removeItem("fly-island-settings-legacy-ui");
@@ -60,6 +64,11 @@ pluginMock.handle = (command, args) => {
   const id = String(args.id);
   if (command === "get_plugins") return structuredClone({ registry: { installed, developerMode: false, indexUrl: "" }, live });
   if (command === "get_agent_status") return status;
+  if (command === "get_agent_usage") return {
+    updatedAt: now, fiveHour: { name: "", used: 27, resetsAt: null }, sevenDay: { name: "", used: 62, resetsAt: null },
+    models: [], plan: null, source: "hud",
+  };
+  if (command === "get_dsh_usage") return Promise.reject("dsh:credential");
   if (command === "get_agent_hooks_state") return hooks;
   if (command === "install_agent_status_hooks") {
     hookCalls.push(command);
@@ -198,7 +207,6 @@ if (!automated) {
   await act(async () => renderQuota());
   await waitFor(ring, "restored MiniMax ring");
   check(ring() && loadSettings().agentShowMinimaxQuota, "Re-enabling MiniMax restores its actual quota renderer");
-  await act(async () => probeRoot.unmount());
   await click(disclosure("package:minimax"));
 
   await querySettings(text.agent.tools.quota);
@@ -219,6 +227,34 @@ if (!automated) {
   await click(result(text.agent.zcodeApiKey.title, text.plugins.market.items.zcode.name)!);
   await waitFor(() => rowFound("native:zcode", "api-key"), "conditional dialog label highlight");
   check(expanded("native:zcode") && !document.querySelector(".settings-dialog"), "Searching a dialog option locates its existing entry without invoking it");
+
+  const manualTitle = locale === "en" ? "Manual accounts" : "手动账号登记";
+  await querySettings(manualTitle);
+  const manualResult = result(manualTitle, text.plugins.market.items.antigravity.name);
+  check(document.querySelectorAll(".settings-search__item").length === 7 && manualResult,
+    "Only the seven built-in and native quota tools index manual accounts");
+  await click(manualResult!);
+  await waitFor(() => rowFound("native:antigravity", "manual-resets"), "manual accounts in a folded tool");
+  const manualRow = element("[data-settings-anchor='native:antigravity'] [data-settings-row='quota'] + [data-settings-row='manual-resets']");
+  check(expanded("native:antigravity") && manualRow.querySelector(".settings-row__description")?.textContent,
+    "Search expands Antigravity and highlights the empty manual row immediately after its quota toggle");
+  await click(manualRow.querySelector("button")!);
+  check(element<HTMLDialogElement>("dialog").open && element("dialog").contains(document.activeElement),
+    "Manage opens a modal with keyboard focus inside");
+  await act(async () => element("dialog").dispatchEvent(new Event("cancel", { cancelable: true })));
+  check(!document.querySelector("dialog") && expanded("native:antigravity"), "Dismiss only closes the manual dialog");
+  // Like the island with embedded settings, both roots here share the same window.
+  installSameWindowStorageEvents();
+  await checkManualEditor(manualRow, locale, check);
+  const probe = element("#quota-probe");
+  probe.hidden = false;
+  probe.style.cssText = "position: fixed; top: 100px; left: 8px; width: min(460px, 96vw)";
+  await act(async () => renderQuota());
+  await checkManualQuotaHover(probe, locale, check, commands, async () => {
+    await click(quota("native:antigravity"));
+    await act(async () => renderQuota());
+  });
+  await act(async () => probeRoot.unmount());
 
   await page("general");
   await act(async () => setMockWorkbuddy({ status: "loginRequired" }));

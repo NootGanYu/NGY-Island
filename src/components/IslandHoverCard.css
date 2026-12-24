@@ -53,8 +53,29 @@
   text-overflow: ellipsis;
 }
 
+.island-hover-card--list {
+  box-sizing: border-box;
+  width: max-content;
+  max-height: calc(100vh - 12px);
+  grid-auto-rows: max-content;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.island-hover-card--list .island-hover-card__line > span {
+  min-width: 0;
+  overflow: visible;
+}
+
 .island-hover-card__line--muted {
   color: var(--text-3);
+}
+
+.island-hover-card--compact .island-hover-card__line--muted,
+.island-hover-card__note {
+  color: color-mix(in srgb, currentColor 68%, transparent);
 }
 
 .island-hover-card__dot {

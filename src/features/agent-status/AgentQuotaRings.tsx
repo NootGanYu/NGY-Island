@@ -4,6 +4,8 @@ import type { AgentProvider, AgentUsage } from "./api";
 import { openWorkbuddyLogin } from "./api";
 import { isStale, percentLeft, quotaRings, untilReset, usageLineCount, windowLabel, windowSummary, type AgentUsages } from "./usage";
 import { useAgentUsages } from "./useAgentUsages";
+import { quotaResetSummary, type ManualQuotaSource, type ManualQuotaSummary } from "./manualQuota";
+import { useManualResets } from "./useManualResets";
 import { DshProblemNote, DshQuotaRing } from "./DshQuotaRing";
 import { QuotaRings } from "./QuotaRings";
 import { RelayQuotaRings } from "./RelayQuotaRing";
@@ -28,10 +30,19 @@ const EMPTY_SOURCE_USAGE: Record<"claudeCode" | "codex" | "kimiCode" | "zcode" |
  * Any source ticked in settings stays visible with dim unknown arcs even when unreadable/expired.
  */
 export function AgentQuotaRings({ usages: given }: { usages?: AgentUsages }) {
-  const text = useTranslation().agent.usage;
+  const t = useTranslation();
+  const text = t.agent.usage;
   const own = useAgentUsages(given === undefined);
   const usages = given ?? own;
+  const [records] = useManualResets();
+  if (usageLineCount(usages) === 0) return null;
   const enabled = new Set(usages.enabledSources ?? []);
+  // The open session panel already ticks every 30s. readAt can stay zero without a local login.
+  const now = Date.now();
+  const manual = (source: ManualQuotaSource) => enabled.has(source)
+    ? quotaResetSummary(records[source], now, t.localeTag, text.manual) : undefined;
+  const dsh = manual("dsh");
+  const workbuddy = manual("workbuddy");
   const agents: ["claudeCode" | "codex" | "kimiCode" | "zcode" | "antigravity", AgentUsage | null][] = [
     ["claudeCode", usages.claude],
     ["codex", usages.codex],
@@ -39,25 +50,27 @@ export function AgentQuotaRings({ usages: given }: { usages?: AgentUsages }) {
     ["zcode", usages.zcode ?? null],
     ["antigravity", usages.antigravity ?? null],
   ];
-  const shown = agents.flatMap<[AgentProvider, AgentUsage, boolean]>(([provider, usage]) => {
+  const shown = agents.flatMap<[ManualQuotaSource, AgentUsage, boolean]>(([provider, usage]) => {
     const keepEmpty = enabled.has(provider);
     const resolved = usage ?? (keepEmpty ? EMPTY_SOURCE_USAGE[provider] : null);
     return resolved && quotaRings(resolved, keepEmpty) !== null ? [[provider, resolved, keepEmpty]] : [];
   });
-  if (usageLineCount(usages) === 0) return null;
   const showDsh = Boolean(usages.dsh?.wallets.length);
   const showRelay = Boolean(usages.relay?.accounts.length);
   const workbuddyNeedsLogin = enabled.has("workbuddy")
     && (usages.workbuddyStatus === "loginRequired" || usages.workbuddyStatus === "signedOut");
   return (
     <div className="agent-quota">
-      {shown.map(([provider, usage, keepEmpty]) => <AgentQuota key={provider} provider={provider} usage={usage} now={usages.readAt} keepEmpty={keepEmpty} />)}
-      {showDsh && usages.dsh ? <DshQuotaRing usage={usages.dsh} now={usages.readAt} />
-        : usages.dshProblem ? <DshProblemNote problem={usages.dshProblem} />
-          : enabled.has("dsh") && <QuotaRingPair provider="dsh" outer={null} inner={null} label={text.rings(text.dshLabel, [])} hints={[text.ringUnknown(text.dshLabel), text.ringUnknown(text.dshLabel)]} />}
-      {usages.workbuddy ? <WorkbuddyQuotaRing usage={usages.workbuddy} now={Math.max(usages.readAt, usages.workbuddy.updatedAt)} />
-        : workbuddyNeedsLogin ? <WorkbuddyLoginPrompt status={usages.workbuddyStatus === "signedOut" ? "signedOut" : "loginRequired"} />
-          : enabled.has("workbuddy") && <QuotaRingPair provider="workbuddy" outer={null} inner={null} label={text.rings(text.workbuddy.label, [])} hints={[text.ringUnknown(text.workbuddy.label), text.ringUnknown(text.workbuddy.label)]} />}
+      {shown.map(([provider, usage, keepEmpty]) => <AgentQuota key={provider} provider={provider} usage={usage}
+        now={usages.readAt} keepEmpty={keepEmpty} manual={manual(provider)} />)}
+      {showDsh && usages.dsh ? <DshQuotaRing usage={usages.dsh} now={usages.readAt} manual={dsh} />
+        : usages.dshProblem ? <DshProblemNote problem={usages.dshProblem} manual={dsh} />
+          : enabled.has("dsh") && <QuotaRingPair provider="dsh" outer={null} inner={null} manual={dsh}
+            label={text.rings(text.dshLabel, [])} hints={dsh ? undefined : [text.ringUnknown(text.dshLabel), text.ringUnknown(text.dshLabel)]} />}
+      {usages.workbuddy ? <WorkbuddyQuotaRing usage={usages.workbuddy} now={Math.max(usages.readAt, usages.workbuddy.updatedAt)} manual={workbuddy} />
+        : workbuddyNeedsLogin ? <WorkbuddyLoginPrompt status={usages.workbuddyStatus === "signedOut" ? "signedOut" : "loginRequired"} manual={workbuddy} />
+          : enabled.has("workbuddy") && <QuotaRingPair provider="workbuddy" outer={null} inner={null} manual={workbuddy}
+            label={text.rings(text.workbuddy.label, [])} hints={workbuddy ? undefined : [text.ringUnknown(text.workbuddy.label), text.ringUnknown(text.workbuddy.label)]} />}
       {showRelay && usages.relay ? <RelayQuotaRings usage={usages.relay} now={usages.readAt} />
         : enabled.has("relay") && <QuotaRingPair provider="relay" outer={null} inner={null} label={text.rings(text.relay.source, [])} hints={[text.ringUnknown(text.relay.source), text.ringUnknown(text.relay.source)]} />}
       <PluginQuotaRings items={usages.plugins ?? []} />
@@ -70,7 +83,7 @@ export function AgentQuotaRings({ usages: given }: { usages?: AgentUsages }) {
  * says so and points at sign-in, and selecting the ring opens the login window. A
  * transient read failure keeps the dim unknown ring instead.
  */
-function WorkbuddyLoginPrompt({ status }: { status: "loginRequired" | "signedOut" }) {
+function WorkbuddyLoginPrompt({ status, manual }: { status: "loginRequired" | "signedOut"; manual?: ManualQuotaSummary }) {
   const text = useTranslation().agent.usage;
   const [busy, setBusy] = useState(false);
   const prompt = status === "signedOut" ? text.workbuddy.signInPrompt : text.workbuddy.loginPrompt;
@@ -86,12 +99,15 @@ function WorkbuddyLoginPrompt({ status }: { status: "loginRequired" | "signedOut
       inner={null}
       label={text.rings(text.workbuddy.label, [prompt])}
       hints={[prompt, prompt]}
+      manual={manual}
       onClick={open}
     />
   );
 }
 
-function AgentQuota({ provider, usage, now, keepEmpty }: { provider: AgentProvider; usage: AgentUsage; now: number; keepEmpty: boolean }) {
+function AgentQuota({ provider, usage, now, keepEmpty, manual }: {
+  provider: AgentProvider; usage: AgentUsage; now: number; keepEmpty: boolean; manual?: ManualQuotaSummary;
+}) {
   const text = useTranslation().agent.usage;
   const rings = quotaRings(usage, keepEmpty);
   if (!rings) return null;
@@ -112,7 +128,8 @@ function AgentQuota({ provider, usage, now, keepEmpty }: { provider: AgentProvid
         inner={rings.inner ? percentLeft(rings.inner) : null}
         stale={stale}
         label={text.rings(label, ringWindows)}
-        hints={[hint(rings.outer, text.fiveHour), hint(rings.inner, text.weekly)]}
+        hints={manual && !ringWindows.length ? undefined : [hint(rings.outer, text.fiveHour), hint(rings.inner, text.weekly)]}
+        manual={manual}
       />
   );
 }
@@ -128,6 +145,7 @@ export function QuotaRingPair({
   stale = false,
   label,
   hints,
+  manual,
   onClick,
 }: {
   provider: AgentProvider;
@@ -138,6 +156,7 @@ export function QuotaRingPair({
   stale?: boolean;
   label?: string;
   hints?: readonly [string, string];
+  manual?: ManualQuotaSummary;
   /** Selecting the ring runs this (e.g. open sign-in); without it the ring only shows its hover card. */
   onClick?: () => void;
 }) {
@@ -148,7 +167,7 @@ export function QuotaRingPair({
       aria-label={label}
       aria-hidden={label ? undefined : true}
     >
-      <QuotaRings outer={outer} inner={inner} size={size} provider={provider} hints={hints} onClick={onClick} />
+      <QuotaRings outer={outer} inner={inner} size={size} provider={provider} hints={hints} manual={manual} onClick={onClick} />
     </span>
   );
 }

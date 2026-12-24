@@ -529,6 +529,12 @@ const ja: Translations = {
       modelQuota: "モデルクォータ",
       ringHint: (window, left) => `${window} · ${left} 残り %`,
       ringUnknown: (window) => `${window} · 利用不可`,
+      manual: {
+        heading: "手動記録", expired: "期限到来",
+        badge: (count, expired) => `手動記録 ${count} 件${expired ? "、期限到来あり" : ""}`,
+        remaining: ({ days, hours, minutes }) =>
+          days > 0 ? `残り ${days} 日 ${hours} 時間` : hours > 0 ? `残り ${hours} 時間 ${minutes} 分` : `残り ${minutes} 分`,
+      },
       balanceHint: (balance) => `バランス・${balance}`,
       rings: (label, windows) => [label, ...windows].join("; "),
     },

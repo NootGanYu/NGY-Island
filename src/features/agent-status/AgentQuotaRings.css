@@ -96,6 +96,31 @@
 }
 
 .quota-rings > svg { display: block; }
+.quota-rings__badge {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 11px;
+  height: 11px;
+  overflow: clip;
+  padding: 0 2px;
+  border-radius: var(--corner-sm);
+  pointer-events: none;
+  color: var(--color-inverse-ink);
+  background: color-mix(in srgb, var(--color-inverse) 75%, var(--color-inverse-ink));
+  font-size: min(10px, calc(var(--island-text-size-secondary) * 0.82));
+  font-weight: var(--island-text-weight);
+  line-height: 1;
+}
+
+.quota-rings__badge--due {
+  background: var(--color-warning);
+}
+
 .quota-rings__logo {
   position: absolute;
   inset: 0;
