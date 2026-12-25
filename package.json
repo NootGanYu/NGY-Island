@@ -1,7 +1,7 @@
 {
   "name": "ngy-island",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "build:web-demo": "vite build --config vite.web-demo.config.ts",
     "release": "node scripts/release/release.mjs",
+    "release:macos": "node scripts/release/build-macos-release.mjs",
     "release:prepare": "node scripts/release/prepare-wireless-battery.mjs",
     "release:plugins": "node scripts/release/release-plugins.mjs",
     "tauri": "tauri",
