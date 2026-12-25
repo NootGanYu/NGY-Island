@@ -1,5 +1,5 @@
 import { AlertTriangle, Clock, ExternalLink, Lock, RefreshCw, ServerOff, Store, UserX, WifiOff } from "lucide-react";
-import { useLocale, useTranslation } from "../../i18n";
+import { useTranslation } from "../../i18n";
 import { isSafeHttpsUrl } from "./model.ts";
 import type { DianguanjiaPanel, DianguanjiaStatus } from "./types";
 import "./DianguanjiaOverview.css";
@@ -22,7 +22,6 @@ export function DianguanjiaOverview({
   onOpenUrl,
 }: DianguanjiaOverviewProps) {
   const t = useTranslation().dianguanjia;
-  const { locale } = useLocale();
 
   if (status === "signed_out") {
     return (
@@ -99,14 +98,8 @@ export function DianguanjiaOverview({
     );
   }
 
-  const timeText = new Intl.DateTimeFormat(locale, {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).format(new Date(panel.updatedAt));
-
   return (
-    <div className={`dgj-overview${expired ? " dgj-overview--expired" : ""}`}>
+    <div className={`dgj-overview dgj-overview--${panel.tone}${expired ? " dgj-overview--expired" : ""}`}>
       {(status === "reconnecting" || status === "error") && (
         <div className="dgj-banner dgj-banner--warn" role="status">
           <WifiOff size={13} strokeWidth={1.9} aria-hidden="true" />
@@ -123,12 +116,9 @@ export function DianguanjiaOverview({
         </div>
       )}
 
-      <div className={`dgj-hero dgj-hero--${panel.tone}`}>
-        <div className="dgj-hero__top">
-          <div className="dgj-hero__headline">{panel.headline}</div>
-          <span className="dgj-hero__time">{t.overview.updatedAt(timeText)}</span>
-        </div>
-        {panel.subtitle && <div className="dgj-hero__subtitle">{panel.subtitle}</div>}
+      <div className="dgj-summary">
+        <span className="dgj-summary__headline">{panel.headline}</span>
+        {panel.subtitle && <span className="dgj-summary__subtitle">{panel.subtitle}</span>}
       </div>
 
       {panel.metrics.length > 0 && (
@@ -155,7 +145,7 @@ export function DianguanjiaOverview({
                     {row.tone === "danger" && (
                       <AlertTriangle className="dgj-row__alert-icon" size={12} strokeWidth={2} aria-hidden="true" />
                     )}
-                    <span className="dgj-row__title">{row.title}</span>
+                    <span className="dgj-row__title" title={row.title}>{row.title}</span>
                   </div>
                   {row.detail && <div className="dgj-row__detail">{row.detail}</div>}
                 </div>

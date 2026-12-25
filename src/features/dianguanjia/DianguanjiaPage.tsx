@@ -1,5 +1,4 @@
-import { Store } from "lucide-react";
-import { useTranslation } from "../../i18n";
+import { useLocale, useTranslation } from "../../i18n";
 import { DianguanjiaOverview } from "./DianguanjiaOverview";
 import { DianguanjiaReminders } from "./DianguanjiaReminders";
 import type { DianguanjiaController } from "./useDianguanjia";
@@ -47,19 +46,26 @@ export function DianguanjiaPage({
   onOpenSyncSettings,
 }: DianguanjiaPageProps) {
   const t = useTranslation().dianguanjia;
+  const { locale } = useLocale();
   const { snapshot, readIds, unreadCount, expired, now, reconnect, openUrl, markRead, markAllRead } = controller;
   const badge = statusBadgeInfo(snapshot.status, expired, t.status);
+  const updatedAt = subTab === "overview" && snapshot.panel ? new Date(snapshot.panel.updatedAt) : null;
 
   return (
     <section className="dgj-page" aria-label={t.title}>
       <header className="dgj-page__header">
-        <div className="dgj-page__brand">
-          <Store className="dgj-page__icon" size={15} strokeWidth={2} aria-hidden="true" />
-          <span className="dgj-page__title">{t.title}</span>
+        <div className="dgj-page__connection">
           <span className={`dgj-status dgj-status--${badge.tone}`}>
             <span className="dgj-status__dot" aria-hidden="true" />
             <span>{badge.label}</span>
           </span>
+          {updatedAt && Number.isFinite(updatedAt.getTime()) && (
+            <time className="dgj-page__updated" dateTime={updatedAt.toISOString()}>
+              {t.overview.updatedAt(updatedAt.toLocaleTimeString(locale, {
+                hour: "2-digit", minute: "2-digit", second: "2-digit",
+              }))}
+            </time>
+          )}
         </div>
 
         <div className="dgj-segmented" role="tablist" aria-label={t.title}>

@@ -91,7 +91,7 @@ const sampleEvents: DianguanjiaEvent[] = [
   },
 ];
 
-function Harness() {
+function Harness({ panel = samplePanel, expired = true }) {
   const [subTab, setSubTab] = useState<DianguanjiaSubTab>("overview");
   const [readIds, setReadIds] = useState<string[]>([]);
   const unreadCount = sampleEvents.filter((e) => !readIds.includes(e.eventId)).length;
@@ -103,7 +103,7 @@ function Harness() {
       email: "owner@fbkjsj.cn",
       serverUrl: "https://fbkjsj.cn/ngy-sync",
       cursor: 2,
-      panel: samplePanel,
+      panel,
       events: sampleEvents,
       lastConnectedAt: now,
       errorCode: null,
@@ -113,7 +113,7 @@ function Harness() {
     settings: { notifyFilter: "all" },
     readIds,
     unreadCount,
-    expired: true,
+    expired,
     now,
     reconnect: async () => {},
     openUrl: async (url) => {
@@ -148,6 +148,44 @@ function Harness() {
 }
 
 async function run() {
+  const balancePanel: DianguanjiaPanel = {
+    ...samplePanel,
+    headline: "暂无待处理异常",
+    subtitle: "美团点金推广 · 共享账户仅计一次",
+    tone: "normal",
+    updatedAt: now,
+    metrics: [
+      { label: "待处理", value: "0" },
+      { label: "今日已采账户", value: "1" },
+      { label: "已采账户余额", value: "¥244.05" },
+    ],
+    rows: [{
+      id: "shared",
+      title: "示例比萨（国际广场店）等14家店",
+      detail: "今日 14:33 采集",
+      badge: "点金 ABC123",
+      value: "¥244.05",
+    }],
+  };
+  await act(async () => {
+    root.render(<StrictMode><Harness panel={balancePanel} expired={false} /></StrictMode>);
+  });
+  const header = fixture.querySelector<HTMLElement>(".dgj-page__header")!;
+  const overview = fixture.querySelector<HTMLElement>(".dgj-overview")!;
+  check(!header.textContent?.includes(t.title) && !header.querySelector("svg"), "no redundant shop heading or icon");
+  check(header.textContent?.includes(t.status.live) && header.querySelector("time"), "connection and update time share the header");
+  check(overview.getBoundingClientRect().bottom - header.getBoundingClientRect().top <= 135, "one account fits in 135px including the header");
+  check(overview.querySelectorAll(".dgj-metric").length === 3 && overview.textContent?.includes("点金 ABC123"), "preserves metrics and account badge");
+
+  const page = fixture.querySelector<HTMLElement>(".dgj-page")!;
+  page.style.width = "320px";
+  page.style.setProperty("--island-font-scale", "1.3");
+  const value = page.querySelector<HTMLElement>(".dgj-row__value")!;
+  check(header.scrollWidth <= header.clientWidth && overview.scrollWidth <= overview.clientWidth, "compact panel fits a narrow island at larger text scale");
+  check(value.textContent === "¥244.05" && value.scrollWidth <= value.clientWidth, "account amount stays readable");
+  page.style.removeProperty("width");
+  page.style.removeProperty("--island-font-scale");
+
   await act(async () => {
     root.render(<StrictMode><Harness /></StrictMode>);
   });
@@ -169,6 +207,7 @@ async function run() {
     tabs[1]?.click();
   });
   check(fixture.querySelectorAll(".dgj-event").length === 2, "reminders tab renders both events");
+  check(!header.querySelector("time"), "reminders do not show the overview timestamp");
 
   const filterButtons = [...fixture.querySelectorAll<HTMLButtonElement>(".dgj-filter-pill")];
   await act(async () => {
