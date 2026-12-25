@@ -111,8 +111,11 @@ interface DomainDataDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertPendingOp(op: PendingOperationEntity)
 
-    @Query("SELECT * FROM pending_operations WHERE accountKey = :accountKey ORDER BY createdAtMs ASC")
+    @Query("SELECT * FROM pending_operations WHERE accountKey = :accountKey ORDER BY createdAtMs ASC, rowid")
     suspend fun listPendingOps(accountKey: String): List<PendingOperationEntity>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM pending_operations WHERE accountKey = :key AND targetId = :target)")
+    suspend fun hasPending(key: String, target: String): Boolean
 
     @Query("DELETE FROM pending_operations WHERE operationId = :operationId")
     suspend fun deletePendingOp(operationId: String)
@@ -125,4 +128,22 @@ interface DomainDataDao {
 
     @Query("DELETE FROM sync_conflicts WHERE conflictId = :conflictId")
     suspend fun deleteConflict(conflictId: String)
+
+    @Query("DELETE FROM todo_items WHERE accountKey = :key")
+    suspend fun clearTodos(key: String)
+
+    @Query("DELETE FROM ledger_entries WHERE accountKey = :key AND businessDate LIKE :period")
+    suspend fun clearLedger(key: String, period: String)
+
+    @Query("DELETE FROM projects WHERE accountKey = :key")
+    suspend fun clearProjects(key: String)
+
+    @Query("DELETE FROM project_items WHERE accountKey = :key")
+    suspend fun clearItems(key: String)
+
+    @Query("DELETE FROM pending_operations WHERE accountKey = :key")
+    suspend fun clearPending(key: String)
+
+    @Query("DELETE FROM sync_conflicts WHERE accountKey = :key")
+    suspend fun clearConflicts(key: String)
 }

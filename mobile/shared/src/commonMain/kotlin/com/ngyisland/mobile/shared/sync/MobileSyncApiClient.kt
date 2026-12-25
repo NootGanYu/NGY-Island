@@ -167,6 +167,17 @@ class MobileSyncApiClient(
         }.recoverCatching { throw asSyncError(it) }
     }
 
+    internal suspend fun readPage(session: MobileAccountSession, token: String, path: String, params: Map<String, String>): JsonObject {
+        val base = validateServerUrl(session.serverUrl).getOrThrow()
+        val resp = httpClient.get("$base/api/mobile/v1/$path") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+            params.forEach { (key, value) -> parameter(key, value) }
+        }
+        val text = resp.bodyAsText()
+        if (resp.status != HttpStatusCode.OK) throw mapError(resp.status.value, text)
+        return json.parseToJsonElement(text).jsonObject
+    }
+
     suspend fun fetchRemindersDelta(
         serverUrl: String,
         token: String,
@@ -270,5 +281,9 @@ class MobileSyncApiClient(
     }
 
     private fun asSyncError(t: Throwable): SyncApiError =
-        if (t is SyncApiError) t else SyncApiError.Network(t.message ?: "connection_failed")
+        when (t) {
+            is kotlinx.coroutines.CancellationException -> throw t
+            is SyncApiError -> t
+            else -> SyncApiError.Network("connection_failed")
+        }
 }

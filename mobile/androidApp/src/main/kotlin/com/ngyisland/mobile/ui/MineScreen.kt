@@ -39,6 +39,10 @@ fun MineAccountScreen(
     onResolveConflict: (conflictId: String, keepLocal: Boolean) -> Unit,
     onSendTestNotification: () -> Unit,
     onOpenReminderSettings: () -> Unit,
+    enabled: Boolean,
+    sound: Boolean,
+    vibrate: Boolean,
+    onChange: (Boolean, Boolean, Boolean) -> Unit,
     onLogout: () -> Unit,
 ) {
     Column(
@@ -52,7 +56,8 @@ fun MineAccountScreen(
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("账号与同步", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text("账号：${accountEmail ?: "未登录（当前为本地隔离模式）"}")
+                Text(accountEmail.orEmpty())
+                Text("已登录 · 账单、待办和项目")
                 Text("实例 ID：${installId.take(12)}")
                 Text("同步状态：$syncStatusText · 待上传 $pendingOpsCount 条")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -86,7 +91,10 @@ fun MineAccountScreen(
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("系统提醒诊断", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("本机提醒", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                ReminderOption("开启提醒", enabled) { onChange(it, sound, vibrate) }
+                ReminderOption("声音", sound) { onChange(enabled, it, vibrate) }
+                ReminderOption("振动", vibrate) { onChange(enabled, sound, it) }
                 Text(permissionSummary, style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = onSendTestNotification, modifier = Modifier.weight(1f)) { Text("发送测试通知") }
@@ -99,8 +107,17 @@ fun MineAccountScreen(
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("关于 ngy-island", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text("版本：$appVersionName", style = MaterialTheme.typography.bodySmall)
-                Text("架构：Kotlin Multiplatform + Room SQLite（离线优先）", style = MaterialTheme.typography.bodySmall)
+                Text("本机登记后由系统通知，无需保持应用常驻。", style = MaterialTheme.typography.bodySmall)
             }
         }
+    }
+}
+
+@Composable
+private fun ReminderOption(name: String, value: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text(name)
+        androidx.compose.material3.Switch(value, onChange)
     }
 }

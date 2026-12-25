@@ -29,6 +29,11 @@ class AndroidReminderPermissions(private val context: Context) {
         get() = prefs.getBoolean("vibration_enabled", true)
         set(value) = prefs.edit().putBoolean("vibration_enabled", value).apply()
 
+    // Android preserves channel sound and vibration after creation.
+    val channelId: String
+        get() = AndroidReminderNotifier.CHANNEL_REMINDERS +
+            (if (soundEnabled) "" else "_silent") + (if (vibrationEnabled) "" else "_still")
+
     fun currentState(): ReminderPermissionState {
         val notificationsGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(
@@ -40,7 +45,7 @@ class AndroidReminderPermissions(private val context: Context) {
         }
 
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val channel = nm.getNotificationChannel(AndroidReminderNotifier.CHANNEL_REMINDERS)
+        val channel = nm.getNotificationChannel(channelId)
         val channelEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled() &&
             (channel == null || channel.importance != NotificationManager.IMPORTANCE_NONE)
 
@@ -73,7 +78,7 @@ class AndroidReminderPermissions(private val context: Context) {
             RestrictionReason.CHANNEL_DISABLED -> {
                 Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
                     putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                    putExtra(Settings.EXTRA_CHANNEL_ID, AndroidReminderNotifier.CHANNEL_REMINDERS)
+                    putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
                 }
             }
             RestrictionReason.NOTIFICATION_PERMISSION_DENIED -> {

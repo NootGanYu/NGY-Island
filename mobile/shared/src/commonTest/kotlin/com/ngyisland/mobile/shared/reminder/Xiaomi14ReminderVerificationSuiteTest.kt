@@ -155,6 +155,24 @@ class Xiaomi14ReminderVerificationSuiteTest {
     }
 
     @Test
+    fun foregroundReconciliationAndAlarmCallbacksShareOneAlertPerMinute() = runTest {
+        val dao = InMemoryReminderDao()
+        val notifier = FakeNotificationGateway()
+        val at = shanghai0900 / 60_000L * 60_000L
+        val clock = MutableClock(at - 500L)
+        val engine = ReminderEngine(dao, FakeAlarmScheduler(), notifier, { ReminderPermissionState(true,true,true,true) }, clock)
+        engine.upsertTodoReminder(scope, "a", "A", "2026-12-24", at)
+        engine.upsertTodoReminder(scope, "b", "B", "2026-12-24", at + 10_000L)
+        clock.now = at
+        engine.reconcileAll(scope)
+        assertEquals("a", notifier.batches.single().items.single().todoId)
+        clock.now += 10_000L
+        engine.onAlarmFired(scope, at / 60_000L)
+        assertEquals(listOf(true, false), notifier.batches.map { it.alertOnce })
+        assertEquals(1, notifier.batches.map { it.groupKey }.distinct().size)
+    }
+
+    @Test
     fun t02_persistBeforeSchedule_titleEditNoRefire_rescheduleNewRound_testNotificationIsolated() = runTest {
         val dao = InMemoryReminderDao()
         val scheduler = FakeAlarmScheduler()
@@ -341,6 +359,8 @@ class Xiaomi14ReminderVerificationSuiteTest {
             )
         )
         clock.now = shanghai0900 + ReminderConstants.COMPENSATION_WINDOW_MS + 1_000L // 09:15:01
+        assertNull(engine.onAlarmFired(scope, shanghai0900 / 60_000L, "overdue-15m-1s", 1))
+        assertTrue(dao.findPlan(scope, "overdue-15m-1s")!!.overdueFlag)
         val overdueSummary = engine.reconcileAll(scope)
         assertEquals(0, overdueSummary.compensatedCount)
         assertEquals(1, overdueSummary.overdueCount)

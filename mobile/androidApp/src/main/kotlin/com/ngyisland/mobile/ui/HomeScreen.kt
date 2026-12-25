@@ -45,6 +45,8 @@ fun HomeDashboardScreen(
     hideAmounts: Boolean,
     onToggleHideAmounts: () -> Unit,
     monthSummary: LedgerPeriodSummary,
+    monthCached: Boolean,
+    haveDashboard: Boolean,
     sevenDayExpenseCents: List<Long>,
     todayTodos: List<TodoRecordModel>,
     activeProjectCount: Int,
@@ -97,16 +99,19 @@ fun HomeDashboardScreen(
                     }
                 }
                 Text(
-                    text = ledgerDisplay.monthlyExpenseText,
+                    text = if (monthCached) ledgerDisplay.monthlyExpenseText else "本月账单待联网同步",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                Text(
-                    text = "本月收入：${ledgerDisplay.monthlyIncomeText}",
+                if (monthCached) Text(
+                    text = "本月收入 ${ledgerDisplay.monthlyIncomeText}",
                     style = MaterialTheme.typography.bodySmall,
                 )
-                if (ledgerDisplay.showSevenDayChart) {
+                if (monthCached && ledgerDisplay.showSevenDayChart) {
+                    val today = sevenDayExpenseCents.lastOrNull() ?: 0L
+                    Text("今日支出 ¥" + com.ngyisland.mobile.shared.domain.MoneyMath.formatCents(today),
+                        style = MaterialTheme.typography.bodySmall)
                     val maxCents = (sevenDayExpenseCents.maxOrNull() ?: 1L).coerceAtLeast(1L)
                     Row(
                         modifier = Modifier
@@ -125,7 +130,7 @@ fun HomeDashboardScreen(
                             )
                         }
                     }
-                } else {
+                } else if (monthCached) {
                     Text(
                         text = "七日趋势已隐藏",
                         style = MaterialTheme.typography.bodySmall,
@@ -155,7 +160,7 @@ fun HomeDashboardScreen(
                     Text("${todayTodos.count { it.completed }}/${todayTodos.size}", style = MaterialTheme.typography.labelLarge)
                 }
                 if (todayTodos.isEmpty()) {
-                    Text("今日暂无待办，点此进入待办页新增", style = MaterialTheme.typography.bodyMedium)
+                    Text(if (haveDashboard) "今日暂无待办，点此进入待办页新增" else "待办待联网同步", style = MaterialTheme.typography.bodyMedium)
                 } else {
                     todayTodos.take(4).forEach { item ->
                         Text(
@@ -180,7 +185,7 @@ fun HomeDashboardScreen(
             ) {
                 Text("项目推进", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
-                    text = "活跃项目 $activeProjectCount 个 · 完成率 ${projectProgress.completionPercent}%（${projectProgress.doneItems}/${projectProgress.totalValidItems}）",
+                    text = if (!haveDashboard && activeProjectCount == 0) "项目待联网同步" else "活跃项目 $activeProjectCount 个 · 完成率 ${projectProgress.completionPercent}%（${projectProgress.doneItems}/${projectProgress.totalValidItems}）",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }

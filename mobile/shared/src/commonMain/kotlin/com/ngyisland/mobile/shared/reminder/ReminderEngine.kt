@@ -93,7 +93,16 @@ class ReminderEngine(
         deleted: Boolean = false,
         explicitReminderVersion: Long? = null,
     ): ReminderPlan = gate.withLock {
+        // All alarm callbacks and user edits are serialized with this write.
         persist(accountScope, todoId, title, businessDate, remindAtMs, completed, deleted, explicitReminderVersion)
+    }
+
+    internal suspend fun mergeRemote(
+        accountScope: String, todoId: String, title: String, businessDate: String,
+        remindAtMs: Long?, completed: Boolean, deleted: Boolean, version: Long,
+        mayReplace: suspend () -> Boolean,
+    ) = gate.withLock {
+        if (mayReplace()) persist(accountScope,todoId,title,businessDate,remindAtMs,completed,deleted,version)
     }
 
     private suspend fun persist(
@@ -214,6 +223,10 @@ class ReminderEngine(
             if (targetAt / 60_000L != minuteBucket) return@filter false
             if (targetAt > now) return@filter false // 绝不提前
             if (plan.lastFiredVersion == plan.reminderVersion) return@filter false
+            if (now - targetAt > ReminderConstants.COMPENSATION_WINDOW_MS) {
+                if (!plan.overdueFlag) dao.upsertPlan(plan.copy(overdueFlag = true).toEntity())
+                return@filter false
+            }
             if (expectedTodoId != null && plan.todoId == expectedTodoId && expectedVersion != null) {
                 plan.reminderVersion == expectedVersion
             } else {
@@ -236,7 +249,10 @@ class ReminderEngine(
 
         val batch = ReminderNotificationBatch(
             groupKey = items.first().groupKey,
-            alertOnce = all.none { it.minuteBucket == minuteBucket && it.lastFiredVersion == it.reminderVersion },
+            alertOnce = all.none {
+                it.lastFiredAtMs?.div(60_000L) == minuteBucket ||
+                    (it.minuteBucket == minuteBucket && it.lastFiredVersion == it.reminderVersion)
+            },
             items = items,
         )
         if (!deliver(batch)) return null
@@ -384,6 +400,7 @@ class ReminderEngine(
         for (plan in plans) {
             if (!plan.isActiveForScheduling || !perm.localRemindersEnabled) {
                 alarmScheduler.cancelAlarm(accountScope, plan.todoId)
+                notificationGateway.cancelNotification(accountScope, plan.todoId)
                 if (plan.registrationState != RegistrationState.CANCELLED) {
                     dao.upsertPlan(
                         plan.copy(
@@ -399,6 +416,9 @@ class ReminderEngine(
 
             val targetAt = plan.remindAtMs!!
             if (targetAt > now) {
+                if (plan.registrationState == RegistrationState.PENDING && plan.lastFiredAtMs != null) {
+                    notificationGateway.cancelNotification(accountScope, plan.todoId)
+                }
                 if (!perm.canScheduleExactReminders) {
                     alarmScheduler.cancelAlarm(accountScope, plan.todoId)
                     dao.upsertPlan(
@@ -474,8 +494,8 @@ class ReminderEngine(
 
         if (compensationItems.isNotEmpty()) {
             val batch = ReminderNotificationBatch(
-                groupKey = "ngy_reminder_comp_${now / 60_000L}",
-                alertOnce = true,
+                groupKey = "ngy_reminder_min_${now / 60_000L}",
+                alertOnce = plans.none { it.lastFiredAtMs?.div(60_000L) == now / 60_000L },
                 items = compensationItems,
             )
             if (deliver(batch)) {

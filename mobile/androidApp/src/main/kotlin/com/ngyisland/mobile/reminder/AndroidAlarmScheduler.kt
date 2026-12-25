@@ -18,6 +18,7 @@ class AndroidAlarmScheduler(private val context: Context) : SystemAlarmScheduler
     ): Result<Unit> = runCatching {
         val intent = Intent(context, ReminderAlarmReceiver::class.java).apply {
             action = ReminderAlarmReceiver.ACTION_REMINDER_DUE
+            data = alarmUri(accountScope,todoId)
             putExtra(ReminderAlarmReceiver.EXTRA_ACCOUNT_SCOPE, accountScope)
             putExtra(ReminderAlarmReceiver.EXTRA_TODO_ID, todoId)
             putExtra(ReminderAlarmReceiver.EXTRA_REMINDER_VERSION, reminderVersion)
@@ -35,6 +36,7 @@ class AndroidAlarmScheduler(private val context: Context) : SystemAlarmScheduler
     override fun cancelAlarm(accountScope: String, todoId: String) {
         val intent = Intent(context, ReminderAlarmReceiver::class.java).apply {
             action = ReminderAlarmReceiver.ACTION_REMINDER_DUE
+            data = alarmUri(accountScope,todoId)
         }
         val pi = PendingIntent.getBroadcast(
             context,
@@ -57,6 +59,7 @@ class AndroidAlarmScheduler(private val context: Context) : SystemAlarmScheduler
     ): Result<Unit> = runCatching {
         val intent = Intent(context, ReminderAlarmReceiver::class.java).apply {
             action = ReminderAlarmReceiver.ACTION_SNOOZE_DUE
+            data = alarmUri("snooze",snoozeId)
             putExtra(ReminderAlarmReceiver.EXTRA_SNOOZE_ID, snoozeId)
             putExtra(ReminderAlarmReceiver.EXTRA_ACCOUNT_SCOPE, accountScope)
             putExtra(ReminderAlarmReceiver.EXTRA_TODO_ID, todoId)
@@ -74,6 +77,7 @@ class AndroidAlarmScheduler(private val context: Context) : SystemAlarmScheduler
     override fun cancelLocalSnooze(snoozeId: String) {
         val intent = Intent(context, ReminderAlarmReceiver::class.java).apply {
             action = ReminderAlarmReceiver.ACTION_SNOOZE_DUE
+            data = alarmUri("snooze",snoozeId)
         }
         val pi = PendingIntent.getBroadcast(
             context,
@@ -86,6 +90,9 @@ class AndroidAlarmScheduler(private val context: Context) : SystemAlarmScheduler
             pi.cancel()
         }
     }
+
+    private fun alarmUri(scope: String, id: String) =
+        android.net.Uri.Builder().scheme("ngy-island").authority("alarm").appendPath(scope).appendPath(id).build()
 
     private fun alarmRequestCode(accountScope: String, todoId: String): Int =
         "$accountScope::$todoId".hashCode()

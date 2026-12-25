@@ -64,22 +64,19 @@ class ReminderActionActivity : Activity() {
 
         val app = application as NgyIslandApp
         CoroutineScope(Dispatchers.IO).launch {
-            when (intent.action) {
-                ACTION_COMPLETE -> app.reminderEngine.completeFromNotification(
-                    accountScope = accountScope,
-                    todoId = todoId,
-                    expectedVersion = version,
-                    isDeviceUnlocked = isUnlocked,
-                )
-
-                ACTION_SNOOZE_10M -> app.reminderEngine.snoozeFromNotification(
-                    accountScope = accountScope,
-                    todoId = todoId,
-                    expectedVersion = version,
-                    isDeviceUnlocked = isUnlocked,
-                )
+            try {
+                if (!isUnlocked || !app.account.matches(accountScope)) return@launch
+                when (intent.action) {
+                    ACTION_COMPLETE -> app.account.complete(todoId, version)
+                    ACTION_SNOOZE_10M -> app.reminderEngine.snoozeFromNotification(accountScope, todoId, version, true)
+                }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    android.widget.Toast.makeText(this@ReminderActionActivity, "操作未完成，请打开待办核对", android.widget.Toast.LENGTH_LONG).show()
+                }
+            } finally {
+                runOnUiThread { finish() }
             }
-            runOnUiThread { finish() }
         }
     }
 }

@@ -13,10 +13,22 @@ android {
         applicationId = "com.ngyisland.mobile"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = providers.gradleProperty("ngyVersionCode").orNull?.toInt() ?: 1
+        versionName = providers.gradleProperty("ngyVersionName").orNull ?: "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    sourceSets["main"].assets.srcDir("../../wechat-mini/assets")
+
+    val releaseStore = providers.environmentVariable("NGY_ANDROID_KEYSTORE").orNull
+    if (!releaseStore.isNullOrBlank()) {
+        signingConfigs.create("privateRelease") {
+            storeFile = file(releaseStore)
+            storePassword = providers.environmentVariable("NGY_ANDROID_STORE_PASSWORD").get()
+            keyAlias = providers.environmentVariable("NGY_ANDROID_KEY_ALIAS").get()
+            keyPassword = providers.environmentVariable("NGY_ANDROID_KEY_PASSWORD").get()
+        }
     }
 
     buildTypes {
@@ -24,6 +36,7 @@ android {
             isMinifyEnabled = false
         }
         release {
+            signingConfig = signingConfigs.findByName("privateRelease")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -64,6 +77,8 @@ android {
 }
 
 dependencies {
+    compileOnly("com.google.errorprone:error_prone_annotations:2.26.1")
+    implementation("com.caverock:androidsvg-aar:1.4")
     implementation(project(":shared"))
 
     implementation(libs.androidx.core.ktx)

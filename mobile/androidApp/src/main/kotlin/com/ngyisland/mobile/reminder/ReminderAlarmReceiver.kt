@@ -26,6 +26,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 when (intent.action) {
+                    "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" -> app.account.restore(rebuildAlarms = true)
                     ACTION_REMINDER_DUE -> {
                         val scope = intent.getStringExtra(EXTRA_ACCOUNT_SCOPE)
                             ?: ReminderConstants.ISOLATED_LOCAL_ACCOUNT
@@ -33,7 +34,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                         val version = intent.getLongExtra(EXTRA_REMINDER_VERSION, -1L)
                             .takeIf { it >= 0L }
                         val bucket = intent.getLongExtra(EXTRA_MINUTE_BUCKET, -1L)
-                        if (bucket >= 0L) {
+                        if (bucket >= 0L && app.account.permitsReminder(scope)) {
                             app.reminderEngine.onAlarmFired(
                                 accountScope = scope,
                                 minuteBucket = bucket,
@@ -45,7 +46,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
 
                     ACTION_SNOOZE_DUE -> {
                         val snoozeId = intent.getStringExtra(EXTRA_SNOOZE_ID)
-                        if (!snoozeId.isNullOrBlank()) {
+                        if (!snoozeId.isNullOrBlank() && app.account.permitsReminder(intent.getStringExtra(EXTRA_ACCOUNT_SCOPE))) {
                             app.reminderEngine.onLocalSnoozeFired(snoozeId)
                         }
                     }
@@ -56,9 +57,11 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                     Intent.ACTION_TIMEZONE_CHANGED,
                     Intent.ACTION_TIME_CHANGED,
                     Intent.ACTION_MY_PACKAGE_REPLACED -> {
-                        app.reconcileActiveReminders()
+                        app.account.restore(rebuildAlarms = true)
                     }
                 }
+            } catch (_: Exception) {
+                // The next foreground or background reconciliation retries persisted plans.
             } finally {
                 pendingResult.finish()
             }

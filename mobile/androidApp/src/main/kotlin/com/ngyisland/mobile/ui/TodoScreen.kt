@@ -1,159 +1,115 @@
 package com.ngyisland.mobile.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.ngyisland.mobile.shared.domain.TodoDomainRules
-import com.ngyisland.mobile.shared.domain.TodoRecordModel
-import com.ngyisland.mobile.shared.domain.TodoSection
+import com.ngyisland.mobile.shared.domain.*
+import kotlinx.coroutines.launch
+import java.time.*
+import java.util.UUID
 
-/**
- * Ticket 17: 每日待办与历史（今日 / 已安排 / 昨日未完成[只读] / 历史[只读]）
- */
+private fun localTime(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault())
+
 @Composable
 fun TodoViewsScreen(
-    todayDate: String,
-    yesterdayDate: String,
-    todos: List<TodoRecordModel>,
-    onAddTodo: (title: String, date: String, remindOffsetMin: Int?) -> Unit,
-    onToggleTodo: (TodoRecordModel) -> Unit,
-    onClearReminder: (TodoRecordModel) -> Unit,
-    onBack: () -> Unit,
+    todayDate: String, yesterdayDate: String, todos: List<TodoRecordModel>, overdue: Set<String>,
+    historyCached: Boolean, inspect: String?, consumed: () -> Unit, history: () -> Unit,
+    save: suspend (TodoRecordModel) -> Unit, back: () -> Unit,
 ) {
-    var selectedSection by remember { mutableStateOf(TodoSection.TODAY) }
-    var draftTitle by remember { mutableStateOf("") }
-    var remindInMinutes by remember { mutableStateOf("") }
-
-    val partitioned = remember(todos, todayDate, yesterdayDate) {
-        TodoDomainRules.partitionTodos(todos, todayDate, yesterdayDate)
+    val sections = TodoDomainRules.partitionTodos(todos,todayDate,yesterdayDate)
+    val scope = rememberCoroutineScope()
+    var section by remember { mutableStateOf(TodoSection.TODAY) }
+    var edit by remember { mutableStateOf<TodoRecordModel?>(null) }
+    var error by remember { mutableStateOf("") }
+    LaunchedEffect(inspect,todos) {
+        if (inspect != null) {
+            val found = todos.find { it.id == inspect }
+            if (found == null) error = "正在等待同步待办详情"
+            else {
+                error = ""
+                edit = found
+                consumed()
+            }
+        }
     }
-    val visibleItems = partitioned[selectedSection].orEmpty()
-    val readOnlySection = selectedSection == TodoSection.YESTERDAY_INCOMPLETE ||
-        selectedSection == TodoSection.HISTORY_READONLY
-
-    Column(
-        modifier = Modifier
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("待办", style = MaterialTheme.typography.titleLarge)
-            OutlinedButton(onClick = onBack) { Text("返回首页") }
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(
-                TodoSection.TODAY to "今日",
-                TodoSection.SCHEDULED to "已安排",
-                TodoSection.YESTERDAY_INCOMPLETE to "昨日未完",
-                TodoSection.HISTORY_READONLY to "历史",
-            ).forEach { (section, label) ->
-                FilterChip(
-                    selected = selectedSection == section,
-                    onClick = { selectedSection = section },
-                    label = { Text(label) },
-                )
+    val today = LocalDate.parse(todayDate)
+    val yesterday = sections.getValue(TodoSection.YESTERDAY_INCOMPLETE)
+    val current = sections.getValue(section)
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            SectionTitle("待办",back) {
+                edit = TodoRecordModel(UUID.randomUUID().toString(),if (section == TodoSection.SCHEDULED)
+                    today.plusDays(1).toString() else todayDate, "")
             }
+            Choices(listOf(TodoSection.TODAY,TodoSection.SCHEDULED,TodoSection.HISTORY_READONLY),section,{
+                when (it) { TodoSection.TODAY -> "今日"; TodoSection.SCHEDULED -> "已安排"; else -> "历史" }
+            }) { section = it; if (it == TodoSection.HISTORY_READONLY) history() }
+            if (section == TodoSection.TODAY) Text("今日进度  ${current.count { it.completed }} / ${current.size}")
+            if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+            if (section == TodoSection.HISTORY_READONLY && !historyCached)
+                Text("历史尚未完整缓存，请联网后查看", Modifier.padding(vertical = 24.dp))
+            else if (current.isEmpty()) Text("暂无待办",Modifier.padding(vertical = 24.dp))
         }
-
-        if (!readOnlySection) {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OutlinedTextField(
-                        value = draftTitle,
-                        onValueChange = { draftTitle = it },
-                        label = { Text("待办标题") },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = remindInMinutes,
-                        onValueChange = { remindInMinutes = it },
-                        label = { Text("提醒（几分钟后，可留空）") },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Button(
-                        onClick = {
-                            val title = draftTitle.trim()
-                            if (title.isNotEmpty()) {
-                                onAddTodo(title, todayDate, remindInMinutes.trim().toIntOrNull())
-                                draftTitle = ""
-                                remindInMinutes = ""
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("保存到本地并排队同步")
+        items(current.sortedBy { if (section == TodoSection.HISTORY_READONLY) "" else it.businessDate },key = { it.id }) { row ->
+            Card({ edit = row },Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(12.dp),verticalAlignment = Alignment.CenterVertically) {
+                    if (row.businessDate == todayDate) Checkbox(row.completed, { checked ->
+                        scope.launch {
+                            runCatching { save(row.copy(completed = checked)) }.onFailure { error = "未能更新完成状态，请重试" }
+                        }
+                    })
+                    Column {
+                        Text(row.title,style = MaterialTheme.typography.titleMedium)
+                        val time = row.remindAtMs?.let { ms ->
+                            com.ngyisland.mobile.shared.reminder.ReminderDisplayFormatter.formatForDeviceZone(ms,ZoneId.systemDefault().id,row.businessDate)
+                        }
+                        Text(listOfNotNull(row.businessDate,time,if (row.id in overdue) "已逾期" else null,
+                            if (row.completed) "已完成" else null).joinToString(" · "),style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
-        } else {
-            Text(
-                text = "昨日未完成与历史记录均为只读视图，写路径已拦截。",
-                style = MaterialTheme.typography.bodySmall,
-            )
         }
-
-        if (visibleItems.isEmpty()) {
-            Text("当前分组暂无待办", style = MaterialTheme.typography.bodyMedium)
-        } else {
-            visibleItems.forEach { item ->
-                val isReadOnly = TodoDomainRules.isReadOnlyDate(item.businessDate, todayDate)
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Checkbox(
-                                checked = item.completed,
-                                onCheckedChange = { if (!isReadOnly) onToggleTodo(item) },
-                                enabled = !isReadOnly,
-                            )
-                            Column {
-                                Text(item.title, style = MaterialTheme.typography.bodyLarge)
-                                Text(
-                                    text = "${item.businessDate}${if (item.remindAtMs != null) " · 已设提醒 v${item.reminderVersion}" else ""}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
-                        }
-                        if (!isReadOnly && item.remindAtMs != null) {
-                            OutlinedButton(onClick = { onClearReminder(item) }) { Text("清除提醒") }
-                        }
-                    }
-                }
+        if (section == TodoSection.TODAY && yesterday.isNotEmpty()) {
+            item { Text("昨日未完成 · 只读",style = MaterialTheme.typography.titleMedium) }
+            items(yesterday) { row -> TextButton({ edit = row }) { Text(row.title) } }
+        }
+        item { Spacer(Modifier.height(24.dp)) }
+    }
+    val row = edit ?: return
+    if (row.businessDate < todayDate) {
+        AlertDialog({ edit = null },title = { Text(row.businessDate) },text = { Text(row.title) },
+            confirmButton = { TextButton({ edit = null }) { Text("关闭") } })
+        return
+    }
+    val original = todos.any { it.id == row.id }
+    val draft = rememberFormDraft("todo", row.id.takeIf { original })
+    var title by draft.text("title", row.title)
+    var date by draft.field("date", LocalDate.parse(row.businessDate)) { LocalDate.parse(it) }
+    var remind by draft.field("remind", row.remindAtMs) { it.toLongOrNull() }
+    EditForm(draft, if (original) "待办详情" else "新建待办",{ edit = null },{
+        require(title.isNotBlank()) { "请填写待办" }
+        save(row.copy(title = title.trim(),businessDate = date.toString(),remindAtMs = remind))
+    }, if (original) suspend { save(row.copy(deleted = true)) } else null) {
+        OutlinedTextField(title,{ title = it },label = { Text("待办") })
+        DateButton(date,min = today) { newDate ->
+            remind = remind?.let { localTime(it).plusDays(newDate.toEpochDay() - date.toEpochDay()).toInstant().toEpochMilli() }
+            date = newDate
+        }
+        Text("提醒时间 · 本机时区")
+        val at = remind?.let(::localTime)
+        if (at != null && at.toLocalDate() != date) Text(at.toLocalDate().toString())
+        Row {
+            TimeButton(at?.toLocalTime()) { time ->
+                remind = (at?.toLocalDate() ?: date).atTime(time).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
             }
+            if (remind != null) TextButton({ remind = null }) { Text("清除提醒") }
         }
     }
 }

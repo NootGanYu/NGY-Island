@@ -23,6 +23,16 @@ import androidx.compose.ui.unit.dp
 import com.ngyisland.mobile.shared.domain.SceneryHeaderEngine
 import com.ngyisland.mobile.shared.domain.SceneryHeaderState
 import kotlinx.coroutines.delay
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.heightIn
+import com.caverock.androidsvg.SVG
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.TimeZone
 
 /**
@@ -36,12 +46,12 @@ fun SceneryHeaderBanner(
     isActive: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val deviceTz = remember { TimeZone.getDefault().id }
+    val deviceTz = TimeZone.getDefault().id
     var header by remember {
         mutableStateOf(SceneryHeaderEngine.headerAt(System.currentTimeMillis(), deviceTz))
     }
 
-    LaunchedEffect(isActive) {
+    LaunchedEffect(isActive,deviceTz) {
         if (!isActive) return@LaunchedEffect
         while (true) {
             val now = System.currentTimeMillis()
@@ -57,11 +67,25 @@ fun SceneryHeaderBanner(
         else -> Color(0xFF172846)
     }
     val fgColor = if (header.isNight) Color.White else Color(0xFF11262B)
+    val assets = LocalContext.current.assets
+    val scene by produceState<android.graphics.Picture?>(null,header.pictureName) {
+        val name = header.pictureName
+        value = withContext(Dispatchers.Default) {
+            runCatching { SVG.getFromAsset(assets,"$name.svg").renderToPicture() }.getOrNull()
+        }
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(bgColor, RoundedCornerShape(16.dp))
+            .heightIn(min = 156.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(bgColor)
+            .drawBehind {
+                scene?.let { picture ->
+                    drawIntoCanvas { it.nativeCanvas.drawPicture(picture,android.graphics.RectF(0f,0f,size.width,size.height)) }
+                }
+            }
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -75,11 +99,7 @@ fun SceneryHeaderBanner(
                 style = MaterialTheme.typography.labelLarge,
                 color = fgColor.copy(alpha = 0.8f),
             )
-            Text(
-                text = "${header.pictureName} · ${header.slideIndex + 1}/3",
-                style = MaterialTheme.typography.labelSmall,
-                color = fgColor.copy(alpha = 0.65f),
-            )
+
         }
         Text(
             text = header.greeting,

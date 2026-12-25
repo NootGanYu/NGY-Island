@@ -45,6 +45,27 @@ class AndroidKeystoreSessionStore(context: Context) {
             .apply()
     }
 
+    @Synchronized
+    fun loadDraft(installId: String, slot: String): Map<String, String> {
+        if (!isCurrent(installId)) return emptyMap()
+        val raw = prefs.getString("draft:$slot", null) ?: return emptyMap()
+        return json.decodeFromString<Map<String, String>>(raw)
+    }
+
+    @Synchronized
+    fun saveDraft(installId: String, slot: String, values: Map<String, String>) {
+        if (!isCurrent(installId)) return
+        val edit = prefs.edit()
+        if (values.isEmpty()) edit.remove("draft:$slot")
+        else edit.putString("draft:$slot", json.encodeToString(values))
+        edit.apply()
+    }
+
+    private fun isCurrent(installId: String) =
+        lifecycleState() == SessionLifecycleState.ACTIVE && loadSession()?.let {
+            it.installId == installId && it.expiresAtMs > System.currentTimeMillis()
+        } == true
+
     fun loadToken(): String? = prefs.getString("token", null)
 
     fun loadSession(): MobileAccountSession? {
@@ -60,6 +81,7 @@ class AndroidKeystoreSessionStore(context: Context) {
     /**
      * 自然到期：仅锁定会话并清除旧令牌，完整保留 session 元数据、本地数据、待上传操作和冲突供同账号重认证恢复。
      */
+    @Synchronized
     fun markExpiredLocked() {
         prefs.edit()
             .remove("token")
@@ -68,12 +90,11 @@ class AndroidKeystoreSessionStore(context: Context) {
     }
 
     /**
-     * 撤销或主动退出：清除令牌和会话元数据，保留随机 installId（或按需由上层清理业务库）。
+     * 撤销或主动退出：清除令牌、会话和旧账号的实例标识，重新登录时重新登记。
      */
+    @Synchronized
     fun clearSessionOnRevokeOrLogout(state: SessionLifecycleState = SessionLifecycleState.SIGNED_OUT) {
-        prefs.edit()
-            .remove("token")
-            .remove("session_json")
+        prefs.edit().clear()
             .putString("lifecycle_state", state.name)
             .apply()
     }
