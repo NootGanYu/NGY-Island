@@ -66,3 +66,54 @@ test("public download URLs must use HTTPS", () => {
   assert.match(result.stderr, /valid HTTPS URL/);
   assert.equal(existsSync(manifest), false);
 });
+
+test("aggregated multi-platform assets directory merges Windows and macOS entries", () => {
+  const root = mkdtempSync(join(tmpdir(), "fly-island-multiplatform-test-"));
+  const assets = join(root, "assets");
+  mkdirSync(assets, { recursive: true });
+  mkdirSync(join(root, "src-tauri"), { recursive: true });
+  mkdirSync(join(root, "docs/releases"), { recursive: true });
+  writeFileSync(join(root, "src-tauri/tauri.conf.json"), JSON.stringify({ version: "1.0.2" }));
+  writeFileSync(join(root, "docs/releases/v1.0.2.md"), "Multi-platform notes");
+  writeFileSync(join(assets, "ngy-island_1.0.2_x64-setup.exe"), "exe");
+  writeFileSync(join(assets, "ngy-island_1.0.2_x64-setup.exe.sig"), "win-nsis-sig\n");
+  writeFileSync(join(assets, "ngy-island_1.0.2_x64_en-US.msi"), "msi");
+  writeFileSync(join(assets, "ngy-island_1.0.2_x64_en-US.msi.sig"), "win-msi-sig\n");
+  writeFileSync(join(assets, "ngy-island_1.0.2_aarch64.app.tar.gz"), "mac-arm");
+  writeFileSync(join(assets, "ngy-island_1.0.2_aarch64.app.tar.gz.sig"), "mac-arm-sig\n");
+
+  const result = spawnSync(
+    process.execPath,
+    [script, "--assets-dir", assets, "--require-platforms", "windows,macos-aarch64"],
+    { cwd: root, encoding: "utf8" },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  const output = JSON.parse(readFileSync(join(assets, "latest.json"), "utf8"));
+  assert.equal(output.version, "1.0.2");
+  assert.equal(output.platforms["windows-x86_64-nsis"].signature, "win-nsis-sig");
+  assert.equal(output.platforms["windows-x86_64-msi"].signature, "win-msi-sig");
+  assert.equal(output.platforms["darwin-aarch64"].signature, "mac-arm-sig");
+  assert.match(output.platforms["darwin-aarch64"].url, /v1\.0\.2\/ngy-island_1\.0\.2_aarch64\.app\.tar\.gz$/);
+  assert.deepEqual(output.platforms["darwin-aarch64-app"], output.platforms["darwin-aarch64"]);
+});
+
+test("missing required macOS archive fails aggregated manifest generation", () => {
+  const root = mkdtempSync(join(tmpdir(), "fly-island-missing-mac-test-"));
+  const assets = join(root, "assets");
+  mkdirSync(assets, { recursive: true });
+  mkdirSync(join(root, "src-tauri"), { recursive: true });
+  writeFileSync(join(root, "src-tauri/tauri.conf.json"), JSON.stringify({ version: "1.0.2" }));
+  writeFileSync(join(assets, "ngy-island_1.0.2_x64-setup.exe"), "exe");
+  writeFileSync(join(assets, "ngy-island_1.0.2_x64-setup.exe.sig"), "win-nsis-sig\n");
+  writeFileSync(join(assets, "ngy-island_1.0.2_x64_en-US.msi"), "msi");
+  writeFileSync(join(assets, "ngy-island_1.0.2_x64_en-US.msi.sig"), "win-msi-sig\n");
+
+  const result = spawnSync(
+    process.execPath,
+    [script, "--assets-dir", assets, "--require-platforms", "windows,macos-aarch64"],
+    { cwd: root, encoding: "utf8" },
+  );
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Missing macOS \(aarch64\) updater archive/);
+  assert.equal(existsSync(join(assets, "latest.json")), false);
+});
