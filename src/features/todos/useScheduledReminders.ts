@@ -2,31 +2,60 @@ import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import { pendingReminders } from "./scheduledReminder";
 import type { TodoItem } from "./types";
 
+import { readFiredRounds, writeFiredRounds } from "./storage.ts";
+
+export function reminderRoundKey(todoId: string, remindAt: number): string {
+  return `${todoId}@${remindAt}`;
+}
+
 export function useScheduledReminders(
   todos: TodoItem[],
   enabled: boolean,
-  setTodos: Dispatch<SetStateAction<TodoItem[]>>,
+  _setTodos: Dispatch<SetStateAction<TodoItem[]>>,
   notify: (titles: string[]) => void,
 ) {
-  const fired = useRef(new Set<string>());
+  const firedRounds = useRef<Set<string> | null>(null);
+  if (!firedRounds.current) firedRounds.current = readFiredRounds();
+
   useEffect(() => {
-    for (const id of fired.current) {
-      if (!todos.some((todo) => todo.id === id && todo.remindAt !== undefined)) fired.current.delete(id);
+    const fired = firedRounds.current!;
+    // 仅清理已不存在或已清空时间的旧轮次，绝不清空共享 remindAt
+    const activeKeys = new Set(
+      todos
+        .filter((todo) => todo.remindAt !== undefined)
+        .map((todo) => reminderRoundKey(todo.id, todo.remindAt!)),
+    );
+    let pruned = false;
+    for (const key of Array.from(fired)) {
+      if (!activeKeys.has(key)) {
+        fired.delete(key);
+        pruned = true;
+      }
     }
+    if (pruned) writeFiredRounds(fired);
+
     if (!enabled || !todos.some((todo) => todo.remindAt !== undefined && !todo.completed)) return;
     let timer: number | undefined;
     const check = () => {
       window.clearTimeout(timer);
       const now = Date.now();
-      const pending = pendingReminders(todos, fired.current);
+      const firedTodoIds = new Set(
+        todos
+          .filter(
+            (todo) =>
+              todo.remindAt !== undefined &&
+              fired.has(reminderRoundKey(todo.id, todo.remindAt)),
+          )
+          .map((todo) => todo.id),
+      );
+      const pending = pendingReminders(todos, firedTodoIds);
       const due = pending.filter((todo) => todo.at <= now);
       if (due.length > 0) {
-        const ids = new Set(due.map(({ id }) => id));
-        ids.forEach((id) => fired.current.add(id));
-        setTodos((current) => current.map((todo) => ids.has(todo.id) ? { ...todo, remindAt: undefined } : todo));
+        due.forEach(({ id, at }) => fired.add(reminderRoundKey(id, at)));
+        writeFiredRounds(fired);
         notify(due.map(({ title }) => title));
       }
-      const next = pending.reduce((earliest, { at }) => at > now ? Math.min(earliest, at) : earliest, Infinity);
+      const next = pending.reduce((earliest, { at }) => (at > now ? Math.min(earliest, at) : earliest), Infinity);
       if (Number.isFinite(next)) {
         // A suspended PC or a clock change can make the browser's timer run late.
         timer = window.setTimeout(check, Math.min(60_000, next - now));
@@ -40,5 +69,5 @@ export function useScheduledReminders(
       window.removeEventListener("focus", check);
       document.removeEventListener("visibilitychange", check);
     };
-  }, [enabled, notify, setTodos, todos]);
+  }, [enabled, notify, todos]);
 }

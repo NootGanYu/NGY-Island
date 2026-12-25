@@ -40,10 +40,13 @@ function recordRow(r: LedgerRecord, zone: string) {
 }
 
 export function monthlyView(res: LedgerResponse | null, month: string, today: string, zone: string,
-  filter: Filter, selected: string) {
+  filter: Filter, selected: string, category = "") {
   const grouped = new Map<string, LedgerRecord[]>();
+  const categories = new Set<string>();
   for (const r of res?.records || []) {
     if (filter !== "all" && r.kind !== filter) continue;
+    if (r.category) categories.add(r.category);
+    if (category && r.category !== category) continue;
     const key = localParts(zone, r.occurredAt).date;
     if (!grouped.has(key)) grouped.set(key, []);
     grouped.get(key)!.push(r);
@@ -65,7 +68,7 @@ export function monthlyView(res: LedgerResponse | null, month: string, today: st
   d.setUTCMonth(d.getUTCMonth() + 1, 0);
   const days = Array.from({ length: d.getUTCDate() }, (_, i) => {
     const date = month + "-" + String(i + 1).padStart(2, "0");
-    const daily = res?.daily?.[date] ?? sumLedgerCents(grouped.get(date) || []);
+    const daily = !category && res?.daily?.[date] ? res.daily[date] : sumLedgerCents(grouped.get(date) || []);
     const expense = filter === "income" ? 0 : daily.expenseCents;
     const income = filter === "expense" ? 0 : daily.incomeCents;
     const value = expense ? compact(expense) : income ? "+" + compact(income) : "";
@@ -76,7 +79,7 @@ export function monthlyView(res: LedgerResponse | null, month: string, today: st
         + (income ? " 收入 " + displayMoney(income) : ""),
     };
   });
-  return { days, offset: offset + 1, groups };
+  return { days, offset: offset + 1, groups, categories: [...categories].sort() };
 }
 
 export function annualView(res: LedgerResponse | null, year: string, today: string, filter: Filter) {

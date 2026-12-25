@@ -14,7 +14,6 @@ export function TodoCalendar({
   today,
   dayTodos,
   dayNotes,
-  scheduledReminders = false,
   onAddTodoForDay,
   onDeleteScheduled,
   onDeleteArchived,
@@ -57,7 +56,7 @@ export function TodoCalendar({
   };
   const add = () => {
     if (!draft.trim()) return;
-    onAddTodoForDay(draft, selected, scheduledReminders ? time : undefined);
+    onAddTodoForDay(draft, selected, time || undefined);
     setDraft("");
     setTime("");
   };
@@ -160,9 +159,9 @@ export function TodoCalendar({
                 }
               }}
             />
-            {scheduledReminders && <input type="time" className="todo-reminder-time"
-              aria-label={t.notebook.reminderTime} title={t.notebook.reminderTime}
-              value={time} onChange={(event) => setTime(event.currentTarget.value)} />}
+            <input type="time" className="todo-reminder-time"
+              aria-label={t.notebook.reminderTime}
+              value={time} onChange={(event) => setTime(event.currentTarget.value)} />
           </form>
         )}
       >

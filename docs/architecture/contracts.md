@@ -1,5 +1,11 @@
 # 对外契约清单
 
+## ngy-island 独立 App
+
+Android 应用标识为 `com.ngyisland.mobile`。桌面接口在 `x-sync-capabilities` 中声明 `shared-reminders-v1`，共享字段 `remindAt` 为绝对毫秒时间。每台设备自行记录已触发轮次。修改标题保留轮次，清除、完成、删除和改期必须核对旧计划。旧版快照可能破坏计划时返回 426，桌面保留本机改动。跨日来源使用 `carriedFrom` 的 `id`、`date` 明确关联。
+
+移动受限会话使用 `/api/mobile/v1`。提醒增量 `GET /reminders/delta` 和回执 `POST /reminders/receipts` 绑定已登录的 Android 安装实例。桌面通过 `GET /api/v1/mobile/devices` 读取设备、计划和回执，通过 `DELETE /api/v1/mobile/devices/{install_id}` 单独撤销。撤销小程序授权仅作用于小程序。设备登记回执不证明通知实际可见。
+
 ## ngy-island 双端开发版契约
 
 本节优先于下文保留的上游契约。应用名与双端自启动项为 `ngy-island`，标识为 `com.ngyisland.shell.dev`。凭据在 Windows 存入凭据管理器、在 macOS 存入系统 Keychain，service 均使用同一标识前缀。AI 工具脚本使用 `ngy-island-agent-` 前缀，审批端口优先使用 47831。启动时不接管其他产品的旧目录、自启项、凭据、回复标记或钩子。仅显式配置导入保留原备份兼容性。

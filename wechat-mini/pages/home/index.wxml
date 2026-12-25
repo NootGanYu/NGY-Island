@@ -3,7 +3,7 @@
     <view class="nav-sync" bindtap="onTapBadge">
       <sync-badge state="{{syncBadge}}" pending-count="{{pendingCount}}" conflict-count="{{conflictCount}}" />
     </view>
-    灵动岛
+    ngy-island
   </view>
 </view>
 <view class="hero {{header.night ? 'night' : ''}}">

@@ -8,7 +8,7 @@ mod session;
 use serde::Serialize;
 use tauri::AppHandle;
 
-use mobile::MobileAccessStatus;
+use mobile::{MobileAccessStatus, MobileDevicesEnvelope};
 pub(crate) use session::StoredSession;
 use session::SessionInfo;
 
@@ -229,6 +229,48 @@ pub async fn todo_sync_mobile_revoke_access(
     }
     let http = client::http_client()?;
     match mobile::revoke_access(http, &session).await {
+        Ok(()) => Ok(()),
+        Err(error) => {
+            if error == "todo-sync:unauthorized" {
+                clear_invalid_session(session).await;
+            }
+            Err(error)
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn todo_sync_mobile_devices(
+    account_key: Option<String>,
+) -> Result<MobileDevicesEnvelope, String> {
+    let session = require_session().await?;
+    if account_key.is_some_and(|key| key != format!("{}#{}", session.server_url, session.user_id)) {
+        return Err("todo-sync:cancelled".to_string());
+    }
+    let http = client::http_client()?;
+    match mobile::fetch_devices(http, &session).await {
+        Ok(devices) if load_session(false).await?.as_ref() == Some(&session) => Ok(devices),
+        Ok(_) => Err("todo-sync:cancelled".to_string()),
+        Err(error) => {
+            if error == "todo-sync:unauthorized" {
+                clear_invalid_session(session).await;
+            }
+            Err(error)
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn todo_sync_mobile_revoke_device(
+    install_id: String,
+    account_key: Option<String>,
+) -> Result<(), String> {
+    let session = require_session().await?;
+    if account_key.is_some_and(|key| key != format!("{}#{}", session.server_url, session.user_id)) {
+        return Err("todo-sync:cancelled".to_string());
+    }
+    let http = client::http_client()?;
+    match mobile::revoke_device(http, &session, &install_id).await {
         Ok(()) => Ok(()),
         Err(error) => {
             if error == "todo-sync:unauthorized" {

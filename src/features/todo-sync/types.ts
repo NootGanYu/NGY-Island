@@ -34,6 +34,8 @@ export function stableTodo(todo: TodoItem): TodoItem {
     id: todo.id,
     title: todo.title,
     completed: Boolean(todo.completed),
+    ...(typeof todo.carriedFrom?.id === "string" && typeof todo.carriedFrom.date === "string"
+      ? { carriedFrom: { id: todo.carriedFrom.id, date: todo.carriedFrom.date } } : {}),
     ...(remindAt !== undefined ? { remindAt } : {}),
     createdAt: typeof todo.createdAt === "number" && Number.isFinite(todo.createdAt)
       ? todo.createdAt
@@ -120,6 +122,8 @@ function parseTodo(value: unknown): TodoItem | null {
     id: value.id,
     title: value.title,
     completed: Boolean(value.completed),
+    ...(isRecord(value.carriedFrom) && typeof value.carriedFrom.id === "string" && typeof value.carriedFrom.date === "string"
+      ? { carriedFrom: { id: value.carriedFrom.id, date: value.carriedFrom.date } } : {}),
     ...(remindAt !== undefined ? { remindAt } : {}),
     createdAt: typeof value.createdAt === "number" && Number.isFinite(value.createdAt)
       ? value.createdAt

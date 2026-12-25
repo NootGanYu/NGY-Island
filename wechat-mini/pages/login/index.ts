@@ -1,5 +1,6 @@
+import { expiredSession } from "../../services/cache";
 import { ApiError, loginWithPassword } from "../../services/api";
-import { DEFAULT_SERVER_URL } from "../../services/config";
+import { DEFAULT_SERVER_URL, normalizeServerUrl } from "../../services/config";
 
 function detectTimezone(): string | undefined {
   try {
@@ -13,6 +14,7 @@ function detectTimezone(): string | undefined {
 
 function mapLoginError(err: unknown): string {
   if (err instanceof ApiError) {
+    if (err.code === "resume_original_account") return "请使用原服务和账号恢复待上传数据。";
     if (err.code === "invalid_server") return "请使用与桌面端相同的 HTTPS 同步服务器地址。";
     if (err.code === "invalid_credentials") return "邮箱或密码不正确。";
     if (err.code === "not_eligible") return "当前账号不在小程序白名单内。";
@@ -29,14 +31,23 @@ Page({
     email: "",
     password: "",
     serverUrl: DEFAULT_SERVER_URL,
-    showServer: !DEFAULT_SERVER_URL,
+    usingDefaultServer: true,
+    showServer: false,
     loading: false,
     errorText: "",
     revokedNotice: false,
   },
 
   onLoad(query) {
-    if (query.reason === "revoked") {
+    const locked = expiredSession();
+    if (locked) {
+      this.setData({
+        email: locked.user.email,
+        serverUrl: locked.serverUrl,
+        usingDefaultServer: locked.serverUrl === DEFAULT_SERVER_URL,
+        errorText: "登录已过期，重新登录后可继续上传。",
+      });
+    } else if (query.reason === "revoked") {
       this.setData({ revokedNotice: true });
     }
   },
@@ -50,19 +61,26 @@ Page({
   },
 
   onServerInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
-    this.setData({ serverUrl: event.detail.value, errorText: "" });
+    this.setData({
+      serverUrl: event.detail.value,
+      usingDefaultServer: normalizeServerUrl(event.detail.value) === DEFAULT_SERVER_URL,
+      errorText: "",
+    });
   },
 
   onToggleServer() {
-    this.setData({ showServer: !this.data.showServer });
+    if (this.data.showServer) {
+      // Collapsing returns to the default address so no custom input lingers;
+      // an expired session must keep its original server to resume uploads.
+      const restored = expiredSession()?.serverUrl || DEFAULT_SERVER_URL;
+      this.setData({ showServer: false, serverUrl: restored, usingDefaultServer: restored === DEFAULT_SERVER_URL, errorText: "" });
+    } else {
+      this.setData({ showServer: true, serverUrl: this.data.usingDefaultServer ? "" : this.data.serverUrl });
+    }
   },
 
   async onSubmit() {
     if (this.data.loading) return;
-    if (!this.data.serverUrl.trim()) {
-      this.setData({ showServer: true, errorText: "请输入与桌面端相同的同步服务器地址。" });
-      return;
-    }
     const email = this.data.email.trim();
     if (!email || !email.includes("@")) {
       this.setData({ errorText: "请输入同步账号的邮箱。" });
@@ -74,6 +92,7 @@ Page({
     }
     this.setData({ loading: true, errorText: "" });
     try {
+      // An empty input falls back to the built-in address inside loginWithPassword.
       await loginWithPassword(this.data.serverUrl, email, this.data.password, detectTimezone());
       wx.switchTab({ url: "/pages/home/index" });
     } catch (err) {

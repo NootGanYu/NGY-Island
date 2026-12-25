@@ -195,3 +195,13 @@ export function loadAgentBaseline(): AgentRow[] {
 export function saveAgentBaseline(rows: AgentRow[]) {
   return writeJson(AGENT_BASELINE_KEY, rows);
 }
+const FIRED_STORAGE_KEY = "ngy-island-desktop-fired-reminders";
+
+export function readFiredRounds(): Set<string> {
+  const raw = readJson(FIRED_STORAGE_KEY);
+  return new Set(Array.isArray(raw) ? raw.filter((v): v is string => typeof v === "string") : []);
+}
+
+export function writeFiredRounds(rounds: ReadonlySet<string>) {
+  writeJson(FIRED_STORAGE_KEY, [...rounds]);
+}

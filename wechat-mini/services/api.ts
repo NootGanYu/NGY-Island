@@ -1,4 +1,5 @@
 import {
+  expiredSession,
   loadSession,
   saveSession,
   wipeAllAccountData,
@@ -101,10 +102,12 @@ function requireSession(): MobileSession {
   return session;
 }
 
-function handleRevokedSession(): never {
-  wipeAllAccountData();
+function handleUnauthorized(session: MobileSession, data: unknown): never {
+  const expired = parseErrorBody(data).error === "session_expired";
+  if (expired) saveSession({ ...session, token: "" });
+  else wipeAllAccountData();
   try {
-    wx.reLaunch({ url: "/pages/login/index?reason=revoked" });
+    wx.reLaunch({ url: expired ? "/pages/login/index?reason=expired" : "/pages/login/index?reason=revoked" });
   } catch {
     // Ignore navigation errors outside mini program runtime.
   }
@@ -141,7 +144,7 @@ async function authedGet<T extends object>(path: string, previous?: T): Promise<
     return { notModified: true, data: null };
   }
   if (res.statusCode === 401) {
-    handleRevokedSession();
+    handleUnauthorized(session, res.data);
   }
   if (res.statusCode < 200 || res.statusCode >= 300) {
     const err = parseErrorBody(res.data);
@@ -163,6 +166,10 @@ export async function loginWithPassword(
   if (!/^https:\/\/[^/?#@\s]+(?:\/[^?#\s]*)?$/i.test(normalized)
       && !/^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?(?:\/[^?#\s]*)?$/i.test(normalized)) {
     throw new ApiError(400, "invalid_server");
+  }
+  const locked = expiredSession();
+  if (locked && (locked.serverUrl !== normalized || locked.user.email.toLowerCase() !== email.trim().toLowerCase())) {
+    throw new ApiError(409, "resume_original_account");
   }
   const res = await rawRequest<{
     token: string;
@@ -195,7 +202,8 @@ export async function loginWithPassword(
     timezone: res.data.timezone || "Asia/Shanghai",
     serverUrl: normalized,
   };
-  wipeAllAccountData();
+  if (locked && locked.user.id !== account.id) throw new ApiError(409, "resume_original_account");
+  if (!locked) wipeAllAccountData();
   saveSession(session);
   return session;
 }
@@ -299,8 +307,9 @@ export async function submitOperation(op: MobileOperation): Promise<{
       changes: op.changes || {},
     },
   });
+  if (loadSession()?.token !== session.token) throw new ApiError(401, "session_changed");
   if (res.statusCode === 401) {
-    handleRevokedSession();
+    handleUnauthorized(session, res.data);
   }
   if (res.statusCode < 200 || res.statusCode >= 300) {
     const err = parseErrorBody(res.data);
