@@ -1,7 +1,7 @@
 <view class="page-wrap login-wrap">
   <view class="login-hero">
     <view class="login-logo">岛</view>
-    <text class="login-title">登录灵动岛</text>
+    <text class="login-title">登录 ngy-island</text>
     <text class="muted login-sub">使用桌面端「跨设备同步」的同一服务器和账号登录</text>
   </view>
 

@@ -41,6 +41,11 @@
   <view class="segments">
     <view wx:for="{{filters}}" wx:key="id" data-filter="{{item.id}}" class="segment {{item.id === filter ? 'active' : ''}}" bindtap="onFilter">{{item.label}}</view>
   </view>
+  <scroll-view wx:if="{{calendar && (calendar.categories.length || categoryFilter)}}" scroll-x class="category-filters">
+    <text class="category-filter {{!categoryFilter ? 'picked' : ''}}" bindtap="onCategoryFilter">全部分类</text>
+    <text wx:for="{{calendar.categories}}" wx:key="*this" data-category="{{item}}"
+      class="category-filter {{categoryFilter === item ? 'picked' : ''}}" bindtap="onCategoryFilter">{{item}}</text>
+  </scroll-view>
   <view wx:if="{{loading}}" class="empty-state">正在加载账单…</view>
   <block wx:elif="{{calendar && calendar.groups.length}}">
     <view wx:for="{{calendar.groups}}" wx:key="date" wx:for-item="group">

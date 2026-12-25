@@ -1,3 +1,4 @@
+import { expiredSession } from "../../services/cache";
 import { ApiError, loginWithPassword } from "../../services/api";
 import { DEFAULT_SERVER_URL } from "../../services/config";
 
@@ -13,6 +14,7 @@ function detectTimezone(): string | undefined {
 
 function mapLoginError(err: unknown): string {
   if (err instanceof ApiError) {
+    if (err.code === "resume_original_account") return "请使用原服务和账号恢复待上传数据。";
     if (err.code === "invalid_server") return "请使用与桌面端相同的 HTTPS 同步服务器地址。";
     if (err.code === "invalid_credentials") return "邮箱或密码不正确。";
     if (err.code === "not_eligible") return "当前账号不在小程序白名单内。";
@@ -36,7 +38,10 @@ Page({
   },
 
   onLoad(query) {
-    if (query.reason === "revoked") {
+    const locked = expiredSession();
+    if (locked) {
+      this.setData({ email: locked.user.email, serverUrl: locked.serverUrl, errorText: "登录已过期，重新登录后可继续上传。" });
+    } else if (query.reason === "revoked") {
       this.setData({ revokedNotice: true });
     }
   },

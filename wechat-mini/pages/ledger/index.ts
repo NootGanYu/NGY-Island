@@ -16,7 +16,7 @@ let version = 0;
 Page({
   data: {
     scope: "month" as Scope, month: "", today: "", zone: "", periodLabel: "", current: true,
-    filters, weekdays: Array.from("一二三四五六日"), filter: "all" as Filter, selected: "",
+    filters, weekdays: Array.from("一二三四五六日"), filter: "all" as Filter, selected: "", categoryFilter: "",
     ...totals(null), calendar: null as ReturnType<typeof monthlyView> | null,
     annual: null as ReturnType<typeof annualView> | null, emptyLabel: "", error: "", loading: true,
     syncBadge: "synced" as SyncBadgeState, pendingCount: 0, conflictCount: 0,
@@ -72,7 +72,7 @@ Page({
       ...totals(data),
       current: today.startsWith(annual ? year : month),
       periodLabel: year + "年" + (annual ? "" : Number(month.slice(5)) + "月"),
-      calendar: annual ? null : monthlyView(data, month, today, zone, filter, selected),
+      calendar: annual ? null : monthlyView(data, month, today, zone, filter, selected, this.data.categoryFilter),
       annual: annual ? annualView(snapshot, year, today, filter) : null,
       emptyLabel: (annual ? "这一年" : selected ? dayLabel(selected) : "这个月") + "暂无相应记录",
     });
@@ -114,7 +114,7 @@ Page({
     if (this.data.syncBadge === "offline" && (scope === "year" || !this.data.today.startsWith(month))) {
       return wx.showToast({ title: "离线时只能查看本月账单", icon: "none" });
     }
-    this.setData({ scope, month, selected: "" });
+    this.setData({ scope, month, selected: "", categoryFilter: "" });
     wx.pageScrollTo({ scrollTop: 0, duration: 0 });
     void this.loadData();
   },
@@ -149,7 +149,12 @@ Page({
   },
 
   onFilter(event: Tap) {
-    this.setData({ filter: event.currentTarget.dataset.filter as Filter });
+    this.setData({ filter: event.currentTarget.dataset.filter as Filter, categoryFilter: "" });
+    this.renderView();
+  },
+
+  onCategoryFilter(event: Tap) {
+    this.setData({ categoryFilter: event.currentTarget.dataset.category || "" });
     this.renderView();
   },
 
@@ -212,7 +217,7 @@ Page({
         ...fields, label: values.note || formCategory,
       });
       if (!saved) return;
-      this.setData({ showEditor: false, editing: null, filter: "all" });
+      this.setData({ showEditor: false, editing: null, filter: "all", categoryFilter: "" });
       this.changePeriod("month", formDate.slice(0, 7));
     } finally {
       this.setData({ busy: false });
