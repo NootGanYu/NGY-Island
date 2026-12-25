@@ -5,7 +5,7 @@
 - Repository: <https://github.com/NootGanYu/NGY-Island>
 - Releases: <https://github.com/NootGanYu/NGY-Island/releases>
 - Issues: <https://github.com/NootGanYu/NGY-Island/issues>
-- Version: `1.0.0`
+- Version: `1.0.1`
 - 中文：[README.md](README.md)
 
 ## Features
@@ -92,7 +92,7 @@ cd wechat-mini && npm run typecheck && npm test
 
 ## Documentation
 
-- [Documentation index](docs/README.md) · [v1.0.0 release notes](docs/releases/v1.0.0.md)
+- [Documentation index](docs/README.md) · [v1.0.1 release notes](docs/releases/v1.0.1.md)
 - [Architecture overview](docs/architecture/overview.md) · [Contracts](docs/architecture/contracts.md) · [Data storage](docs/architecture/data-storage.md)
 - [Cross-device sync](docs/todo-sync.md) · [WeChat Mini Program plan](docs/wechat-mini-plan.md) · [Mini Program blueprint](docs/prototypes/wechat-mini/blueprint.md)
 - [DianGuanJia push spec](docs/dianguanjia-push.md) · [Chat todos](docs/todo-agent.md) · [Backup and transfer](docs/config-transfer.md)

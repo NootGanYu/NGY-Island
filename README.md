@@ -5,7 +5,7 @@
 - 仓库：<https://github.com/NootGanYu/NGY-Island>
 - 下载发布：<https://github.com/NootGanYu/NGY-Island/releases>
 - 问题反馈：<https://github.com/NootGanYu/NGY-Island/issues>
-- 版本：`1.0.0`
+- 版本：`1.0.1`
 - English：[README.en.md](README.en.md)
 
 ## 功能概览
@@ -92,7 +92,7 @@ cd wechat-mini && npm run typecheck && npm test
 
 ## 文档
 
-- [文档索引](docs/README.md) · [v1.0.0 发布说明](docs/releases/v1.0.0.md)
+- [文档索引](docs/README.md) · [v1.0.1 发布说明](docs/releases/v1.0.1.md)
 - [架构总览](docs/architecture/overview.md) · [对外契约](docs/architecture/contracts.md) · [数据存放位置](docs/architecture/data-storage.md)
 - [跨设备同步插件](docs/todo-sync.md) · [微信小程序开发计划](docs/wechat-mini-plan.md) · [小程序交互蓝图](docs/prototypes/wechat-mini/blueprint.md)
 - [店管家推送插件 Spec](docs/dianguanjia-push.md) · [聊天待办](docs/todo-agent.md) · [配置备份与迁移](docs/config-transfer.md)
