@@ -1,10 +1,10 @@
 .dgj-collapsed {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   height: 20px;
-  max-width: 112px;
-  padding: 0 7px;
+  padding: 0 4px;
+  font-variant-numeric: tabular-nums;
   border: 0;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, rgba(217, 119, 6, 0.14) calc(var(--is-light) * 100%), rgba(245, 158, 11, 0.16));
@@ -34,9 +34,4 @@
 
 .dgj-collapsed__icon {
   flex-shrink: 0;
-}
-
-.dgj-collapsed__text {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }

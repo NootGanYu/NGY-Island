@@ -30,12 +30,12 @@ PUT http://127.0.0.1:18091/internal/dianguanjia/v1/panel
 Authorization: Bearer <NGY_SYNC_DGJ_PUSH_TOKEN>
 {
   "channel": "owner@example.com",
-  "collapsedText": "3 alerts",
+  "collapsedText": "3 条待处理",
   "headline": "3 stores need attention",
   "tone": "warning",
   "updatedAt": 1797953600000,
   "ttlSeconds": 300,
-  "metrics": [],
+  "metrics": [{ "label": "待处理", "value": "3" }],
   "rows": []
 }
 

@@ -127,7 +127,7 @@ function Harness({ panel = samplePanel, expired = true }) {
   return (
     <I18nProvider>
       <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-        <CollapsedDianguanjia installed status="connected" panel={samplePanel} hidden={false} onOpen={() => setSubTab("overview")} />
+        <CollapsedDianguanjia count={3} danger={false} onOpen={() => setSubTab("reminders")} />
         <DianguanjiaAlertPopup event={sampleEvents[0]} />
         <DianguanjiaAlertActions
           event={sampleEvents[0]}
@@ -190,7 +190,8 @@ async function run() {
     root.render(<StrictMode><Harness /></StrictMode>);
   });
 
-  check(fixture.querySelector(".dgj-collapsed")?.textContent?.includes("3 店异常"), "collapsed slot renders collapsedText");
+  const badge = fixture.querySelector(".dgj-collapsed");
+  check(badge?.textContent === "3" && badge.getAttribute("aria-label") === t.collapsed.label(3), "badge shows only the pending count with its full accessible label");
   check(fixture.querySelector(".dgj-status")?.textContent?.includes(t.status.expired), "expired TTL badge renders");
   check(fixture.querySelector(".dgj-overview--expired") !== null, "expired panel dims metrics and rows");
   check(fixture.querySelectorAll("button.dgj-row--clickable").length === 1, "only safe https row renders clickable button");

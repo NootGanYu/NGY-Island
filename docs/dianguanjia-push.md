@@ -146,13 +146,14 @@
      ```json
      {
        "channel": "owner@fbkjsj.cn",
-       "collapsedText": "3 店异常",
+       "collapsedText": "3 条待处理",
        "headline": "3 家门店需要处理",
        "subtitle": "美团 14 家营业中 · 淘闪购 6 家营业中 · 2 家推广告警",
        "tone": "warning",
        "updatedAt": 1797953600000,
        "ttlSeconds": 300,
        "metrics": [
+         { "label": "待处理", "value": "3" },
          { "label": "今日预计收入", "value": "¥12,480", "delta": "+8.4% 较昨日", "tone": "success" }
        ],
        "rows": [
@@ -211,11 +212,11 @@
     - `fly-island-dianguanjia-read-ids`：本机已读 `eventId` 数组（上限 500，超出按旧清理）
   - `useDianguanjia.ts`（订阅状态、计算未读数、冷启动防轰炸、TTL 过期判断、生成折叠岛预览请求）
   - `DianguanjiaPage.tsx` + `DianguanjiaPage.css`（展开态「店管家」独立页，含二级分段 Tab `概览` / `提醒`、KPI 网格、明细行、空/加载/断连/未登录/过期态）
-  - `DianguanjiaSettings.tsx`（侧栏「功能 → 店管家」，显示统一邮箱绑定状态、SSE 连接状态、折叠岛短摘要提示/开关、预览级别分段、只读契约示例）
+  - `DianguanjiaSettings.tsx`（侧栏「功能 → 店管家」，显示统一邮箱绑定状态、SSE 连接状态、收起时待处理数量开关、预览级别分段、只读契约示例）
 - 接入点：
   - `src/windows/island/`：顶栏新增独立页签 `dianguanjia`（接入 `pageOrder` / `pageDrawer`，带未读红点）；
   - **禁止改动** `src/features/messages/` 添加店管家标签或未读数；
-  - 折叠岛布局：`collapsedLayout` / `collapsedHidden` 新增槽位 `dianguanjia`（默认读取 `panel.collapsedText`，为空或未登录时隐身不占宽，接入「外观 → 岛上的排列」可拖动/隐藏）；
+  - 折叠岛的 `dianguanjia` 位置沿用 `collapsedLayout` / `collapsedHidden`，可在「外观 → 岛上的排列」拖动或隐藏。已连接或重连时，按有效快照的 `metrics` 中标签为「待处理」的整数值显示图标和数量。旧快照缺少该指标时只兼容「N 条待处理」格式的 `collapsedText`。零条、数据过期或空间不足时不占宽。点击角标打开提醒列表。
   - 通知预览：新到达事件（`isLive === true` 且符合 `notifyFilter` 且非冷启动补拉）走现有折叠岛预览仲裁与免打扰；点击预览直接展开并切到 `dianguanjia` 页的 `提醒` 子视图；
   - 多语言：补齐 `zh-CN` / `en` / `es` / `ja` / `ko` 五语静态文案（动态推送文本原样纯文本显示）。
 - 视觉与样式：严格沿用 `src/styles/tokens.css` 深浅色双套语义变量，店管家专属强调色深色 `#f59e0b` / 浅色 `#d97706`，图标统一用 `lucide-react`（如 `Store`、`ExternalLink`、`WifiOff`、`Clock`、`Check`、`Copy`），列表区使用细圆角深浅适配滚动条。
@@ -248,4 +249,4 @@
 - 部署与联调：
   - 验证公网 `GET/POST https://fbkjsj.cn/ngy-sync/internal/dianguanjia/v1/events` 返回 `403`；
   - 验证同机 `127.0.0.1:18091` 带正确 Token 推送后，Mac / Windows 双端灵动岛 ≤ 1s 收到；
-  - 验证深浅色、折叠态（有/无 `collapsedText`、隐藏盒）、预览弹条点击直达「店管家 → 提醒」、冷启动历史不补弹、TTL 过期灰显、长文案不溢出、未登录/断连/空态/加载态、停用后零网络请求。
+  - 验证深浅色、折叠态（待处理数量、清零、空间不足、手动隐藏）、预览弹条点击直达「店管家 → 提醒」、冷启动历史不补弹、TTL 过期灰显、长文案不溢出、未登录/断连/空态/加载态、停用后零网络请求。

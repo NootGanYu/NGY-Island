@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { collapsedChromeWidth, collapsedTextWidth, collapsedWidthTarget } from "../../src/windows/island/collapsedWidth.ts";
+import { collapsedChromeWidth, collapsedTextWidth, collapsedWidthTarget, fitOptionalStatus } from "../../src/windows/island/collapsedWidth.ts";
 import { AUTO_WIDTH_DEFAULT } from "../../src/windows/island/layout.ts";
 import { getNoticeSize } from "../../src/windows/island/noticeLayout.ts";
 import { normalizeSettings } from "../../src/features/appearance/settings.ts";
@@ -16,6 +16,24 @@ const reading = {
   stageWidth: 1100, devicePixelRatio: 2,
 };
 const width = (overrides = {}) => collapsedWidthTarget({ ...reading, ...overrides });
+
+test("optional status gives up the whole slot and gap before squeezing text, a timer or a preview", () => {
+  const fixed = { ...reading, range: null, manual: 256 };
+  assert.deepEqual(fitOptionalStatus(fixed, 230), { width: 256, minimum: 256 });
+  assert.deepEqual(fitOptionalStatus(fixed, 231), { width: 256, minimum: null });
+  for (const changes of [
+    { fontScale: 1.3 }, { content: { text: "阅读", extraWidth: 60 } },
+    { content: { text: "更长的任务名称", extraWidth: 0 } }, { preview: { text: "消息", extraWidth: 30 } },
+  ]) assert.deepEqual(fitOptionalStatus({ ...fixed, ...changes }, 230), { width: 256, minimum: null });
+});
+
+test("an optional badge only grows an automatic bar when the full contents fit under its limit", () => {
+  assert.deepEqual(fitOptionalStatus(reading, 210), { width: 238, minimum: 236 });
+  assert.deepEqual(fitOptionalStatus(reading, 260), { width: width(), minimum: null });
+  assert.deepEqual(fitOptionalStatus(reading), { width: width(), minimum: null });
+  const lyrics = { text: "♪".repeat(24), fixedText: true, preferredWidth: 250, extraWidth: 28 };
+  assert.deepEqual(fitOptionalStatus({ ...reading, content: lyrics }, 225), { width: 250, minimum: null });
+});
 
 test("a two-character todo with the waveform and weather lands on the lower limit of 160", () => {
   assert.equal(width(), 160);

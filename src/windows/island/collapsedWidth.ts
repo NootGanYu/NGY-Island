@@ -57,12 +57,7 @@ function alignUncountedWidth(
   return aligned >= target ? aligned : alignCollapsedIslandWidth(target, stageWidth, devicePixelRatio, base, COLLAPSED_WIDTH.max);
 }
 
-/**
- * The collapsed island's width before the island scale. Manual: the user's width (plus any
- * `uncountedWidth` that should not squeeze fixed-width lyrics). Automatic: what the contents need,
- * kept within `range`, so short contents give exactly the lower limit.
- */
-export function collapsedWidthTarget({ manual, range, content, preview, fontScale, chrome, measure, stageWidth, devicePixelRatio }: {
+type WidthRequest = {
   manual: number;
   range: { min: number; max: number } | null;
   content: CollapsedWidthContent;
@@ -72,7 +67,20 @@ export function collapsedWidthTarget({ manual, range, content, preview, fontScal
   measure?: MeasureCollapsedText;
   stageWidth: number;
   devicePixelRatio: number;
-}) {
+};
+
+function requiredWidth(shown: CollapsedWidthContent, { fontScale, chrome, measure }: WidthRequest) {
+  const text = Math.max(MIN_TEXT_PX * fontScale, collapsedTextWidth(shown, fontScale, measure));
+  return Math.ceil(chrome + text + Math.max(0, shown.extraWidth) + TEXT_SLACK_PX);
+}
+
+/**
+ * The collapsed island's width before the island scale. Manual: the user's width (plus any
+ * `uncountedWidth` that should not squeeze fixed-width lyrics). Automatic: what the contents need,
+ * kept within `range`, so short contents give exactly the lower limit.
+ */
+export function collapsedWidthTarget(request: WidthRequest) {
+  const { manual, range, content, preview, stageWidth, devicePixelRatio } = request;
   const shown = preview ?? content;
   const uncounted = Math.max(0, Math.ceil(shown.uncountedWidth ?? 0));
   if (!range) {
@@ -87,11 +95,21 @@ export function collapsedWidthTarget({ manual, range, content, preview, fontScal
     }
     return alignCollapsedIslandWidth(base, stageWidth, devicePixelRatio, range.min, range.max);
   }
-  const text = Math.max(MIN_TEXT_PX * fontScale, collapsedTextWidth(shown, fontScale, measure));
-  const wanted = Math.ceil(chrome + text + Math.max(0, shown.extraWidth) + TEXT_SLACK_PX);
+  const wanted = requiredWidth(shown, request);
   const width = Math.min(range.max, Math.max(range.min, wanted));
   const aligned = alignCollapsedIslandWidth(width, stageWidth, devicePixelRatio, range.min, range.max);
   // Aligning may nudge a few px down: past the slack that would cut the text, so align upwards instead.
   if (aligned >= Math.min(wanted, range.max) - TEXT_SLACK_PX) return aligned;
   return alignCollapsedIslandWidth(Math.min(range.max, width + 4), stageWidth, devicePixelRatio, width, range.max);
+}
+
+/** The optional slot must fit alongside the full label, including icons, timers and rounding. */
+export function fitOptionalStatus(request: WidthRequest, withOptional?: number) {
+  if (withOptional !== undefined && !request.preview) {
+    const candidate = { ...request, chrome: withOptional };
+    const width = collapsedWidthTarget(candidate);
+    const minimum = requiredWidth(request.content, candidate) - TEXT_SLACK_PX;
+    if (width >= minimum) return { width, minimum };
+  }
+  return { width: collapsedWidthTarget(request), minimum: null };
 }

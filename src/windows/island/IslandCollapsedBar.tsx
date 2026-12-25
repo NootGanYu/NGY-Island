@@ -36,7 +36,7 @@ import { CollapsedGoldPrice } from "../../features/gold-price/GoldPrice";
 import { useNativePlugins } from "../../features/plugins";
 import { CollapsedCountdown, useWorkCountdownSettings } from "../../features/off-work-countdown";
 import { CollapsedBookkeeping, shouldShowCollapsedBookkeeping, useBookkeeping } from "../../features/bookkeeping";
-import { CollapsedDianguanjia, DianguanjiaAlertActions, DianguanjiaAlertPopup, collapsedDianguanjiaText } from "../../features/dianguanjia";
+import { CollapsedDianguanjia, DianguanjiaAlertActions, DianguanjiaAlertPopup } from "../../features/dianguanjia";
 import { isCenteredClockPosition } from "../../features/appearance/collapsedLayout";
 import { useUpdatePending } from "../../features/updater/useUpdatePending";
 import { isTodoTimerEndingSoon, type TodoTimer } from "../../features/todos/timer";
@@ -157,8 +157,9 @@ export function IslandCollapsedBar({
   const goldEnabled = useNativePlugins().goldPrice;
   const clockWeather = useClockWeather();
   const centeredClock = useCenteredClock();
+  const dgjAlert = !preview && !quotaAlert && !batteryAlert && !rainAlert ? (dianguanjia?.alert ?? null) : null;
   const centeredClockVisible = centeredClock.installed && collapsedLayout.includes("centeredClock")
-    && collapsedItem === "centeredClock" && !preview && !quotaAlert && !batteryAlert;
+    && collapsedItem === "centeredClock" && !preview && !quotaAlert && !batteryAlert && !dgjAlert;
   const centerClock = isCenteredClockPosition(collapsedOrder);
   const clock = centeredClockVisible && <CollapsedCenteredClock className={centerClock ? "island__centered-clock" : ""}
     settings={centeredClock.settings} active={!isExpanded && !isTucked} />;
@@ -208,7 +209,6 @@ export function IslandCollapsedBar({
     });
   };
 
-  const dgjAlert = !preview && !quotaAlert && !batteryAlert && !rainAlert ? (dianguanjia?.alert ?? null) : null;
   const reader = Boolean(noticeReader && preview && !isExpanded && !isTucked);
   const contentKey = quotaAlert || batteryAlert || rainAlert || dgjAlert ? "alert" : (showCollapsedText ? collapsedItem : null) ?? "idle";
 
@@ -242,12 +242,9 @@ export function IslandCollapsedBar({
       !collapsedLayout.includes("bookkeeping"),
     ) && !preview && !quotaAlert && !batteryAlert && !rainAlert && !dgjAlert
       && <CollapsedBookkeeping onOpen={() => onOpenPage("bookkeeping")} />,
-    dianguanjia: Boolean(dianguanjia && collapsedDianguanjiaText(
-      dianguanjia.controller.installed, dianguanjia.controller.snapshot.status,
-      dianguanjia.controller.snapshot.panel, !collapsedLayout.includes("dianguanjia"),
-    )) && !preview && !quotaAlert && !batteryAlert && !rainAlert && !dgjAlert && dianguanjia && (
-      <CollapsedDianguanjia installed={dianguanjia.controller.installed} status={dianguanjia.controller.snapshot.status}
-        panel={dianguanjia.controller.snapshot.panel} hidden={!collapsedLayout.includes("dianguanjia")} onOpen={dianguanjia.openOverview} />
+    dianguanjia: dianguanjia && dianguanjia.pendingCount > 0 && !preview && !quotaAlert && !batteryAlert && !rainAlert && !dgjAlert && (
+      <CollapsedDianguanjia count={dianguanjia.pendingCount} danger={dianguanjia.controller.snapshot.panel?.tone === "danger"}
+        onOpen={dianguanjia.openReminders} />
     ),
     todoIcon: todoBadge && !preview && !quotaAlert && !batteryAlert && !dgjAlert && (
       <button type="button" className="island__todo-icon"
@@ -360,7 +357,8 @@ export function IslandCollapsedBar({
   const leadingSlots = textIndex < 0 ? collapsedOrder : collapsedOrder.slice(0, textIndex);
   const trailingSlots = textIndex < 0 ? [] : collapsedOrder.slice(textIndex + 1);
   const renderStatus = (slot: CollapsedSlot) => slot !== "text" && (
-    <CollapsedPresence key={slot} className="island__status-slot" animate={animateWidth}>{collapsedLayout.includes(slot) && slots[slot]}</CollapsedPresence>
+    <CollapsedPresence key={slot} className={slot === "dianguanjia" ? "island__status-slot island__status-slot--optional" : "island__status-slot"}
+      animate={animateWidth && slot !== "dianguanjia"}>{collapsedLayout.includes(slot) && slots[slot]}</CollapsedPresence>
   );
 
   return <>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { IslandSettings } from "../../features/appearance/types";
 import {
+  pendingDianguanjiaCount,
   useDianguanjia,
   type DianguanjiaEvent,
   type DianguanjiaSubTab,
@@ -66,11 +67,8 @@ export function useIslandDianguanjia({
     openIslandPage("dianguanjia", "plugin_alert");
   }, [openIslandPage]);
 
-  const openOverview = useCallback(() => {
-    setLivePreview(null);
-    setSubTab("overview");
-    openIslandPage("dianguanjia");
-  }, [openIslandPage]);
+  const { installed, snapshot, expired } = controller;
+  const pendingCount = pendingDianguanjiaCount(installed, snapshot.status, snapshot.panel, expired);
 
   return {
     controller,
@@ -79,7 +77,7 @@ export function useIslandDianguanjia({
     alert: livePreview,
     dismissPreview,
     openReminders,
-    openOverview,
+    pendingCount,
   };
 }
 

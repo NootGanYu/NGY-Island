@@ -59,8 +59,7 @@ export type DianguanjiaText = {
     dismiss: string;
   };
   collapsed: {
-    label: (text: string) => string;
-    sample: string;
+    label: (count: number) => string;
   };
   settings: {
     title: string;
@@ -146,8 +145,7 @@ export const zhCN: DianguanjiaText = {
     dismiss: "关闭预览",
   },
   collapsed: {
-    label: (text) => `店管家：${text}`,
-    sample: "3 店异常",
+    label: (count) => `店管家有 ${count} 条待处理异常，查看提醒`,
   },
   settings: {
     title: "店管家",
@@ -159,8 +157,8 @@ export const zhCN: DianguanjiaText = {
     connectionTitle: "实时订阅状态",
     reconnect: "重新连接",
     displayGroup: "展示与提醒",
-    collapsedHintTitle: "折叠岛短摘要位",
-    collapsedHintDescription: "当快照携带 collapsedText 时在折叠岛显示；可在「外观 → 岛上的排列」中拖动或隐藏。",
+    collapsedHintTitle: "收起时显示待处理数量",
+    collapsedHintDescription: "有待处理异常且空间足够时显示，点击可查看提醒。隐藏数量不影响新异常弹出。",
     notifyFilterTitle: "折叠岛预览级别",
     notifyFilterDescription: "仅对连接后实时到达的新提醒弹条，冷启动补拉的历史记录不会重复弹窗。",
     notifyAll: "全部提醒",
@@ -233,8 +231,7 @@ export const en: DianguanjiaText = {
     dismiss: "Dismiss preview",
   },
   collapsed: {
-    label: (text) => `Dianguanjia: ${text}`,
-    sample: "3 alerts",
+    label: (count) => `Open Dianguanjia alerts (${count} pending)`,
   },
   settings: {
     title: "Dianguanjia",
@@ -246,8 +243,8 @@ export const en: DianguanjiaText = {
     connectionTitle: "Stream status",
     reconnect: "Reconnect",
     displayGroup: "Display & alerts",
-    collapsedHintTitle: "Collapsed bar summary",
-    collapsedHintDescription: "Shown when snapshot includes collapsedText. Reorder or hide it in Appearance → On the island.",
+    collapsedHintTitle: "Show pending count when collapsed",
+    collapsedHintDescription: "Appears when alerts are pending and there is room. Click to view alerts. Hiding the count keeps new alert previews enabled.",
     notifyFilterTitle: "Collapsed preview level",
     notifyFilterDescription: "Only live arrivals trigger previews; historical catch-up on startup stays quiet.",
     notifyAll: "All alerts",
@@ -312,7 +309,7 @@ export const es: DianguanjiaText = {
     openExternal: "Abrir enlace HTTPS",
     dismiss: "Cerrar vista previa",
   },
-  collapsed: { label: (text) => `Dianguanjia: ${text}`, sample: "3 alertas" },
+  collapsed: { label: (count) => `Ver alertas de Dianguanjia (${count} pendientes)` },
   settings: {
     title: "Dianguanjia",
     accountGroup: "Cuenta y canal",
@@ -323,8 +320,8 @@ export const es: DianguanjiaText = {
     connectionTitle: "Estado del flujo",
     reconnect: "Reconectar",
     displayGroup: "Visualización y alertas",
-    collapsedHintTitle: "Resumen en barra contraída",
-    collapsedHintDescription: "Se muestra si el estado incluye collapsedText. Organízalo en Apariencia → En la isla.",
+    collapsedHintTitle: "Mostrar el número de alertas pendientes",
+    collapsedHintDescription: "Aparece si hay alertas pendientes y espacio suficiente. Pulsa para verlas. Ocultarlo no afecta a los avisos nuevos.",
     notifyFilterTitle: "Nivel de vista previa",
     notifyFilterDescription: "Solo los eventos nuevos en vivo muestran aviso; el historial inicial no interrumpe.",
     notifyAll: "Todas",
@@ -389,7 +386,7 @@ export const ja: DianguanjiaText = {
     openExternal: "HTTPS リンクを開く",
     dismiss: "プレビューを閉じる",
   },
-  collapsed: { label: (text) => `店管家: ${text}`, sample: "3件異常" },
+  collapsed: { label: (count) => `店管家の通知を表示（未対応 ${count} 件）` },
   settings: {
     title: "店管家",
     accountGroup: "アカウントとチャンネル",
@@ -400,8 +397,8 @@ export const ja: DianguanjiaText = {
     connectionTitle: "SSE 接続状態",
     reconnect: "再接続",
     displayGroup: "表示と通知",
-    collapsedHintTitle: "折りたたみバーの要約",
-    collapsedHintDescription: "collapsedText がある場合に表示。「外観 → アイランド上の配置」で並び替え・非表示が可能です。",
+    collapsedHintTitle: "折りたたみ時に未対応件数を表示",
+    collapsedHintDescription: "未対応の通知があり、表示スペースが十分な場合に表示します。クリックで通知を確認できます。件数を隠しても新着通知は表示されます。",
     notifyFilterTitle: "プレビュー通知レベル",
     notifyFilterDescription: "接続後にリアルタイム受信した通知のみ表示し、起動時の履歴補完では通知しません。",
     notifyAll: "すべて",
@@ -466,7 +463,7 @@ export const ko: DianguanjiaText = {
     openExternal: "HTTPS 링크 열기",
     dismiss: "미리보기 닫기",
   },
-  collapsed: { label: (text) => `점관가: ${text}`, sample: "3건 이상" },
+  collapsed: { label: (count) => `점관가 알림 보기 (미처리 ${count}건)` },
   settings: {
     title: "점관가",
     accountGroup: "계정 및 채널",
@@ -477,8 +474,8 @@ export const ko: DianguanjiaText = {
     connectionTitle: "실시간 연결 상태",
     reconnect: "다시 연결",
     displayGroup: "표시 및 알림",
-    collapsedHintTitle: "접힌 바 요약",
-    collapsedHintDescription: "collapsedText가 있을 때 표시됩니다. '외관 → 아일랜드 배치'에서 이동하거나 숨길 수 있습니다.",
+    collapsedHintTitle: "접었을 때 미처리 건수 표시",
+    collapsedHintDescription: "미처리 알림이 있고 공간이 충분할 때 표시합니다. 클릭하면 알림이 열립니다. 건수를 숨겨도 새 알림은 표시됩니다.",
     notifyFilterTitle: "접힌 바 미리보기 수준",
     notifyFilterDescription: "연결 후 실시간으로 도착한 알림만 미리보기로 표시하며 초기 기록은 중복 알림하지 않습니다.",
     notifyAll: "모든 알림",

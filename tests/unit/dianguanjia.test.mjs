@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   appendReadIds,
-  collapsedDianguanjiaText,
+  pendingDianguanjiaCount,
   countUnreadEvents,
   filterDianguanjiaEvents,
   isPanelExpired,
@@ -101,14 +101,30 @@ test("filterDianguanjiaEvents, countUnreadEvents, and appendReadIds enforce 500-
   assert.equal(capped[499], "id_519");
 });
 
-test("collapsedDianguanjiaText hides when empty, hidden, uninstalled, or signed out", () => {
-  const panel = samplePanel({ collapsedText: "3 店异常" });
-  assert.equal(collapsedDianguanjiaText(true, "connected", panel, false), "3 店异常");
-  assert.equal(collapsedDianguanjiaText(false, "connected", panel, false), null);
-  assert.equal(collapsedDianguanjiaText(true, "connected", panel, true), null);
-  assert.equal(collapsedDianguanjiaText(true, "signed_out", panel, false), null);
-  assert.equal(collapsedDianguanjiaText(true, "disabled", panel, false), null);
-  assert.equal(collapsedDianguanjiaText(true, "connected", samplePanel({ collapsedText: "   " }), false), null);
+test("collapsed badge follows the inbox total, never a balance, store count or a stale summary", () => {
+  const count = (panel) => pendingDianguanjiaCount(true, "connected", panel, false);
+  const pending = (value) => samplePanel({ collapsedText: "5 条待处理", metrics: [
+    { label: "今日已采账户", value: "34" }, { label: "待处理", value },
+  ] });
+  assert.equal(count(pending(" 103 ")), 103);
+  for (const value of ["0", "  ", "-1", "3.5", "1e3", "1,234", "9007199254740992"]) {
+    assert.equal(count(pending(value)), 0);
+  }
+  for (const collapsedText of ["点金 ¥244.05", "暂无异常", "3 店异常", "22", undefined]) {
+    assert.equal(count(samplePanel({ collapsedText, tone: "normal" })), 0);
+  }
+  assert.equal(count(samplePanel({ collapsedText: "3 条待处理" })), 3);
+  assert.equal(count(null), 0);
+});
+
+test("unavailable or expired panels cannot leave a badge behind", () => {
+  const panel = samplePanel({ metrics: [{ label: "待处理", value: "3" }] });
+  assert.equal(pendingDianguanjiaCount(false, "connected", panel, false), 0);
+  assert.equal(pendingDianguanjiaCount(true, "connected", panel, true), 0);
+  assert.equal(pendingDianguanjiaCount(true, "reconnecting", panel, false), 3);
+  for (const status of ["signed_out", "disabled", "forbidden", "disabled_on_server", "error"]) {
+    assert.equal(pendingDianguanjiaCount(true, status, panel, false), 0);
+  }
 });
 
 test("dianguanjia is supported on both Windows and macOS and stays outside Messages page", () => {

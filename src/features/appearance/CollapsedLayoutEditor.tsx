@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { AudioLines, Inbox, Mail } from "lucide-react";
+import { AudioLines, Inbox, Mail, Store } from "lucide-react";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
 import { SettingsLinkButton } from "../../components/settings/SettingsLinkButton";
 import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
@@ -144,7 +144,7 @@ export function CollapsedLayoutEditor({
     offWorkCountdown: "01:23:45",
     goldPrice: "¥888.88",
     bookkeeping: "¥38.50",
-    dianguanjia: t.dianguanjia.collapsed.sample,
+    dianguanjia: <><Store size={12} aria-hidden="true" />3</>,
   };
   const slotClass = (slot: CollapsedSlot) => [
     "collapsed-layout__slot",
