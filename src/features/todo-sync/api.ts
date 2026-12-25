@@ -83,8 +83,15 @@ export function todoSyncMobileRevokeAccess(accountKey?: string) {
   return invoke<void>("todo_sync_mobile_revoke_access", { accountKey });
 }
 
+/** Mirrors todo_cloud_sync/mobile.rs MobileDevicesEnvelope. */
+export type MobileDevicesEnvelope = {
+  devices: MobileDeviceInstance[];
+  plans: { todoId: string; remindAt: number | null; reminderVersion: number; completed: boolean; deleted: boolean }[];
+  receipts: { installId: string; todoId: string; confirmedVersion: number; status: string; reason: string | null; confirmedAt: number }[];
+};
+
 export function todoSyncMobileDevices(accountKey?: string) {
-  return invoke<MobileDeviceInstance[]>("todo_sync_mobile_devices", { accountKey });
+  return invoke<MobileDevicesEnvelope>("todo_sync_mobile_devices", { accountKey });
 }
 
 export function todoSyncMobileRevokeDevice(installId: string, accountKey?: string) {

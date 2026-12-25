@@ -1,3 +1,4 @@
+import { ReminderDeviceStatusBadge } from "./ReminderDeviceStatusBadge";
 import { Trash2 } from "lucide-react";
 import { useTranslation } from "../../i18n";
 import type { ScheduledTodo } from "./types";
@@ -7,7 +8,6 @@ import "./ScheduledTodoList.css";
 export function ScheduledTodoList({
   todos,
   onDelete,
-  showReminders = false,
 }: {
   todos: ScheduledTodo[];
   onDelete: (id: string) => void;
@@ -20,7 +20,6 @@ export function ScheduledTodoList({
   }
 
   const format = new Intl.DateTimeFormat(t.localeTag, { month: "long", day: "numeric", weekday: "short" });
-  const timeFormat = new Intl.DateTimeFormat(t.localeTag, { hour: "numeric", minute: "2-digit" });
   const groups = new Map<string, ScheduledTodo[]>();
   for (const todo of todos) {
     groups.set(todo.date, [...(groups.get(todo.date) ?? []), todo]);
@@ -36,8 +35,7 @@ export function ScheduledTodoList({
             {items.map((todo) => (
               <div key={todo.id} className="scheduled-list__item" role="listitem">
                 <span>{todo.title}</span>
-                {showReminders && todo.remindAt !== undefined && <time dateTime={new Date(todo.remindAt).toISOString()}
-                  title={t.notebook.reminderTime}>{timeFormat.format(todo.remindAt)}</time>}
+                <ReminderDeviceStatusBadge todo={todo} />
                 <button
                   type="button"
                   aria-label={t.notebook.deleteScheduled(todo.title)}

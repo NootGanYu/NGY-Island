@@ -47,6 +47,11 @@ export type SettingsTodoSyncText = {
   errorV2SyncRequired: string;
   errorRateLimited: string;
   errorGeneric: string;
+  phoneRevoke: string;
+  phoneRevoked: string;
+  phoneInactive: string;
+  phoneWaiting: string;
+  phoneSync: string;
   mobileTitle: string;
   mobileDescription: string;
   mobileStatusLabel: string;
@@ -125,7 +130,12 @@ export const zhCN: SettingsTodoSyncText = {
   errorV2SyncRequired: "请先开启插件同步并完成一次同步，再使用小程序。",
   errorRateLimited: "操作过于频繁，请稍后再试。",
   errorGeneric: "同步失败，请稍后重试。",
-  mobileTitle: "微信小程序",
+  phoneRevoke: "撤销此设备",
+  phoneRevoked: "已撤销此设备授权",
+  phoneInactive: "已退出或授权失效",
+  phoneWaiting: "尚未同步",
+  phoneSync: "最近同步",
+  mobileTitle: "手机与微信小程序",
   mobileDescription: "在微信小程序使用当前同步账号的邮箱和密码登录。仅同步账单、待办与项目数据，不暴露每日笔记、薪资与桌面配置。",
   mobileStatusLabel: "授权状态",
   mobileStatusDisabled: "服务端未开启小程序访问",
@@ -135,7 +145,7 @@ export const zhCN: SettingsTodoSyncText = {
   mobileStatusSessions: (count) => `已授权 ${count} 个小程序会话`,
   mobileRevokeTitle: "撤销小程序授权",
   mobileRevokeHint: "立即使所有小程序会话失效，不影响桌面端登录。",
-  mobileRevoke: "撤销全部授权",
+  mobileRevoke: "撤销小程序授权",
   mobileRevokeConfirm: "确认撤销",
   mobileRevokeCancel: "取消",
   mobileRevokedNotice: "已撤销所有小程序授权。",
@@ -203,7 +213,12 @@ export const en: SettingsTodoSyncText = {
   errorV2SyncRequired: "Enable plugin sync and complete one sync before using the mini program.",
   errorRateLimited: "Too many attempts. Try again shortly.",
   errorGeneric: "Sync failed. Try again shortly.",
-  mobileTitle: "WeChat Mini Program",
+  phoneRevoke: "Revoke this device",
+  phoneRevoked: "Device access revoked",
+  phoneInactive: "Signed out or inactive",
+  phoneWaiting: "Not synced yet",
+  phoneSync: "Last sync",
+  mobileTitle: "Phones and WeChat Mini Program",
   mobileDescription: "Sign in on the WeChat Mini Program with this sync account's email and password. Only ledger, todos and projects are shared; daily notes, salary and desktop preferences stay private.",
   mobileStatusLabel: "Access status",
   mobileStatusDisabled: "Mini program access is disabled on the server",
@@ -213,7 +228,7 @@ export const en: SettingsTodoSyncText = {
   mobileStatusSessions: (count) => `${count} active mini program session${count === 1 ? "" : "s"}`,
   mobileRevokeTitle: "Revoke mini program access",
   mobileRevokeHint: "Immediately invalidates all mini program sessions without signing out desktop.",
-  mobileRevoke: "Revoke all",
+  mobileRevoke: "Revoke mini program access",
   mobileRevokeConfirm: "Confirm revoke",
   mobileRevokeCancel: "Cancel",
   mobileRevokedNotice: "All mini program sessions have been revoked.",

@@ -4,6 +4,7 @@ import { I18nProvider, LOCALE_STORAGE_KEY, TRANSLATIONS } from "../../src/i18n";
 import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
 import { withPluginDataLock } from "../../src/lib/pluginDataLock";
+import { CollapsedBookkeeping } from "../../src/features/bookkeeping/CollapsedBookkeeping";
 import { BookkeepingPanel } from "../../src/features/bookkeeping/BookkeepingPanel";
 import { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, localDateKey } from "../../src/features/bookkeeping/model";
 import { BOOKKEEPING_STORAGE_KEY } from "../../src/features/bookkeeping/storage";
@@ -113,11 +114,15 @@ async function run() {
       <StrictMode>
         <I18nProvider>
           <BookkeepingPanel />
+          <div hidden><CollapsedBookkeeping onOpen={() => {}} /></div>
         </I18nProvider>
       </StrictMode>,
     );
   });
 
+  const expenseButton = fixture.querySelector(".bookkeeping__collapsed");
+  check(expenseButton?.getAttribute("aria-label") && !expenseButton.hasAttribute("title"),
+    "The collapsed amount has an accessible name without a native hover tooltip");
   check(fixture.querySelector("select") === null, "No native <select>: WebView2 would draw its option list in the light system style");
   check(trigger().textContent?.includes(DEFAULT_EXPENSE_CATEGORIES[0]), "Closed trigger shows the first expense category");
 

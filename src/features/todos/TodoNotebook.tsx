@@ -1,3 +1,4 @@
+import { PhoneReminders, usePhoneReminders } from "./usePhoneReminders";
 import { useMemo, useState } from "react";
 import { useTranslation } from "../../i18n";
 import { collectCalendarNotes, collectCalendarTodos, collectNoteHistory } from "./calendar";
@@ -43,6 +44,7 @@ export function TodoNotebook({
   onDeleteArchivedTodo,
   onToggleTodo,
   onUpdateTodo,
+  onEditReminder,
   onStartTodo,
   onDeleteTodo,
   onReorderTodo,
@@ -86,6 +88,7 @@ export function TodoNotebook({
   onDeleteScheduledTodo: (id: string) => void;
   onDeleteArchivedTodo?: (date: string, id: string) => void;
   onToggleTodo: (id: string) => void;
+  onEditReminder?: (id: string, time: string, scheduledDate?: string) => void;
   onUpdateTodo: (id: string, title: string) => void;
   onStartTodo: (id: string, duration?: TodoDuration, remindMinutes?: number) => void;
   onDeleteTodo: (id: string) => void;
@@ -97,6 +100,7 @@ export function TodoNotebook({
   onUpdateArchivedNote?: (date: string, value: string) => void;
 }) {
   const t = useTranslation();
+  const { container, snapshot } = usePhoneReminders();
   const [editingNoteDate, setEditingNoteDate] = useState<string | null>(null);
   const noteHistoryOpen = pageMode === "noteHistory";
   const noteHistory = useMemo(
@@ -115,7 +119,8 @@ export function TodoNotebook({
   const completed = tasks.filter((todo) => todo.completed).length;
 
   return (
-    <section className={`todo-notebook todo-notebook--${pageMode}`} aria-label={t.notebook.sectionLabel}>
+    <PhoneReminders.Provider value={{ snapshot, edit: onEditReminder }}>
+    <section ref={container} className={`todo-notebook todo-notebook--${pageMode}`} aria-label={t.notebook.sectionLabel}>
       <TodoNotebookTopline
         pageMode={pageMode}
         scheduledCount={scheduledTodos.length}
@@ -198,5 +203,6 @@ export function TodoNotebook({
         />
       ) : null}
     </section>
+    </PhoneReminders.Provider>
   );
 }

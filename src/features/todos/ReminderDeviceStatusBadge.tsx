@@ -1,46 +1,46 @@
-import {
-  evaluateTodoDeviceStatuses,
-  type DeviceReminderBadgeKind,
-  type DeviceReminderReceipt,
-  type MobileDeviceInstance,
-  type SharedReminderPlanSnapshot,
-} from "./reminderDeviceStatus";
+import { useContext, useState } from "react";
+import { useTranslation } from "../../i18n";
+import { evaluateTodoDeviceStatuses, permissionLabelKey } from "./reminderDeviceStatus";
+import { PhoneReminders } from "./usePhoneReminders";
+import "./ReminderDeviceStatusBadge.css";
 
 type Props = {
-  plan: SharedReminderPlanSnapshot;
-  devices: readonly MobileDeviceInstance[];
-  receipts: readonly DeviceReminderReceipt[];
+  todo: { id: string; completed?: boolean; remindAt?: number; date?: string; kind?: string };
 };
 
-const LABEL_BY_KIND: Record<DeviceReminderBadgeKind, string> = {
-  scheduled: "手机已安排",
-  pending_sync: "待手机同步",
-  reschedule_pending: "改期待确认（旧计划可能仍响）",
-  cancel_pending: "取消待确认（旧计划可能仍响）",
-  restricted: "手机提醒受限",
-  disconnected: "未连接手机提醒",
-};
-
-/**
- * 桌面端展开态按设备显示手机提醒登记状态（Ticket 13）。
- * 折叠灵动岛不挂载此组件，保持默认展示形态不变。
- */
-export function ReminderDeviceStatusBadge({ plan, devices, receipts }: Props) {
-  const rows = evaluateTodoDeviceStatuses(plan, devices, receipts);
-  if (rows.length === 0) return null;
-
-  return (
-    <div className="todo-reminder-device-status" aria-label="手机提醒状态">
-      {rows.map((row) => (
-        <span
-          key={row.installId ?? "disconnected"}
-          className={`todo-reminder-device-chip todo-reminder-device-chip--${row.kind}`}
-          data-prominent={row.prominent ? "true" : "false"}
-          title={row.reason ?? LABEL_BY_KIND[row.kind]}
-        >
-          {row.deviceLabel ? `${row.deviceLabel}：${LABEL_BY_KIND[row.kind]}` : LABEL_BY_KIND[row.kind]}
-        </span>
-      ))}
-    </div>
-  );
+export function ReminderDeviceStatusBadge({ todo }: Props) {
+  const t = useTranslation();
+  const [open, setOpen] = useState(false);
+  const { snapshot: data, edit } = useContext(PhoneReminders);
+  const cloud = data?.plans.find(p => p.todoId === todo.id);
+  const editable = edit && !todo.completed && !todo.kind;
+  const empty = !todo.remindAt && !cloud;
+  if (!editable && empty) return null;
+  const when = todo.remindAt ?? null;
+  const done = todo.completed ?? false;
+  const saved = cloud && !cloud.deleted && cloud.completed === done && cloud.remindAt === when;
+  const labels = t.notebook.phoneStatus;
+  const rows = data && !empty ? evaluateTodoDeviceStatuses({
+    todoId: todo.id, completed: done, deleted: false, remindAt: when,
+    reminderVersion: saved ? cloud.reminderVersion : (cloud?.reminderVersion ?? 0) + 1,
+  }, data.devices, data.receipts) : [];
+  const title = rows.map(r => [
+    r.deviceLabel, labels[r.kind], r.reason && !r.oldPlanMayStillRing ? labels[permissionLabelKey(r.reason)] : null,
+    r.lastConfirmedAt && labels.confirmed + " " + new Date(r.lastConfirmedAt).toLocaleString(t.localeTag),
+  ].filter(Boolean).join(" · ")).join("\n");
+  const summary = rows.find(r => r.prominent) ?? rows[0];
+  const date = when === null ? null : new Date(when);
+  const time = date ? [date.getHours(), date.getMinutes()].map(n => String(n).padStart(2, "0")).join(":") : "";
+  return <span className="todo-phone-meta" data-empty={empty}>
+    {editable ? <input type="time" aria-label={t.notebook.reminderTime}
+      value={time} onChange={event => edit(todo.id, event.currentTarget.value, todo.date)} />
+      : date && <time dateTime={date.toISOString()}>
+        {date.toLocaleTimeString(t.localeTag, {hour:"2-digit", minute:"2-digit"})}
+      </time>}
+    {summary && <button type="button" className="todo-phone-status" data-warning={summary.prominent}
+      aria-expanded={open} onClick={() => setOpen(!open)} onBlur={() => setOpen(false)}>
+      {saved ? labels.saved : labels.saving} · {labels[summary.kind]}
+      {open && <span>{title}</span>}
+    </button>}
+  </span>;
 }

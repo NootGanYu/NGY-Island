@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "../../i18n";
+import { permissionLabelKey, registrationTotals } from "../todos/reminderDeviceStatus";
 import { isTauri } from "@tauri-apps/api/core";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
 import { SettingsLinkButton } from "../../components/settings/SettingsLinkButton";
@@ -11,6 +13,7 @@ import {
   todoSyncMobileRevokeDevice,
   type MobileAccessStatus,
   type MobileDeviceInstance,
+  type MobileDevicesEnvelope,
 } from "../todo-sync";
 
 type Props = {
@@ -26,17 +29,26 @@ function errorCodeOf(error: unknown) {
 }
 
 function formatDeviceLabel(device: MobileDeviceInstance) {
-  const typeLabel =
-    device.clientType === "android-app" || device.clientType === "android-native"
-      ? "Android App"
-      : "微信小程序";
-  const shortId = device.installId.slice(0, 8);
-  return `${typeLabel} (${shortId})`;
+  const typeLabel = "Android";
+  const shortId = device.installId.slice(-8);
+  return `${typeLabel} · ${shortId}`;
 }
 
 export function MobileAccessSection({ accountKey, extended, text, errorText }: Props) {
   const [status, setStatus] = useState<MobileAccessStatus | null>(null);
-  const [devices, setDevices] = useState<MobileDeviceInstance[]>([]);
+  const [snapshot, setSnapshot] = useState<(MobileDevicesEnvelope & { fetchedAt: number }) | null>(null);
+  const devices = snapshot?.devices.filter(d => d.clientType === "android-app") ?? [];
+  const labels = useTranslation().notebook.phoneStatus;
+  const request = useRef({ account: "", generation: 0 });
+  function describePhone(device: MobileDeviceInstance) {
+    if (!device.active || device.revokedAt !== null || !snapshot) return text.phoneInactive;
+    const { scheduled, total } = registrationTotals(device, snapshot.plans, snapshot.receipts, snapshot.fetchedAt);
+    return [
+      device.lastSyncAt ? `${text.phoneSync} · ${new Date(device.lastSyncAt).toLocaleString()}` : text.phoneWaiting,
+      labels[permissionLabelKey(device.permissionState)],
+      `${labels.scheduled} ${scheduled}/${total}`,
+    ].join(" · ");
+  }
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirmRevoke, setConfirmRevoke] = useState(false);
@@ -44,30 +56,35 @@ export function MobileAccessSection({ accountKey, extended, text, errorText }: P
   const [errorCode, setErrorCode] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    if (!isTauri() || !extended) return;
+    const guard = request.current;
+    if (!isTauri() || !extended || guard.account !== accountKey) return;
+    const seq = ++guard.generation;
     setLoading(true);
     setErrorCode(null);
-    try {
-      const [next, nextDevices] = await Promise.all([
-        todoSyncMobileAccess(accountKey),
-        todoSyncMobileDevices(accountKey).catch(() => []),
-      ]);
-      setStatus(next);
-      setDevices(nextDevices);
-    } catch (error) {
-      setErrorCode(errorCodeOf(error));
-    } finally {
-      setLoading(false);
-    }
+    // Older servers may expose mini-program authorization before device registration.
+    const [access, phones] = await Promise.allSettled([
+      todoSyncMobileAccess(accountKey),
+      todoSyncMobileDevices(accountKey),
+    ]);
+    if (seq !== guard.generation) return;
+    setLoading(false);
+    setStatus(access.status === "fulfilled" ? access.value : null);
+    const data = phones.status === "fulfilled" ? phones.value : null;
+    setSnapshot(data?.devices ? { ...data, fetchedAt: Date.now() } : null);
+    if (phones.status === "rejected") setErrorCode(errorCodeOf(phones.reason));
+    else if (access.status === "rejected") setErrorCode(errorCodeOf(access.reason));
   }, [accountKey, extended]);
 
   useEffect(() => {
+    const guard = request.current;
+    guard.account = accountKey;
     setStatus(null);
-    setDevices([]);
+    setSnapshot(null);
     setConfirmRevoke(false);
     setNotice(null);
     setErrorCode(null);
     if (extended) void refresh();
+    return () => { guard.account = ""; guard.generation++; };
   }, [accountKey, extended, refresh]);
 
   const revokeAll = async () => {
@@ -94,7 +111,7 @@ export function MobileAccessSection({ accountKey, extended, text, errorText }: P
     setNotice(null);
     try {
       await todoSyncMobileRevokeDevice(installId, accountKey);
-      setNotice(text.mobileRevokedNotice);
+      setNotice(text.phoneRevoked);
       await refresh();
     } catch (error) {
       setErrorCode(errorCodeOf(error));
@@ -136,15 +153,11 @@ export function MobileAccessSection({ accountKey, extended, text, errorText }: P
             <SettingsRow
               key={device.installId}
               title={device.deviceLabel ? `${device.deviceLabel} (${formatDeviceLabel(device)})` : formatDeviceLabel(device)}
-              description={
-                device.active && device.revokedAt === null
-                  ? `活跃设备 · 最近同步 ${device.lastSyncAt ? new Date(device.lastSyncAt).toLocaleString() : "尚未同步"}`
-                  : "已注销或已撤销"
-              }
+              description={describePhone(device)}
               control={
                 device.active && device.revokedAt === null ? (
                   <SettingsLinkButton onClick={() => void revokeSingleDevice(device.installId)} disabled={busy}>
-                    撤销此设备
+                    {text.phoneRevoke}
                   </SettingsLinkButton>
                 ) : undefined
               }

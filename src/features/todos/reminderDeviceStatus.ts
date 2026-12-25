@@ -33,6 +33,9 @@ export type DeviceReminderReceipt = {
 };
 
 export type DeviceReminderBadgeKind =
+  | "cancelled"
+  | "fired"
+  | "missed"
   | "scheduled"
   | "pending_sync"
   | "reschedule_pending"
@@ -104,11 +107,11 @@ export function evaluateTodoDeviceStatuses(
     }
 
     if (isCancelledOrDone) {
-      if (receipt && receipt.confirmedVersion >= plan.reminderVersion && receipt.status === "cancelled") {
+      if (receipt && receipt.confirmedVersion === plan.reminderVersion && receipt.status === "cancelled") {
         return {
           installId: device.installId,
           deviceLabel: label,
-          kind: "scheduled",
+          kind: "cancelled",
           prominent: false,
           oldPlanMayStillRing: false,
           lastConfirmedAt: receipt.confirmedAt,
@@ -137,12 +140,13 @@ export function evaluateTodoDeviceStatuses(
       };
     }
 
-    if (receipt && receipt.confirmedVersion === plan.reminderVersion && receipt.status === "registered") {
+    if (receipt && receipt.confirmedVersion === plan.reminderVersion &&
+      (receipt.status === "fired" || receipt.status === "missed" || receipt.status === "registered")) {
       return {
         installId: device.installId,
         deviceLabel: label,
-        kind: "scheduled",
-        prominent: false,
+        kind: receipt.status === "registered" ? "scheduled" : receipt.status,
+        prominent: receipt.status === "missed",
         oldPlanMayStillRing: false,
         lastConfirmedAt: receipt.confirmedAt,
         reason: null,
@@ -171,4 +175,36 @@ export function evaluateTodoDeviceStatuses(
       reason: null,
     };
   });
+}
+
+export function permissionLabelKey(state: string) {
+  switch (state.toLowerCase()) {
+    case "ok": return "ok";
+    case "unknown": return "unknown";
+    case "local_switch_off": return "local_switch_off";
+    case "notification_permission_denied": return "notification_permission_denied";
+    case "channel_disabled": return "channel_disabled";
+    case "exact_alarm_denied": return "exact_alarm_denied";
+    case "schedule_failed": return "schedule_failed";
+    default: return "restricted";
+  }
+}
+
+export function registrationTotals(
+  device: MobileDeviceInstance,
+  plans: readonly SharedReminderPlanSnapshot[],
+  receipts: readonly DeviceReminderReceipt[],
+  now: number,
+) {
+  const byTodo = new Map(receipts.filter(r => r.installId === device.installId).map(r => [r.todoId, r]));
+  let scheduled = 0;
+  let total = 0;
+  for (const plan of plans) {
+    if (plan.completed || plan.deleted || plan.remindAt === null || plan.remindAt <= now) continue;
+    total++;
+    const receipt = byTodo.get(plan.todoId);
+    if (device.active && !device.revokedAt && device.permissionState === "ok" &&
+        receipt?.status === "registered" && receipt.confirmedVersion === plan.reminderVersion) scheduled++;
+  }
+  return { scheduled, total };
 }

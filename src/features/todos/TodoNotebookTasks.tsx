@@ -111,7 +111,7 @@ export function TodoNotebookTasks({
         />
         <TodoDatePicker value={draftDate} today={currentDate} disabled={false} onChange={onDraftDateChange} />
         <input type="time" className="todo-reminder-time"
-          aria-label={t.notebook.reminderTime} title={t.notebook.reminderTime}
+          aria-label={t.notebook.reminderTime}
           value={time} onChange={(event) => setTime(event.currentTarget.value)} />
       </form>
       {scheduledReminders && reminderTitles.length > 0 && <div className="todo-reminder-banner" role="status">

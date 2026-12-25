@@ -8,7 +8,7 @@ mod session;
 use serde::Serialize;
 use tauri::AppHandle;
 
-use mobile::{MobileAccessStatus, MobileDeviceInstance};
+use mobile::{MobileAccessStatus, MobileDevicesEnvelope};
 pub(crate) use session::StoredSession;
 use session::SessionInfo;
 
@@ -242,7 +242,7 @@ pub async fn todo_sync_mobile_revoke_access(
 #[tauri::command]
 pub async fn todo_sync_mobile_devices(
     account_key: Option<String>,
-) -> Result<Vec<MobileDeviceInstance>, String> {
+) -> Result<MobileDevicesEnvelope, String> {
     let session = require_session().await?;
     if account_key.is_some_and(|key| key != format!("{}#{}", session.server_url, session.user_id)) {
         return Err("todo-sync:cancelled".to_string());
