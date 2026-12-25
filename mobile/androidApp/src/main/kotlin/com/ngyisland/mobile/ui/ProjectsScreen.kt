@@ -91,7 +91,7 @@ fun ProjectsScreen(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    text = "待办 ${progress.todoItems} · 进行中 ${progress.inProgressItems} · 阻塞 ${progress.blockedItems}",
+                    text = "待办 ${progress.todoItems} · 进行中 ${progress.inProgressItems} · 验证 ${progress.blockedItems}",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -102,7 +102,7 @@ fun ProjectsScreen(
             FilterChip(selected = statusFilter == null, onClick = { statusFilter = null }, label = { Text("全部") })
             FilterChip(selected = statusFilter == ProjectItemStatus.TODO, onClick = { statusFilter = ProjectItemStatus.TODO }, label = { Text("待办") })
             FilterChip(selected = statusFilter == ProjectItemStatus.IN_PROGRESS, onClick = { statusFilter = ProjectItemStatus.IN_PROGRESS }, label = { Text("进行中") })
-            FilterChip(selected = statusFilter == ProjectItemStatus.BLOCKED, onClick = { statusFilter = ProjectItemStatus.BLOCKED }, label = { Text("阻塞") })
+            FilterChip(selected = statusFilter == ProjectItemStatus.VERIFY, onClick = { statusFilter = ProjectItemStatus.VERIFY }, label = { Text("验证") })
             FilterChip(selected = statusFilter == ProjectItemStatus.DONE, onClick = { statusFilter = ProjectItemStatus.DONE }, label = { Text("已完成") })
         }
 

@@ -9,6 +9,11 @@ import kotlin.test.assertTrue
 
 class P3MobileParityTest {
     @Test
+    fun oversizedMoneyNeverWrapsAround() {
+        kotlin.test.assertNull(MoneyMath.parseYuanToCents("184467440737095517"))
+    }
+
+    @Test
     fun moneyParsingUsesIntegerCentsAndEnforcesBounds() {
         assertEquals(1234L, MoneyMath.parseYuanToCents("12.34"))
         assertEquals(100L, MoneyMath.parseYuanToCents("1"))
@@ -101,12 +106,12 @@ class P3MobileParityTest {
         val items = listOf(
             ProjectItemModel("i1", "p1", "完成项", status = ProjectItemStatus.DONE),
             ProjectItemModel("i2", "p1", "进行中", status = ProjectItemStatus.IN_PROGRESS),
-            ProjectItemModel("i3", "p1", "阻塞项", status = ProjectItemStatus.BLOCKED),
+            ProjectItemModel("i3", "p1", "验证", status = ProjectItemStatus.VERIFY),
             ProjectItemModel("i4", "p1", "待办项", status = ProjectItemStatus.TODO),
             ProjectItemModel("i5", "p1", "已删项", status = ProjectItemStatus.DONE, deleted = true),
         )
-        val filteredBlocked = ProjectDomainRules.filterItems(items, "p1", ProjectItemStatus.BLOCKED)
-        assertEquals(1, filteredBlocked.size)
+        val filteredVerify = ProjectDomainRules.filterItems(items, "p1", ProjectItemStatus.VERIFY)
+        assertEquals(1, filteredVerify.size)
 
         val progress = ProjectDomainRules.calculateProgress(items, "p1")
         assertEquals(4, progress.totalValidItems)

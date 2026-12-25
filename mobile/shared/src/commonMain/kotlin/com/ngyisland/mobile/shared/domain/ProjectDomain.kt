@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 enum class ProjectItemStatus {
     TODO,
     IN_PROGRESS,
-    BLOCKED,
+    VERIFY,
     DONE,
 }
 
@@ -63,7 +63,7 @@ object ProjectDomainRules {
         val valid = items.filter { !it.deleted && (selectedProjectId == null || it.projectId == selectedProjectId) }
         val done = valid.count { it.status == ProjectItemStatus.DONE }
         val inProgress = valid.count { it.status == ProjectItemStatus.IN_PROGRESS }
-        val blocked = valid.count { it.status == ProjectItemStatus.BLOCKED }
+        val blocked = valid.count { it.status == ProjectItemStatus.VERIFY }
         val todo = valid.count { it.status == ProjectItemStatus.TODO }
         val total = valid.size
         val pct = if (total == 0) 0 else ((done * 100) / total)

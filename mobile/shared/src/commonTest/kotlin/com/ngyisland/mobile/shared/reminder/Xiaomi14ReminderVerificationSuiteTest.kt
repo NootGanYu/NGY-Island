@@ -1,5 +1,7 @@
 package com.ngyisland.mobile.shared.reminder
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import com.ngyisland.mobile.shared.db.LocalSnoozeEntity
 import com.ngyisland.mobile.shared.db.ReminderPlanDao
 import com.ngyisland.mobile.shared.db.ReminderPlanEntity
@@ -105,8 +107,9 @@ private class FakeNotificationGateway : ReminderNotificationGateway {
     val batches = mutableListOf<ReminderNotificationBatch>()
     val cancelled = mutableListOf<String>()
     var testNotificationCount: Int = 0
-
+    var deny = false
     override fun showBatch(batch: ReminderNotificationBatch) {
+        if (deny) throw SecurityException()
         batches.add(batch)
     }
 
@@ -127,6 +130,29 @@ class Xiaomi14ReminderVerificationSuiteTest {
     private val scope = ReminderConstants.ISOLATED_LOCAL_ACCOUNT
     // 2026-12-24 09:00:00 Asia/Shanghai = 2026-12-24 01:00:00Z
     private val shanghai0900 = 1_798_074_000_000L
+
+    @Test
+    fun reboot_and_failed_delivery_are_recoverable() = runTest {
+        val dao = InMemoryReminderDao()
+        val scheduler = FakeAlarmScheduler()
+        val notifier = FakeNotificationGateway()
+        val at = shanghai0900 / 60000L * 60000L
+        val clock = MutableClock(at - 500L)
+        val engine = ReminderEngine(dao, scheduler, notifier, { ReminderPermissionState(true,true,true,true) }, clock)
+        engine.upsertTodoReminder(scope, "a", "A", "2026-12-24", at)
+        engine.upsertTodoReminder(scope, "b", "B", "2026-12-24", at + 10000L)
+        scheduler.scheduled.clear()
+        engine.reconcileAll(scope, restoreAlarms = true)
+        assertEquals(2, scheduler.scheduled.size)
+        clock.now = at
+        notifier.deny = true
+        assertNull(engine.onAlarmFired(scope,at / 60000L))
+        assertNull(dao.findPlan(scope,"a")?.lastFiredVersion)
+        notifier.deny = false
+        assertEquals("a", engine.onAlarmFired(scope, at / 60000L)?.items?.single()?.todoId)
+        clock.now += 10000L
+        assertFalse(engine.onAlarmFired(scope, at / 60000L)!!.alertOnce)
+    }
 
     @Test
     fun t02_persistBeforeSchedule_titleEditNoRefire_rescheduleNewRound_testNotificationIsolated() = runTest {
@@ -203,7 +229,10 @@ class Xiaomi14ReminderVerificationSuiteTest {
         engine.upsertTodoReminder(scope, "dense-0905", "09:05 独立任务", "2026-12-24", t0905)
 
         clock.now = shanghai0900 + 10_000L
-        val batch = engine.onAlarmFired(scope, shanghai0900 / 60_000L)
+        val batch = (1..100).map { i ->
+            async { engine.onAlarmFired(scope, shanghai0900 / 60_000L, "batch-$i", 1L) }
+        }.awaitAll().filterNotNull().single()
+        assertEquals(1, notifier.batches.size)
         assertNotNull(batch)
         assertTrue(batch.alertOnce)
         assertEquals(100, batch.items.size)

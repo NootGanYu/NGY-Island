@@ -23,7 +23,7 @@ class MainActivity : ComponentActivity() {
                     accountEmail = session?.email,
                     appVersionName = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                     onSendTestNotification = {
-                        app.reminderNotifier.sendTestNotification()
+                        app.reminderNotifier.showTestNotification()
                     },
                     onOpenReminderSettings = {
                         startActivity(

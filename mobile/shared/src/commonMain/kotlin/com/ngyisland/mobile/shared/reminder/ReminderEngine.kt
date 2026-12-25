@@ -7,6 +7,8 @@ import com.ngyisland.mobile.shared.sample.SampleClock
 import com.ngyisland.mobile.shared.sample.SystemSampleClock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 interface SystemAlarmScheduler {
     fun scheduleExactAlarm(
@@ -67,6 +69,17 @@ class ReminderEngine(
     private val permissionProvider: () -> ReminderPermissionState,
     private val clock: SampleClock = SystemSampleClock,
 ) {
+    private val gate = Mutex()
+
+    internal suspend fun <T> serialized(block: suspend () -> T): T = gate.withLock { block() }
+
+    private fun deliver(batch: ReminderNotificationBatch): Boolean = try {
+        notificationGateway.showBatch(batch)
+        true
+    } catch (_: SecurityException) {
+        false
+    }
+
     fun observeActivePlans(accountScope: String): Flow<List<ReminderPlan>> =
         dao.observeActivePlans(accountScope).map { list -> list.map { it.toDomain() } }
 
@@ -79,6 +92,13 @@ class ReminderEngine(
         completed: Boolean = false,
         deleted: Boolean = false,
         explicitReminderVersion: Long? = null,
+    ): ReminderPlan = gate.withLock {
+        persist(accountScope, todoId, title, businessDate, remindAtMs, completed, deleted, explicitReminderVersion)
+    }
+
+    private suspend fun persist(
+        accountScope: String, todoId: String, title: String, businessDate: String,
+        remindAtMs: Long?, completed: Boolean, deleted: Boolean, explicitReminderVersion: Long?,
     ): ReminderPlan {
         val now = clock.nowMs()
         val existing = dao.findPlan(accountScope, todoId)?.toDomain()
@@ -94,7 +114,7 @@ class ReminderEngine(
         if (timeChanged || remindAtMs == null || completed || deleted) {
             cancelActiveSnoozes(accountScope, todoId)
         }
-        if (deleted) {
+        if (deleted || completed || timeChanged || remindAtMs == null) {
             notificationGateway.cancelNotification(accountScope, todoId)
         }
 
@@ -118,7 +138,7 @@ class ReminderEngine(
             registrationState = initialState,
             registeredVersion = if (initialState == RegistrationState.REGISTERED) existing?.registeredVersion else null,
             registeredAtMs = if (initialState == RegistrationState.REGISTERED) existing?.registeredAtMs else null,
-            lastFiredVersion = existing?.lastFiredVersion,
+            lastFiredVersion = if (timeChanged) null else existing?.lastFiredVersion,
             lastFiredAtMs = existing?.lastFiredAtMs,
             overdueFlag = if (timeChanged || completed || deleted || remindAtMs == null) false else existing?.overdueFlag ?: false,
             updatedAtMs = now,
@@ -180,7 +200,7 @@ class ReminderEngine(
         minuteBucket: Long,
         expectedTodoId: String? = null,
         expectedVersion: Long? = null,
-    ): ReminderNotificationBatch? {
+    ): ReminderNotificationBatch? = gate.withLock {
         val perm = permissionProvider()
         if (!perm.localRemindersEnabled || !perm.notificationsGranted || !perm.channelEnabled) {
             return null
@@ -204,13 +224,7 @@ class ReminderEngine(
         if (dueCandidates.isEmpty()) return null
 
         val items = dueCandidates.map { plan ->
-            val fired = plan.copy(
-                lastFiredVersion = plan.reminderVersion,
-                lastFiredAtMs = now,
-                overdueFlag = false,
-                // 注意：绝不清空 remindAtMs！
-            )
-            dao.upsertPlan(fired.toEntity())
+
             ReminderNotificationItem(
                 accountScope = plan.accountScope,
                 todoId = plan.todoId,
@@ -222,17 +236,23 @@ class ReminderEngine(
 
         val batch = ReminderNotificationBatch(
             groupKey = items.first().groupKey,
-            alertOnce = true,
+            alertOnce = all.none { it.minuteBucket == minuteBucket && it.lastFiredVersion == it.reminderVersion },
             items = items,
         )
-        notificationGateway.showBatch(batch)
+        if (!deliver(batch)) return null
+        for (plan in dueCandidates) {
+            dao.upsertPlan(plan.copy(lastFiredVersion = plan.reminderVersion, lastFiredAtMs = now, overdueFlag = false).toEntity())
+        }
         return batch
     }
 
     /**
      * 本机 10 分钟稍后到点回调：不被常规版本防重吞掉，自动读取最新标题。
      */
-    suspend fun onLocalSnoozeFired(snoozeId: String): ReminderNotificationBatch? {
+    suspend fun onLocalSnoozeFired(snoozeId: String): ReminderNotificationBatch? =
+        gate.withLock { fireSnooze(snoozeId) }
+
+    private suspend fun fireSnooze(snoozeId: String): ReminderNotificationBatch? {
         val perm = permissionProvider()
         if (!perm.localRemindersEnabled || !perm.notificationsGranted || !perm.channelEnabled) {
             return null
@@ -247,7 +267,10 @@ class ReminderEngine(
         val now = clock.nowMs()
         if (snooze.snoozeUntilMs > now) return null
 
-        dao.upsertSnooze(snooze.copy(active = false, firedAtMs = now))
+        if (now - snooze.snoozeUntilMs > ReminderConstants.COMPENSATION_WINDOW_MS) {
+            dao.upsertSnooze(snooze.copy(active = false))
+            return null
+        }
         val item = ReminderNotificationItem(
             accountScope = plan.accountScope,
             todoId = plan.todoId,
@@ -262,7 +285,8 @@ class ReminderEngine(
             alertOnce = true,
             items = listOf(item),
         )
-        notificationGateway.showBatch(batch)
+        if (!deliver(batch)) return null
+        dao.upsertSnooze(snooze.copy(active = false, firedAtMs = now))
         return batch
     }
 
@@ -274,14 +298,14 @@ class ReminderEngine(
         todoId: String,
         expectedVersion: Long,
         isDeviceUnlocked: Boolean,
-    ): NotificationActionResult {
+    ): NotificationActionResult = gate.withLock {
         if (!isDeviceUnlocked) return NotificationActionResult.REJECTED_LOCKED
         val plan = dao.findPlan(accountScope, todoId)?.toDomain()
             ?: return NotificationActionResult.REJECTED_STALE_OR_MISSING
         if (plan.deleted || plan.completed || plan.reminderVersion != expectedVersion) {
             return NotificationActionResult.REJECTED_STALE_OR_MISSING
         }
-        upsertTodoReminder(
+        persist(
             accountScope = accountScope,
             todoId = todoId,
             title = plan.title,
@@ -303,7 +327,7 @@ class ReminderEngine(
         todoId: String,
         expectedVersion: Long,
         isDeviceUnlocked: Boolean,
-    ): NotificationActionResult {
+    ): NotificationActionResult = gate.withLock {
         if (!isDeviceUnlocked) return NotificationActionResult.REJECTED_LOCKED
         val plan = dao.findPlan(accountScope, todoId)?.toDomain()
             ?: return NotificationActionResult.REJECTED_STALE_OR_MISSING
@@ -322,6 +346,7 @@ class ReminderEngine(
             active = true,
             firedAtMs = null,
         )
+        cancelActiveSnoozes(accountScope, todoId)
         dao.upsertSnooze(entity)
         val result = alarmScheduler.scheduleLocalSnooze(
             snoozeId = snoozeId,
@@ -344,7 +369,7 @@ class ReminderEngine(
      * - 迟到 <= 15 分钟（含恰好 15 分钟）且未触发的项合并补响一次
      * - 迟到 > 15 分钟仅标逾期不补响
      */
-    suspend fun reconcileAll(accountScope: String): ReconciliationSummary {
+    suspend fun reconcileAll(accountScope: String, restoreAlarms: Boolean = false): ReconciliationSummary = gate.withLock {
         val now = clock.nowMs()
         val perm = permissionProvider()
         val plans = dao.listAllForAccount(accountScope).map { it.toDomain() }
@@ -384,7 +409,7 @@ class ReminderEngine(
                         ).toEntity()
                     )
                     blocked++
-                } else if (plan.registrationState == RegistrationState.REGISTERED &&
+                } else if (!restoreAlarms && plan.registrationState == RegistrationState.REGISTERED &&
                     plan.registeredVersion == plan.reminderVersion
                 ) {
                     // 已登记同轮次，保持幂等不重复登记
@@ -423,13 +448,7 @@ class ReminderEngine(
                 val delayMs = now - targetAt
                 if (delayMs <= ReminderConstants.COMPENSATION_WINDOW_MS) {
                     if (perm.notificationsGranted && perm.channelEnabled) {
-                        dao.upsertPlan(
-                            plan.copy(
-                                lastFiredVersion = plan.reminderVersion,
-                                lastFiredAtMs = now,
-                                overdueFlag = false,
-                            ).toEntity()
-                        )
+
                         compensationItems.add(
                             ReminderNotificationItem(
                                 accountScope = plan.accountScope,
@@ -454,13 +473,21 @@ class ReminderEngine(
         }
 
         if (compensationItems.isNotEmpty()) {
-            notificationGateway.showBatch(
-                ReminderNotificationBatch(
-                    groupKey = "ngy_reminder_comp_${now / 60_000L}",
-                    alertOnce = true,
-                    items = compensationItems,
-                )
+            val batch = ReminderNotificationBatch(
+                groupKey = "ngy_reminder_comp_${now / 60_000L}",
+                alertOnce = true,
+                items = compensationItems,
             )
+            if (deliver(batch)) {
+                val byId = plans.associateBy { it.todoId }
+                for (item in compensationItems) {
+                    val plan = byId.getValue(item.todoId)
+                    dao.upsertPlan(plan.copy(lastFiredVersion = plan.reminderVersion, lastFiredAtMs = now, overdueFlag = false).toEntity())
+                }
+            } else {
+                blocked += compensationItems.size
+                compensationItems.clear()
+            }
         }
 
         val activeSnoozes = dao.listActiveSnoozes(accountScope)
@@ -480,8 +507,8 @@ class ReminderEngine(
                     parentReminderVersion = snooze.parentReminderVersion,
                     triggerAtMs = snooze.snoozeUntilMs,
                 )
-            } else if (now - snooze.snoozeUntilMs > ReminderConstants.COMPENSATION_WINDOW_MS) {
-                dao.upsertSnooze(snooze.copy(active = false))
+            } else if (snooze.snoozeUntilMs <= now) {
+                fireSnooze(snooze.snoozeId)
             }
         }
 

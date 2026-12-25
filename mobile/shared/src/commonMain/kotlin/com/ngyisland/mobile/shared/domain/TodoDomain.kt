@@ -39,7 +39,7 @@ object TodoDomainRules {
     ): Map<TodoSection, List<TodoRecordModel>> {
         val active = allTodos.filterNot { it.deleted }
         val today = active.filter { it.businessDate == todayDate }
-        val scheduled = active.filter { it.businessDate > todayDate || (it.businessDate == todayDate && it.remindAtMs != null) }
+        val scheduled = active.filter { it.businessDate > todayDate }
         val yesterdayIncomplete = active.filter { it.businessDate == yesterdayDate && !it.completed }
         val history = active.filter { it.businessDate < todayDate }
         return mapOf(
@@ -57,7 +57,7 @@ object TodoDomainRules {
         todayDate: String,
         nowMs: Long,
     ): TodoWriteResult {
-        if (isReadOnlyDate(item.businessDate, todayDate)) {
+        if (item.businessDate != todayDate || item.deleted) {
             return TodoWriteResult.BlockedReadOnly("yesterday_and_history_are_readonly")
         }
         return TodoWriteResult.Allowed(

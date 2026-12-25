@@ -24,6 +24,7 @@ object MoneyMath {
             2 -> parts[1].padEnd(2, '0').toLongOrNull() ?: return null
             else -> return null
         }
+        if (yuan > MAX_AMOUNT_CENTS / 100L) return null
         val total = yuan * 100L + fen
         if (total <= 0L || total > MAX_AMOUNT_CENTS) return null
         return total
