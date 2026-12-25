@@ -13,8 +13,22 @@ use crate::error::ApiError;
 const MIGRATIONS: &[(&str, &str)] = &[
     ("001_init", include_str!("../migrations/001_init.sql")),
     ("002_mobile", include_str!("../migrations/002_mobile.sql")),
-    ("003_dianguanjia", include_str!("../migrations/003_dianguanjia.sql")),
-    ("004_mobile_reminders", include_str!("../migrations/004_mobile_reminders.sql")),
+    (
+        "003_dianguanjia",
+        include_str!("../migrations/003_dianguanjia.sql"),
+    ),
+    (
+        "004_mobile_reminders",
+        include_str!("../migrations/004_mobile_reminders.sql"),
+    ),
+    (
+        "005_carryover_dates",
+        include_str!("../migrations/005_carryover_dates.sql"),
+    ),
+    (
+        "005_backfill_reminder_plans",
+        "CREATE INDEX IF NOT EXISTS idx_device_session ON mobile_device_instances(session_id)",
+    ),
 ];
 
 pub struct Db {
@@ -76,6 +90,21 @@ fn apply_migrations(conn: &mut Connection) -> Result<(), ApiError> {
         }
         let tx = conn.transaction().map_err(|_| ApiError::internal())?;
         tx.execute_batch(sql).map_err(|_| ApiError::internal())?;
+        if version == "005_backfill_reminder_plans" {
+            let mut docs = tx
+                .prepare("SELECT user_id, data FROM sync_docs")
+                .map_err(|_| ApiError::internal())?;
+            let rows = docs
+                .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))
+                .map_err(|_| ApiError::internal())?;
+            for row in rows {
+                let (user, raw) = row.map_err(|_| ApiError::internal())?;
+                let doc = serde_json::from_str(&raw).map_err(|_| ApiError::internal())?;
+                if crate::mobile::is_valid_v2_doc(&doc) {
+                    crate::mobile::reminders::sync_reminder_plans_in_tx(&tx, user, &doc, now_ms())?;
+                }
+            }
+        }
         tx.execute(
             "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?1, ?2)",
             params![version, now_ms()],

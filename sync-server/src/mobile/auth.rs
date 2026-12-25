@@ -91,10 +91,16 @@ pub fn authenticate_mobile_in_tx(
         return Err(ApiError::unauthorized());
     };
     if revoked_at.is_some() || session_gen != account_gen || enabled == 0 {
-        return Err(ApiError::status(StatusCode::UNAUTHORIZED, "session_revoked"));
+        return Err(ApiError::status(
+            StatusCode::UNAUTHORIZED,
+            "session_revoked",
+        ));
     }
     if expires_at <= now {
-        return Err(ApiError::status(StatusCode::UNAUTHORIZED, "session_expired"));
+        return Err(ApiError::status(
+            StatusCode::UNAUTHORIZED,
+            "session_expired",
+        ));
     }
     Ok(MobileSession {
         session_id,
@@ -177,7 +183,8 @@ pub async fn get_mobile_access(
                 .query_row(
                     "SELECT COUNT(1) FROM mobile_sessions \
                      WHERE user_id = ?1 AND auth_generation = ?2 \
-                     AND revoked_at IS NULL AND expires_at > ?3",
+                     AND revoked_at IS NULL AND expires_at > ?3 \
+                     AND NOT EXISTS (SELECT 1 FROM mobile_device_instances d WHERE d.session_id=mobile_sessions.id AND d.client_type='android-app')",
                     params![user_id, gen_num, now],
                     |row| row.get(0),
                 )
@@ -340,13 +347,21 @@ pub async fn login_mobile(
     let token = new_token();
     let token_hash = hash_token(&token);
     let session_id = new_token();
-    let install_id = req
-        .install_id
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty() && s.len() <= 128)
-        .map(str::to_string)
-        .unwrap_or_else(|| format!("{client_type}::{session_id}"));
+    let install_id = if client_type == crate::mobile::reminders::CLIENT_TYPE_ANDROID_APP {
+        req.install_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| {
+                !s.is_empty()
+                    && s.len() <= 128
+                    && s.bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || b"-_.".contains(&c))
+            })
+            .ok_or_else(ApiError::bad_request)?
+            .to_string()
+    } else {
+        format!("{client_type}::{session_id}")
+    };
     let device_label = req
         .device_label
         .as_deref()
@@ -397,6 +412,19 @@ pub async fn login_mobile(
                     |row| Ok((row.get(0)?, row.get(1)?)),
                 )
                 .map_err(|_| ApiError::internal())?;
+            let prior: Option<(i64, String, Option<String>)> = tx.query_row(
+                "SELECT user_id, client_type, session_id FROM mobile_device_instances WHERE install_id=?1",
+                params![install_id], |row| Ok((row.get(0)?,row.get(1)?,row.get(2)?))
+            ).optional().map_err(|_|ApiError::internal())?;
+            if let Some((owner, kind, old_session)) = prior {
+                if owner != user_id || kind != client_type {
+                    return Err(ApiError::status(StatusCode::CONFLICT,"install_id_in_use"));
+                }
+                tx.execute("UPDATE mobile_sessions SET revoked_at=?1 WHERE id=?2 AND revoked_at IS NULL",
+                    params![now,old_session]).map_err(|_|ApiError::internal())?;
+                tx.execute("DELETE FROM reminder_device_receipts WHERE user_id=?1 AND install_id=?2",
+                    params![user_id,install_id]).map_err(|_|ApiError::internal())?;
+            }
             let expires_at = now.saturating_add(session_ttl_ms);
             tx.execute(
                 "INSERT INTO mobile_sessions \
@@ -410,8 +438,7 @@ pub async fn login_mobile(
                  (install_id, user_id, client_type, device_label, session_id, last_sync_at, permission_state, revoked_at, created_at, updated_at) \
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'unknown', NULL, ?6, ?6) \
                  ON CONFLICT(install_id) DO UPDATE SET \
-                 user_id = excluded.user_id, \
-                 client_type = excluded.client_type, \
+                 permission_state = 'unknown', \
                  device_label = excluded.device_label, \
                  session_id = excluded.session_id, \
                  last_sync_at = excluded.last_sync_at, \
@@ -474,12 +501,15 @@ pub async fn logout_mobile_session(
     state
         .db
         .run(move |conn| {
-            conn.execute(
+            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate).map_err(|_|ApiError::internal())?;
+            tx.execute("UPDATE mobile_device_instances SET revoked_at=?2, updated_at=?2 WHERE session_id=?1",
+                params![session.session_id,now]).map_err(|_|ApiError::internal())?;
+            tx.execute(
                 "UPDATE mobile_sessions SET revoked_at = ?2 WHERE id = ?1",
                 params![session.session_id, now],
             )
-            .map(|_| ())
-            .map_err(|_| ApiError::internal())
+            .map_err(|_| ApiError::internal())?;
+            tx.commit().map_err(|_|ApiError::internal())
         })
         .await?;
     Ok(empty_response(StatusCode::NO_CONTENT))

@@ -1,90 +1,12 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 //! Integration tests for P2 shared reminders, legacy snapshot protection,
 //! incremental delta sync, device receipts, and selective revocation.
 
-use axum::body::Body;
-use axum::http::{header, Method, Request, StatusCode};
-use http_body_util::BodyExt;
-use serde_json::{json, Value};
-use tower::ServiceExt;
-
-fn test_app() -> (axum::Router, tempfile::TempDir) {
-    let dir = tempfile::tempdir().expect("tempdir");
-    let db_path = dir.path().join("sync.sqlite");
-    let mut cfg = ngy_sync_server::config::Config::for_test(db_path);
-    cfg.mobile.enabled = true;
-    cfg.mobile.protect_desktop_writes = true;
-    cfg.registration_code = Some("invite-123".to_string());
-    let app = ngy_sync_server::build_router(cfg).expect("router");
-    (app, dir)
-}
-
-async fn send_json(
-    app: &axum::Router,
-    method: Method,
-    uri: &str,
-    token: Option<&str>,
-    extra_headers: &[(&str, &str)],
-    body: Option<Value>,
-) -> (StatusCode, Value) {
-    let mut builder = Request::builder().method(method).uri(uri);
-    if let Some(t) = token {
-        builder = builder.header(header::AUTHORIZATION, format!("Bearer {t}"));
-    }
-    for (k, v) in extra_headers {
-        builder = builder.header(*k, *v);
-    }
-    let req = if let Some(b) = body {
-        builder
-            .header(header::CONTENT_TYPE, "application/json")
-            .body(Body::from(b.to_string()))
-            .unwrap()
-    } else {
-        builder.body(Body::empty()).unwrap()
-    };
-    let resp = app.clone().oneshot(req).await.unwrap();
-    let status = resp.status();
-    let bytes = resp.into_body().collect().await.unwrap().to_bytes();
-    let val = if bytes.is_empty() {
-        Value::Null
-    } else {
-        serde_json::from_slice(&bytes).unwrap_or(Value::Null)
-    };
-    (status, val)
-}
-
-fn sample_v2_doc(remind_at: Option<i64>) -> Value {
-    let mut todo = json!({
-        "id": "todo-shared-1",
-        "title": "项目例会",
-        "completed": false,
-        "createdAt": 1798070000000_i64
-    });
-    if let Some(ms) = remind_at {
-        todo["remindAt"] = json!(ms);
-    }
-    json!({
-        "v": 2,
-        "days": {
-            "2026-12-24": {
-                "todos": [todo],
-                "dailyNote": ""
-            }
-        },
-        "scheduledTodos": [],
-        "removed": { "days": {}, "scheduled": [] },
-        "plugins": {
-            "switches": {},
-            "preferences": {},
-            "projects": [],
-            "items": [],
-            "removed": { "projects": [], "items": [], "records": [] },
-            "bookkeeping": {
-                "records": [],
-                "categories": { "expense": ["餐饮"], "income": ["工资"] }
-            }
-        }
-    })
-}
+#[path = "support/mobile.rs"]
+mod support;
+use axum::http::{Method, StatusCode};
+use serde_json::json;
+use support::*;
 
 #[tokio::test]
 async fn p2_legacy_hazard_protection_delta_receipts_and_selective_revoke() {
@@ -108,7 +30,10 @@ async fn p2_legacy_hazard_protection_delta_receipts_and_selective_revoke() {
         Method::PUT,
         "/api/v1/sync",
         Some(&desktop_token),
-        &[("x-sync-capabilities", "field-conflict-v1,shared-reminders-v1")],
+        &[(
+            "x-sync-capabilities",
+            "field-conflict-v1,shared-reminders-v1",
+        )],
         Some(json!({ "baseRevision": 0, "data": sample_v2_doc(Some(1798074000000_i64)) })),
     )
     .await;
@@ -195,20 +120,144 @@ async fn p2_legacy_hazard_protection_delta_receipts_and_selective_revoke() {
     assert_eq!(st, StatusCode::OK);
     assert_eq!(rcpt["accepted"], 1);
 
+    for token in [&wx_token, &app_token] {
+        let id = if token == &wx_token {
+            "mi14-inst-1"
+        } else {
+            "another"
+        };
+        let (st, _) = send_json(
+            &app,
+            Method::GET,
+            &format!("/api/mobile/v1/reminders/delta?installId={id}"),
+            Some(token),
+            &[],
+            None,
+        )
+        .await;
+        assert_eq!(st, StatusCode::FORBIDDEN);
+        let (st, _) = send_json(
+            &app,
+            Method::POST,
+            "/api/mobile/v1/reminders/receipts",
+            Some(token),
+            &[],
+            Some(json!({"installId":id,"receipts":[]})),
+        )
+        .await;
+        assert_eq!(st, StatusCode::FORBIDDEN);
+    }
+    let mut cleared = sample_v2_doc(None);
+    cleared["days"] = json!({});
+    let (st, _) = send_json(
+        &app,
+        Method::PUT,
+        "/api/v1/sync",
+        Some(&desktop_token),
+        &[("x-sync-capabilities", "field-conflict-v1")],
+        Some(json!({"baseRevision":1,"data":cleared})),
+    )
+    .await;
+    assert_eq!(st, StatusCode::UPGRADE_REQUIRED);
+
+    let (st, _) = send_json(
+        &app,
+        Method::PUT,
+        "/api/v1/sync",
+        Some(&desktop_token),
+        &[(
+            "x-sync-capabilities",
+            "field-conflict-v1,shared-reminders-v1",
+        )],
+        Some(json!({"baseRevision":1,"data":sample_v2_doc(Some(1798075000000_i64))})),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    for version in [1, 3] {
+        let (st, res) = send_json(&app, Method::POST,"/api/mobile/v1/reminders/receipts",Some(&app_token),&[], Some(json!({"installId":"mi14-inst-1","receipts":[{"todoId":"todo-shared-1","reminderVersion":version,"status":"cancelled"}]}))).await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(res["staleIgnored"], 1);
+    }
+    let (_, res) = send_json(
+        &app,
+        Method::GET,
+        "/api/mobile/v1/reminders/delta?since=9999999999999&installId=mi14-inst-1",
+        Some(&app_token),
+        &[],
+        None,
+    )
+    .await;
+    assert_eq!(res["plans"][0]["reminderVersion"], 2);
+    assert_eq!(res["pendingChanges"][0]["action"], "upsert");
+
     // 5) Ticket 12: Revoke WeChat mini-program via legacy endpoint -> Android App keeps working!
-    let (st, _) = send_json(&app, Method::DELETE, "/api/v1/mobile/access", Some(&desktop_token), &[], None).await;
+    let (st, _) = send_json(
+        &app,
+        Method::DELETE,
+        "/api/v1/mobile/access",
+        Some(&desktop_token),
+        &[],
+        None,
+    )
+    .await;
     assert_eq!(st, StatusCode::NO_CONTENT);
 
-    let (st, _) = send_json(&app, Method::GET, "/api/mobile/v1/session", Some(&wx_token), &[], None).await;
+    let (st, _) = send_json(
+        &app,
+        Method::GET,
+        "/api/mobile/v1/session",
+        Some(&wx_token),
+        &[],
+        None,
+    )
+    .await;
     assert_eq!(st, StatusCode::UNAUTHORIZED);
 
-    let (st, _) = send_json(&app, Method::GET, "/api/mobile/v1/session", Some(&app_token), &[], None).await;
+    let (st, _) = send_json(
+        &app,
+        Method::GET,
+        "/api/mobile/v1/session",
+        Some(&app_token),
+        &[],
+        None,
+    )
+    .await;
     assert_eq!(st, StatusCode::OK);
 
+    let (st, reauth) = send_json(&app,Method::POST,"/api/mobile/v1/session",None,&[],Some(json!({"email":"p2@example.com","password":"password1234","clientType":"android-app","installId":"mi14-inst-1"}))).await;
+    assert_eq!(st, StatusCode::CREATED);
+    let (st, _) = send_json(
+        &app,
+        Method::GET,
+        "/api/mobile/v1/session",
+        Some(&app_token),
+        &[],
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::UNAUTHORIZED);
+    let app_token = reauth["token"].as_str().unwrap().to_string();
+
     // 6) Revoke specific Android install instance -> immediately rejected
-    let (st, _) = send_json(&app, Method::DELETE, "/api/v1/mobile/devices/mi14-inst-1", Some(&desktop_token), &[], None).await;
+    let (st, _) = send_json(
+        &app,
+        Method::DELETE,
+        "/api/v1/mobile/devices/mi14-inst-1",
+        Some(&desktop_token),
+        &[],
+        None,
+    )
+    .await;
     assert_eq!(st, StatusCode::NO_CONTENT);
 
-    let (st, _) = send_json(&app, Method::GET, "/api/mobile/v1/session", Some(&app_token), &[], None).await;
+    let (st, _) = send_json(
+        &app,
+        Method::GET,
+        "/api/mobile/v1/session",
+        Some(&app_token),
+        &[],
+        None,
+    )
+    .await;
     assert_eq!(st, StatusCode::UNAUTHORIZED);
 }
