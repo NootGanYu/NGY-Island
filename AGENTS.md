@@ -51,8 +51,9 @@
 │   ├── capabilities/    # Tauri 权限能力配置
 │   ├── nsis/            # NSIS 安装器钩子（installerHooks）：把「已安装的应用」里显示的发布者改写为 flyl1u
 │   └── tauri.conf.json  # 窗口、更新、打包配置
+├── mobile/              # ngy-island 原生 Android 与 KMP 共享层，独立 Gradle 构建，见 mobile/README.md
 ├── wechat-mini/         # 微信小程序，包含账单、待办、项目与受限同步客户端，接入方式见 docs/wechat-mini-plan.md
-├── sync-server/         # 桌面与微信小程序共用的同步服务端：独立 Cargo crate（axum + SQLite）、Dockerfile、Compose/Nginx 片段与备份脚本；见 docs/todo-sync.md
+├── sync-server/         # 桌面、App 与微信小程序共用的同步服务端：独立 Cargo crate（axum + SQLite）、Dockerfile、Compose/Nginx 片段与备份脚本；见 docs/todo-sync.md
 ├── web-demo/            # 官网的小岛实时演示：真实 IslandApp + 演示数据 mock + 模拟鼠标；`pnpm build:web-demo` 构建，官网仓库的 scripts/sync-island-demo.mjs 同步过去。shots.html 是同一套演示数据上的 README 截图页
 ├── tests/               # unit/ 前端单元测试、scripts/ 脚本测试（node:test，*.test.mjs）；regression/ 浏览器回归页（*.html + *.tsx）
 ├── scripts/             # release/ 发布、签名与 latest.json 生成；根目录放开发流程脚本：行数检查、浏览器回归页运行器（run-regression.mjs）、dev 前停止运行中的岛屿
