@@ -10,7 +10,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.ngyisland.mobile.NgyIslandApp
+import com.ngyisland.mobile.shared.sync.MobileSyncApiClient
 import kotlinx.coroutines.launch
+
+private const val DEFAULT_SERVER_URL = "https://fbkjsj.cn/ngy-sync"
 
 @Composable
 fun LoadingScreen() {
@@ -23,7 +26,8 @@ fun LoginScreen(app: NgyIslandApp) {
     val locked = remember { app.sessionStore.loadSession() }
     val notice by account.status.collectAsState()
     val scope = rememberCoroutineScope()
-    var url by remember { mutableStateOf(locked?.serverUrl ?: "https://fbkjsj.cn/ngy-sync") }
+    var customServer by remember { mutableStateOf(false) }
+    var url by remember { mutableStateOf(DEFAULT_SERVER_URL) }
     var email by remember { mutableStateOf(locked?.email.orEmpty()) }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -38,15 +42,39 @@ fun LoginScreen(app: NgyIslandApp) {
             label = { Text("邮箱") }, singleLine = true)
         OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), enabled = !busy,
             label = { Text("密码") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-        OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), enabled = !busy && locked == null,
-            label = { Text("自建同步服务") }, singleLine = true)
+        // Keep the built-in address hidden until the user opts into a custom server.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                when {
+                    locked != null -> "使用原同步服务器"
+                    customServer -> "自定义同步服务器"
+                    else -> "使用内置同步服务器"
+                },
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            if (locked == null) TextButton(onClick = {
+                customServer = !customServer
+                url = if (customServer) "" else DEFAULT_SERVER_URL
+                error = ""
+            }, enabled = !busy) { Text(if (customServer) "使用内置" else "自定义服务器") }
+        }
+        if (customServer && locked == null) {
+            OutlinedTextField(url, { url = it; error = "" }, Modifier.fillMaxWidth(), enabled = !busy,
+                label = { Text("同步服务器地址") }, placeholder = { Text("https://example.com/ngy-sync") }, singleLine = true)
+        }
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
         Button(onClick = {
             busy = true
             scope.launch {
                 try {
-                    require(url.trim().startsWith("https://")) { "请填写 HTTPS 服务地址" }
-                    account.login(url, email, password)
+                    val target = when {
+                        locked != null -> locked.serverUrl
+                        customServer -> url.ifBlank { DEFAULT_SERVER_URL }
+                        else -> DEFAULT_SERVER_URL
+                    }
+                    require(MobileSyncApiClient.validateServerUrl(target).isSuccess) { "请填写有效的 HTTPS 服务地址" }
+                    account.login(target, email, password)
                 } catch (e: Exception) {
                     error = e.message ?: "登录失败，请重试"
                 } finally { busy = false }
