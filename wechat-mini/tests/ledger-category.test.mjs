@@ -40,7 +40,7 @@ test("monthlyView filters rows and daily totals by category while listing availa
   assert.equal(view.groups.length, 1);
   assert.equal(view.groups[0].rows.length, 1);
   assert.equal(view.groups[0].rows[0].category, "餐饮");
-  assert.equal(view.groups[0].total, "-¥45.00");
+  assert.equal(view.groups[0].total, "−¥45.00");
   const day24 = view.days.find((d) => d.date === "2026-12-24");
   assert.equal(day24.value, "45");
 });
