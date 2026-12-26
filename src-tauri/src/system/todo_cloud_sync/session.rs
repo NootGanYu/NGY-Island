@@ -43,6 +43,11 @@ enum SessionState {
     Paused,
 }
 
+pub(super) struct SessionRead {
+    pub session: Option<StoredSession>,
+    pub resumed: bool,
+}
+
 // All windows share the same native session. Only blocking workers take this
 // lock and they release it before any HTTP request.
 static SESSION: Mutex<SessionState> = Mutex::new(SessionState::Unread);
@@ -70,19 +75,35 @@ fn read_credential(interactive: bool) -> Result<Option<StoredSession>, String> {
     }
 }
 
-pub(super) fn read_session(interactive: bool) -> Result<Option<StoredSession>, String> {
-    let mut current = state()?;
-    match &*current {
-        SessionState::Ready(session) => return Ok(session.clone()),
-        SessionState::Paused if !interactive => return Err(ACCESS_ERROR.to_string()),
-        _ => {}
+impl SessionState {
+    fn read(
+        &mut self,
+        interactive: bool,
+        read: impl FnOnce(bool) -> Result<Option<StoredSession>, String>,
+    ) -> Result<SessionRead, String> {
+        // Detect recovery under the session lock so simultaneous windows notify only once.
+        let resumed = match self {
+            Self::Ready(session) => {
+                return Ok(SessionRead {
+                    session: session.clone(),
+                    resumed: false,
+                });
+            }
+            Self::Paused if !interactive => return Err(ACCESS_ERROR.to_string()),
+            Self::Paused => true,
+            Self::Unread => false,
+        };
+        let result = read(interactive);
+        *self = match &result {
+            Ok(session) => Self::Ready(session.clone()),
+            Err(_) => Self::Paused,
+        };
+        result.map(|session| SessionRead { session, resumed })
     }
-    let result = read_credential(interactive);
-    *current = match &result {
-        Ok(session) => SessionState::Ready(session.clone()),
-        Err(_) => SessionState::Paused,
-    };
-    result
+}
+
+pub(super) fn read_session(interactive: bool) -> Result<SessionRead, String> {
+    state()?.read(interactive, read_credential)
 }
 
 pub(super) fn write_session(session: StoredSession) -> Result<(), String> {
@@ -119,5 +140,49 @@ pub(super) fn invalidate(expired: &StoredSession) {
             KEYRING_ACCOUNT,
             keyring::Entry::delete_credential,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_first_successful_read_after_authorization_resumes_subscribers() {
+        let mut state = SessionState::Unread;
+        let saved = StoredSession {
+            server_url: "https://sync.example".into(),
+            email: "test@example.com".into(),
+            user_id: 1,
+            token: "test".into(),
+        };
+        let denied = |_| Err(ACCESS_ERROR.to_string());
+        assert!(state.read(false, denied).is_err());
+        assert!(state.read(false, |_| panic!("silent retry")).is_err());
+        assert!(state.read(true, denied).is_err());
+        let read = state
+            .read(true, |interactive| {
+                assert!(interactive);
+                Ok(Some(saved.clone()))
+            })
+            .unwrap();
+        assert!(read.resumed);
+        assert_eq!(read.session.as_ref(), Some(&saved));
+
+        for interactive in [false, true] {
+            let cached = state.read(interactive, |_| panic!("cache miss")).unwrap();
+            assert!(!cached.resumed);
+            assert_eq!(cached.session.as_ref(), Some(&saved));
+        }
+    }
+
+    #[test]
+    fn an_empty_keychain_after_recovery_clears_the_pause_without_a_session() {
+        let mut state = SessionState::Paused;
+        let read = state.read(true, |_| Ok(None)).unwrap();
+        assert!(read.resumed);
+        assert!(read.session.is_none());
+        assert!(!state.read(false, |_| panic!("cache miss")).unwrap().resumed);
+        assert!(!SessionState::Unread.read(true, |_| Ok(None)).unwrap().resumed);
     }
 }

@@ -1,5 +1,7 @@
 import { act, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { emit } from "@tauri-apps/api/event";
+import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { I18nProvider, LOCALE_STORAGE_KEY, TRANSLATIONS } from "../../src/i18n";
 import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
@@ -8,11 +10,16 @@ import {
   DianguanjiaAlertActions,
   DianguanjiaAlertPopup,
   DianguanjiaPage,
+  DIANGUANJIA_STATE_CHANGED_EVENT,
+  EMPTY_DIANGUANJIA_SNAPSHOT,
+  useDianguanjia,
   type DianguanjiaController,
   type DianguanjiaEvent,
   type DianguanjiaPanel,
+  type DianguanjiaStateSnapshot,
   type DianguanjiaSubTab,
 } from "../../src/features/dianguanjia";
+import { NATIVE_PLUGINS_KEY, DISABLED_NATIVE_PLUGINS_KEY } from "../../src/features/plugins/native";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const query = new URLSearchParams(location.search);
@@ -147,7 +154,79 @@ function Harness({ panel = samplePanel, expired = true }) {
   );
 }
 
+async function checkConnection() {
+  const original = new Map([NATIVE_PLUGINS_KEY, DISABLED_NATIVE_PLUGINS_KEY].map((key) => [key, localStorage.getItem(key)]));
+  localStorage.setItem(NATIVE_PLUGINS_KEY, JSON.stringify(["dianguanjia"]));
+  localStorage.removeItem(DISABLED_NATIVE_PLUGINS_KEY);
+  Object.assign(globalThis, { isTauri: true });
+  mockWindows("main");
+  const connecting: DianguanjiaStateSnapshot = { ...EMPTY_DIANGUANJIA_SNAPSHOT, enabled: true, status: "connecting" };
+  const paused: DianguanjiaStateSnapshot = { ...connecting, status: "signed_out", errorCode: "dianguanjia:credential_access" };
+  const ready: DianguanjiaStateSnapshot = { ...connecting, status: "connected", panel: samplePanel };
+  const publish = (state: DianguanjiaStateSnapshot) => emit(DIANGUANJIA_STATE_CHANGED_EVENT, state);
+  let starts = 0;
+  let stops = 0;
+  let retries = 0;
+  let openSettings = 0;
+  mockIPC(async (command, args) => {
+    if (command === "dianguanjia_set_enabled") {
+      if (!(args as { enabled: boolean }).enabled) {
+        stops++;
+        return EMPTY_DIANGUANJIA_SNAPSHOT;
+      }
+      starts++;
+      // A cached keychain denial can arrive before the command reply.
+      await publish(paused);
+      return connecting;
+    }
+    if (command === "dianguanjia_reconnect") {
+      retries++;
+      await publish(ready);
+      return connecting;
+    }
+    return null;
+  }, { shouldMockEvents: true });
+
+  function Connection() {
+    const controller = useDianguanjia({ manageLifecycle: true });
+    return <DianguanjiaPage controller={controller} subTab="overview" onSubTabChange={() => {}}
+      onOpenSyncSettings={() => { openSettings++; }} />;
+  }
+  try {
+    await act(async () => {
+      root.render(<StrictMode><I18nProvider><Connection /></I18nProvider></StrictMode>);
+    });
+    check(!fixture.querySelector(".dgj-skeleton"), "fast credential failure is not overwritten by the connecting reply");
+    check(starts === 1, "StrictMode starts a single subscription");
+    check(fixture.textContent?.includes(t.settings.openSyncSettings), "denied credential directs the user to account access");
+    await act(async () => { fixture.querySelector<HTMLButtonElement>(".dgj-btn")?.click(); });
+    check(openSettings === 1 && retries === 0, "authorization opens account settings without silently retrying");
+    await act(async () => { await publish(connecting); });
+    check(fixture.textContent?.includes(t.overview.loadingTitle), "restoring the account starts a new subscription");
+    await act(async () => { await publish(ready); });
+    check(fixture.textContent?.includes(samplePanel.headline), "restored connection replaces the skeleton with live data");
+    await act(async () => { await publish({ ...connecting, status: "signed_out" }); });
+    check(fixture.textContent?.includes(t.overview.signedOutTitle), "no stored session still shows ordinary sign-in");
+    await act(async () => { await publish({ ...connecting, status: "reconnecting" }); });
+    await act(async () => { fixture.querySelector<HTMLButtonElement>(".dgj-btn")?.click(); });
+    check(retries === 1 && fixture.textContent?.includes(samplePanel.headline), "late reconnect reply cannot replace ready");
+    await act(async () => {
+      localStorage.setItem(DISABLED_NATIVE_PLUGINS_KEY, JSON.stringify(["dianguanjia"]));
+      window.dispatchEvent(new StorageEvent("storage", { key: DISABLED_NATIVE_PLUGINS_KEY }));
+    });
+    await act(async () => { await publish(ready); });
+    check(stops === 1 && !fixture.querySelector(".dgj-overview"), "disabling ignores late updates");
+  } finally {
+    await act(async () => { root.render(null); });
+    for (const [key, value] of original) {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    }
+  }
+}
+
 async function run() {
+  await checkConnection();
   const balancePanel: DianguanjiaPanel = {
     ...samplePanel,
     headline: "暂无待处理异常",

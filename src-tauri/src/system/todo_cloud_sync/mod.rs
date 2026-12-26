@@ -31,15 +31,15 @@ pub struct TodoSyncPushResult {
     pub data: Option<serde_json::Value>,
 }
 
-pub(crate) async fn load_current_session(interactive: bool) -> Result<Option<StoredSession>, String> {
-    load_session(interactive).await
+pub(crate) async fn load_current_session() -> Result<Option<StoredSession>, String> {
+    Ok(load_session(false).await?.session)
 }
 
 pub(crate) async fn invalidate_session(expired: StoredSession) {
     clear_invalid_session(expired).await;
 }
 
-async fn load_session(interactive: bool) -> Result<Option<StoredSession>, String> {
+async fn load_session(interactive: bool) -> Result<session::SessionRead, String> {
     tauri::async_runtime::spawn_blocking(move || session::read_session(interactive))
         .await
         .map_err(|_| "todo-sync:storage".to_string())?
@@ -52,7 +52,7 @@ async fn store_session(session: StoredSession) -> Result<(), String> {
 }
 
 async fn require_session() -> Result<StoredSession, String> {
-    load_session(false)
+    load_current_session()
         .await?
         .ok_or_else(|| "todo-sync:not_signed_in".to_string())
 }
@@ -62,10 +62,16 @@ async fn clear_invalid_session(expired: StoredSession) {
 }
 
 #[tauri::command]
-pub async fn todo_sync_status(interactive: Option<bool>) -> Result<Option<SessionInfo>, String> {
-    Ok(load_session(interactive.unwrap_or(false))
-        .await?
-        .map(|session| session.info()))
+pub async fn todo_sync_status(
+    app: AppHandle,
+    interactive: Option<bool>,
+) -> Result<Option<SessionInfo>, String> {
+    let read = load_session(interactive.unwrap_or(false)).await?;
+    if read.resumed {
+        // Credential access can be restored even with cross-device sync switched off.
+        super::dianguanjia_push::on_session_changed(&app);
+    }
+    Ok(read.session.map(|session| session.info()))
 }
 
 #[tauri::command]
@@ -208,7 +214,7 @@ pub async fn todo_sync_mobile_access(
     }
     let http = client::http_client()?;
     match mobile::fetch_access(http, &session).await {
-        Ok(status) if load_session(false).await?.as_ref() == Some(&session) => Ok(status),
+        Ok(status) if load_current_session().await?.as_ref() == Some(&session) => Ok(status),
         Ok(_) => Err("todo-sync:cancelled".to_string()),
         Err(error) => {
             if error == "todo-sync:unauthorized" {
@@ -249,7 +255,7 @@ pub async fn todo_sync_mobile_devices(
     }
     let http = client::http_client()?;
     match mobile::fetch_devices(http, &session).await {
-        Ok(devices) if load_session(false).await?.as_ref() == Some(&session) => Ok(devices),
+        Ok(devices) if load_current_session().await?.as_ref() == Some(&session) => Ok(devices),
         Ok(_) => Err("todo-sync:cancelled".to_string()),
         Err(error) => {
             if error == "todo-sync:unauthorized" {

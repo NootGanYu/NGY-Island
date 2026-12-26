@@ -24,6 +24,7 @@ macOS 双端适配（2026-12-16）：新增 `get_platform_capabilities()`，返�
   - `dianguanjia_reconnect()` → 立即重连并按 `since=cursor` 补拉或 `reset` 重拉
   - `dianguanjia_open_url({ url })` → 严格校验无内嵌凭据的 `https://` 链接后调用系统浏览器打开
 - **Tauri 事件**：`dianguanjia-state-changed`（载荷携带 `enabled`、`status`、`email`、`serverUrl`、`cursor`、`panel`、`events`、`isLive`、`liveEvent?`，不含令牌）。
+- **账号恢复**：静默读取凭据失败时返回 `signed_out` 和 `errorCode: "dianguanjia:credential_access"`，暂停订阅并提示授权。用户在「跨设备同步」中授权后，原生端通知已启用的店管家重新读取会话。有账号时自动连接，无账号时显示登录入口。此过程不依赖同步开关，读取缓存不会重复重连。
 - **本机 `localStorage` key**（不参与跨设备同步）：
   - `fly-island-dianguanjia-settings`：`{ notifyFilter: "all" | "important" }`（缺省 `"all"`）
   - `fly-island-dianguanjia-read-ids`：本机已读 `eventId` 数组（上限 500，按旧淘汰）

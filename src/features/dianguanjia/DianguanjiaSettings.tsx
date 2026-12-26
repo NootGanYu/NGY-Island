@@ -6,8 +6,9 @@ import { SettingsRow } from "../../components/settings/SettingsRow";
 import { SettingsChoice } from "../../components/settings/SettingsChoice";
 import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { useTranslation } from "../../i18n";
+import { displayStatus, type DianguanjiaDisplayStatus } from "./model.ts";
 import { useDianguanjia } from "./useDianguanjia";
-import type { DianguanjiaNotifyFilter, DianguanjiaStatus } from "./types";
+import type { DianguanjiaNotifyFilter } from "./types";
 import "./DianguanjiaSettings.css";
 
 const CONTRACT_SAMPLE = `# 1. Push reminder event (loopback HTTP, blocked on public Nginx)
@@ -47,7 +48,7 @@ POST http://127.0.0.1:18091/internal/dianguanjia/v1/events/resolve
 GET <serverUrl>/api/v1/dianguanjia/stream?since=<cursor>`;
 
 function statusLabel(
-  status: DianguanjiaStatus,
+  status: DianguanjiaDisplayStatus,
   copy: ReturnType<typeof useTranslation>["dianguanjia"]["status"],
 ): string {
   switch (status) {
@@ -59,6 +60,8 @@ function statusLabel(
       return copy.reconnecting;
     case "signed_out":
       return copy.signedOut;
+    case "credential_required":
+      return copy.credentialRequired;
     case "forbidden":
       return copy.forbidden;
     case "disabled_on_server":
@@ -91,9 +94,10 @@ export function DianguanjiaSettings({
     }).catch(() => {});
   };
 
+  const status = displayStatus(snapshot);
   const accountDescription = snapshot.email
     ? `${snapshot.email}${snapshot.serverUrl ? ` · ${snapshot.serverUrl}` : ""}`
-    : t.settings.accountSignedOut;
+    : status === "credential_required" ? t.overview.credentialHint : t.settings.accountSignedOut;
 
   return (
     <div className="dgj-settings">
@@ -109,9 +113,9 @@ export function DianguanjiaSettings({
         />
         <SettingsRow
           title={t.settings.connectionTitle}
-          description={statusLabel(snapshot.status, t.status)}
+          description={statusLabel(status, t.status)}
           control={
-            <SettingsLinkButton onClick={() => void reconnect()}>
+            <SettingsLinkButton disabled={status === "credential_required"} onClick={() => void reconnect()}>
               {t.settings.reconnect}
             </SettingsLinkButton>
           }

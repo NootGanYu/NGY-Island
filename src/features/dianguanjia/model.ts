@@ -2,10 +2,17 @@ import type {
   DianguanjiaEvent,
   DianguanjiaNotifyFilter,
   DianguanjiaPanel,
+  DianguanjiaStateSnapshot,
   DianguanjiaStatus,
 } from "./types";
 
 export const MAX_READ_EVENT_IDS = 500;
+
+export type DianguanjiaDisplayStatus = DianguanjiaStatus | "credential_required";
+
+export function displayStatus({ status, errorCode }: DianguanjiaStateSnapshot): DianguanjiaDisplayStatus {
+  return status === "signed_out" && errorCode === "dianguanjia:credential_access" ? "credential_required" : status;
+}
 
 /** Strict `https://` URL check without embedded credentials or control/whitespace chars. */
 export function isSafeHttpsUrl(raw: string | null | undefined): raw is string {

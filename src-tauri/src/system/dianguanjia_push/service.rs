@@ -184,26 +184,17 @@ async fn run_worker(app: AppHandle, generation: u64) {
             return;
         }
 
-        let session = match todo_cloud_sync::load_current_session(false).await {
+        let session = match todo_cloud_sync::load_current_session().await {
             Ok(Some(session)) => session,
             Ok(None) => {
                 update_and_emit(&app, generation, |snap| {
-                    snap.status = DianguanjiaStatus::SignedOut;
-                    snap.email = None;
-                    snap.server_url = None;
-                    snap.panel = None;
-                    snap.events.clear();
-                    snap.cursor = 0;
-                    snap.error_code = None;
+                    *snap = DianguanjiaStateSnapshot::signed_out(None);
                 });
                 return;
             }
             Err(_) => {
                 update_and_emit(&app, generation, |snap| {
-                    snap.status = DianguanjiaStatus::SignedOut;
-                    snap.email = None;
-                    snap.server_url = None;
-                    snap.error_code = Some("dianguanjia:credential_access".to_string());
+                    *snap = DianguanjiaStateSnapshot::signed_out(Some("dianguanjia:credential_access"));
                 });
                 return;
             }
@@ -289,13 +280,7 @@ async fn handle_client_error(
         ClientError::Unauthorized => {
             todo_cloud_sync::invalidate_session(session.clone()).await;
             update_and_emit(app, generation, |snap| {
-                snap.status = DianguanjiaStatus::SignedOut;
-                snap.email = None;
-                snap.server_url = None;
-                snap.panel = None;
-                snap.events.clear();
-                snap.cursor = 0;
-                snap.error_code = Some("dianguanjia:unauthorized".to_string());
+                *snap = DianguanjiaStateSnapshot::signed_out(Some("dianguanjia:unauthorized"));
             });
             false
         }

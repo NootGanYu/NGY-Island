@@ -38,6 +38,64 @@ type UseDianguanjiaOptions = {
   onLiveAlert?: (event: DianguanjiaEvent) => void;
 };
 
+function useDianguanjiaConnection(
+  installed: boolean,
+  manageLifecycle: boolean,
+  apply: (snapshot: DianguanjiaStateSnapshot) => void,
+) {
+  const retry = useRef<(() => Promise<void>) | null>(null);
+  useEffect(() => {
+    if (!installed) {
+      apply(EMPTY_DIANGUANJIA_SNAPSHOT);
+      if (manageLifecycle) void dianguanjiaSetEnabled(false).catch(() => {});
+      return;
+    }
+
+    let cancelled = false;
+    let unlisten: (() => void) | undefined;
+    let initialized = false;
+    let receivedUpdate = false;
+    const connect = async () => {
+      retry.current = null;
+      receivedUpdate = false;
+      try {
+        // A cached keychain denial can arrive before set_enabled returns "connecting".
+        if (!unlisten) {
+          const stop = await listenDianguanjiaStateChanged((next) => {
+            if (cancelled) return;
+            receivedUpdate = true;
+            apply(next);
+          });
+          if (cancelled) {
+            stop();
+            return;
+          }
+          unlisten = stop;
+        }
+        const next = await (initialized
+          ? dianguanjiaReconnect()
+          : manageLifecycle ? dianguanjiaSetEnabled(true) : dianguanjiaSnapshot());
+        initialized = true;
+        if (!cancelled && !receivedUpdate) apply(next);
+      } catch {
+        if (!cancelled && !receivedUpdate) {
+          apply({ ...EMPTY_DIANGUANJIA_SNAPSHOT, enabled: true, status: "error" });
+        }
+      } finally {
+        if (!cancelled) retry.current = connect;
+      }
+    };
+    void connect();
+    return () => {
+      cancelled = true;
+      retry.current = null;
+      unlisten?.();
+    };
+  }, [installed, manageLifecycle, apply]);
+
+  return useCallback(async () => { await retry.current?.(); }, []);
+}
+
 export function useDianguanjia({ manageLifecycle = false, onLiveAlert }: UseDianguanjiaOptions = {}) {
   const installed = useNativePlugins().dianguanjia;
   const [snapshot, setSnapshot] = useState<DianguanjiaStateSnapshot>(EMPTY_DIANGUANJIA_SNAPSHOT);
@@ -68,49 +126,19 @@ export function useDianguanjia({ manageLifecycle = false, onLiveAlert }: UseDian
     };
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    let unlisten: (() => void) | undefined;
-    const applySnapshot = (next: DianguanjiaStateSnapshot) => {
-      if (cancelled) return;
-      setSnapshot(next);
-      setNow(Date.now());
-      if (
-        next.liveEvent &&
-        next.liveEvent.eventId !== lastPreviewEventIdRef.current &&
-        shouldPreviewLiveEvent(next.liveEvent, next.isLive, settingsRef.current.notifyFilter)
-      ) {
-        lastPreviewEventIdRef.current = next.liveEvent.eventId;
-        onLiveAlertRef.current?.(next.liveEvent);
-      }
-    };
-
-    if (manageLifecycle) {
-      void dianguanjiaSetEnabled(installed).then(applySnapshot).catch(() => {});
-    } else if (installed) {
-      void dianguanjiaSnapshot().then(applySnapshot).catch(() => {});
-    } else {
-      setSnapshot(EMPTY_DIANGUANJIA_SNAPSHOT);
+  const applySnapshot = useCallback((next: DianguanjiaStateSnapshot) => {
+    setSnapshot(next);
+    setNow(Date.now());
+    if (
+      next.liveEvent &&
+      next.liveEvent.eventId !== lastPreviewEventIdRef.current &&
+      shouldPreviewLiveEvent(next.liveEvent, next.isLive, settingsRef.current.notifyFilter)
+    ) {
+      lastPreviewEventIdRef.current = next.liveEvent.eventId;
+      onLiveAlertRef.current?.(next.liveEvent);
     }
-
-    if (!installed) {
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    void listenDianguanjiaStateChanged(applySnapshot)
-      .then((stop) => {
-        if (cancelled) stop();
-        else unlisten = stop;
-      })
-      .catch(() => {});
-
-    return () => {
-      cancelled = true;
-      unlisten?.();
-    };
-  }, [installed, manageLifecycle]);
+  }, []);
+  const reconnect = useDianguanjiaConnection(installed, manageLifecycle, applySnapshot);
 
   // Only tick when a panel with TTL is actively displayed while enabled.
   const hasTtl = installed && Boolean(snapshot.panel?.ttlSeconds && snapshot.panel.ttlSeconds > 0);
@@ -128,16 +156,6 @@ export function useDianguanjia({ manageLifecycle = false, onLiveAlert }: UseDian
     () => isPanelExpired(snapshot.panel, now),
     [snapshot.panel, now],
   );
-
-  const reconnect = useCallback(async () => {
-    if (!installed) return;
-    try {
-      const next = await dianguanjiaReconnect();
-      setSnapshot(next);
-    } catch {
-      // Errors arrive through state events.
-    }
-  }, [installed]);
 
   const openUrl = useCallback(async (url: string | null | undefined) => {
     if (!isSafeHttpsUrl(url)) return;

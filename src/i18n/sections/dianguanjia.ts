@@ -10,6 +10,7 @@ export type DianguanjiaText = {
     reconnecting: string;
     expired: string;
     signedOut: string;
+    credentialRequired: string;
     forbidden: string;
     disabledOnServer: string;
     disabled: string;
@@ -21,6 +22,7 @@ export type DianguanjiaText = {
     loadingTitle: string;
     signedOutTitle: string;
     signedOutHint: string;
+    credentialHint: string;
     goSignIn: string;
     forbiddenTitle: string;
     forbiddenHint: string;
@@ -97,6 +99,7 @@ export const zhCN: DianguanjiaText = {
     reconnecting: "重连中…",
     expired: "数据已过期",
     signedOut: "未登录",
+    credentialRequired: "需要授权",
     forbidden: "未授权通道",
     disabledOnServer: "服务端未启用",
     disabled: "已停用",
@@ -108,6 +111,7 @@ export const zhCN: DianguanjiaText = {
     loadingTitle: "正在连接店管家通道…",
     signedOutTitle: "请先登录统一邮箱账号",
     signedOutHint: "店管家复用跨设备同步账号身份，无需开启待办或笔记同步开关。",
+    credentialHint: "请在「跨设备同步」中允许读取已保存的账号，授权后店管家会自动连接。",
     goSignIn: "前往账号登录",
     forbiddenTitle: "当前邮箱尚未加入通道白名单",
     forbiddenHint: "请检查服务端 NGY_SYNC_DGJ_ALLOWED_EMAILS 配置后重试。",
@@ -184,6 +188,7 @@ export const en: DianguanjiaText = {
     reconnecting: "Reconnecting…",
     expired: "Data stale",
     signedOut: "Signed out",
+    credentialRequired: "Permission needed",
     forbidden: "Unauthorized",
     disabledOnServer: "Disabled on server",
     disabled: "Disabled",
@@ -195,6 +200,7 @@ export const en: DianguanjiaText = {
     loadingTitle: "Connecting to Dianguanjia stream…",
     signedOutTitle: "Sign in with your account first",
     signedOutHint: "Reuses your sync email session without enabling todo or note sync.",
+    credentialHint: "Allow access to your saved account in Cross-device sync. Dianguanjia will connect automatically.",
     goSignIn: "Open account settings",
     forbiddenTitle: "Email not in channel allowlist",
     forbiddenHint: "Check NGY_SYNC_DGJ_ALLOWED_EMAILS on your sync server and retry.",
@@ -268,6 +274,7 @@ export const es: DianguanjiaText = {
     reconnecting: "Reconectando…",
     expired: "Datos vencidos",
     signedOut: "Sin sesión",
+    credentialRequired: "Se requiere permiso",
     forbidden: "No autorizado",
     disabledOnServer: "Desactivado en servidor",
     disabled: "Desactivado",
@@ -279,6 +286,7 @@ export const es: DianguanjiaText = {
     loadingTitle: "Conectando con el canal de Dianguanjia…",
     signedOutTitle: "Inicia sesión con tu cuenta de correo",
     signedOutHint: "Reutiliza la sesión de correo sin activar la sincronización de tareas.",
+    credentialHint: "Permite el acceso a la cuenta guardada en la sincronización entre dispositivos. Dianguanjia se conectará automáticamente.",
     goSignIn: "Abrir ajustes de cuenta",
     forbiddenTitle: "Correo fuera de la lista permitida",
     forbiddenHint: "Revisa NGY_SYNC_DGJ_ALLOWED_EMAILS en el servidor e inténtalo de nuevo.",
@@ -345,6 +353,7 @@ export const ja: DianguanjiaText = {
     reconnecting: "再接続中…",
     expired: "データ期限切れ",
     signedOut: "未ログイン",
+    credentialRequired: "許可が必要です",
     forbidden: "権限なし",
     disabledOnServer: "サーバー側無効",
     disabled: "無効",
@@ -356,6 +365,7 @@ export const ja: DianguanjiaText = {
     loadingTitle: "店管家チャンネルへ接続中…",
     signedOutTitle: "共通メールアカウントでログインしてください",
     signedOutHint: "クロスデバイス同期のログイン状態を共有します（同期スイッチは不要）。",
+    credentialHint: "クロスデバイス同期で保存済みのアカウントの読み取りを許可すると、店管家が自動的に接続します。",
     goSignIn: "アカウント設定を開く",
     forbiddenTitle: "許可リストにないメールアドレスです",
     forbiddenHint: "サーバーの NGY_SYNC_DGJ_ALLOWED_EMAILS を確認して再試行してください。",
@@ -422,6 +432,7 @@ export const ko: DianguanjiaText = {
     reconnecting: "재연결 중…",
     expired: "데이터 만료",
     signedOut: "로그인 필요",
+    credentialRequired: "권한 필요",
     forbidden: "권한 없음",
     disabledOnServer: "서버 비활성화",
     disabled: "비활성화",
@@ -433,6 +444,7 @@ export const ko: DianguanjiaText = {
     loadingTitle: "점관가 채널에 연결 중…",
     signedOutTitle: "공용 이메일 계정으로 로그인하세요",
     signedOutHint: "기기 간 동기화 계정을 공유하며 할 일 동기화 스위치는 켜지 않아도 됩니다.",
+    credentialHint: "기기 간 동기화에서 저장된 계정 읽기를 허용하면 점관가가 자동으로 연결됩니다.",
     goSignIn: "계정 설정 열기",
     forbiddenTitle: "허용 목록에 없는 이메일입니다",
     forbiddenHint: "서버의 NGY_SYNC_DGJ_ALLOWED_EMAILS 설정을 확인한 뒤 다시 시도하세요.",
