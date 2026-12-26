@@ -33,6 +33,8 @@ export function syncErrorText(code: string, text: SettingsTodoSyncText) {
       return text.errorStorage;
     case "conflict":
       return text.errorConflict;
+    case "manual_quota_limit":
+      return text.errorManualQuotaLimit;
     case "invalid_url":
       return text.errorInvalidUrl;
     case "upgrade_required":

@@ -70,6 +70,7 @@
 
 .todo-sync-conflict-label {
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .todo-sync-conflict-field {

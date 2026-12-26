@@ -146,6 +146,9 @@ mockIPC((command, payload) => {
     case "dianguanjia_open_url": return null;
     case "save_todo_icon_template": return todoIconTemplate.location;
     case "get_clipboard_history": return { settings: clipboardSettings, items: [] };
+    case "sync_clipboard_enabled":
+      if (typeof args.enabled === "boolean") clipboardSettings.enabled = args.enabled;
+      return clipboardSettings.enabled;
     case "set_clipboard_history_settings":
       clipboardSettings = { ...clipboardSettings, ...(args.settings as object | undefined) };
       return { settings: clipboardSettings, items: [] };
