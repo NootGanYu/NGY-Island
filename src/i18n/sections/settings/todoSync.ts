@@ -22,7 +22,7 @@ export type SettingsTodoSyncText = {
   readAccount: string;
   syncPaused: string;
   restoreHint: string;
-  resumeSync: string;
+  temporarySession: string;
   errorCredential: string;
   enableSync: string;
   enableDescription: string;
@@ -103,10 +103,10 @@ export const zhCN: SettingsTodoSyncText = {
   savedAccount: "已保存的账号",
   noSavedAccount: "没有找到已保存的账号，请登录或注册。",
   readAccount: "读取账号",
-  syncPaused: "同步已暂停",
-  restoreHint: "读取本机保存的账号可能需要系统授权。",
-  resumeSync: "授权并恢复",
-  errorCredential: "无法访问系统凭据，请检查授权后重试。",
+  syncPaused: "请重新登录小岛",
+  restoreHint: "未能自动恢复登录。登录后，已启用的店管家会自动连接。",
+  temporarySession: "本次登录有效。未能保存登录状态，退出小岛后需重新登录。",
+  errorCredential: "未能恢复上次登录，请重新登录。",
   enableSync: "启用跨设备同步",
   enableDescription: "开启后会把本机待办、每日笔记、计划待办和归档并入当前账号，并按云端最新版本合并。",
   syncNowTitle: "立即同步",
@@ -186,10 +186,10 @@ export const en: SettingsTodoSyncText = {
   savedAccount: "Saved account",
   noSavedAccount: "No saved account found. Sign in or register.",
   readAccount: "Load account",
-  syncPaused: "Sync paused",
-  restoreHint: "Accessing your saved account may require system approval.",
-  resumeSync: "Authorize and resume",
-  errorCredential: "Cannot access system credentials. Check permissions and try again.",
+  syncPaused: "Sign in again",
+  restoreHint: "Your last session could not be restored. Dianguanjia will reconnect after sign-in if enabled.",
+  temporarySession: "You’re signed in for this session. Sign in again the next time you start the island.",
+  errorCredential: "Could not restore the previous session. Sign in again.",
   enableSync: "Enable cross-device sync",
   enableDescription: "Turning this on merges this computer's todos, daily notes, scheduled todos and archives into the current account using the latest cloud version.",
   syncNowTitle: "Sync now",

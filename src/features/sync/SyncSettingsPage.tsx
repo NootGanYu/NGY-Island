@@ -61,20 +61,17 @@ export function SyncSettingsPage() {
       setSession(null);
       return;
     }
-    if (!interactive && !loadTodoSyncEnabled()) {
-      setSession("unread");
-      return;
-    }
+    // Dianguanjia can already be using this login with todo sync turned off.
+    const cachedOnly = !interactive && !loadTodoSyncEnabled();
     try {
-      const next = await todoSyncStatus(interactive);
+      const next = await todoSyncStatus(interactive, cachedOnly);
       if (request !== sessionRequest.current) return;
-      setSession(next);
+      setSession(next ?? (cachedOnly ? "unread" : null));
       if (interactive && next && loadTodoSyncEnabled()) signalTodoSyncSessionChanged();
       if (interactive && !next) setActionError("todo-sync:no_saved_account");
     } catch {
       if (request !== sessionRequest.current) return;
       setSession("paused");
-      if (interactive) setActionError("todo-sync:credential_access");
     }
   }, []);
 
@@ -191,7 +188,8 @@ export function SyncSettingsPage() {
 
   const extended = session && typeof session === "object" && scope === accountKeyFor(session.serverUrl, session.userId);
   const needsUpgrade = !extended && state.errorCode === "todo-sync:version";
-  const visibleError = actionError ?? (enabled && session !== "paused" && state.status === "error" && !needsUpgrade
+  const staleCredentialError = session && typeof session === "object" && state.errorCode === "todo-sync:credential_access";
+  const visibleError = actionError ?? (enabled && session !== "paused" && state.status === "error" && !needsUpgrade && !staleCredentialError
     ? state.errorCode : null);
   const timeFormat = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" });
   const statusText = state.status === "syncing"
@@ -213,35 +211,25 @@ export function SyncSettingsPage() {
   return (
     <div className="todo-sync-panel">
       <SettingsGroup title={text.title}>
-        {session === "paused" || session === "unread" ? (
+        {session === "unread" ? (
           <SettingsRow
-            title={session === "paused" && enabled ? text.syncPaused : text.savedAccount}
-            description={session === "paused" ? text.restoreHint : undefined}
+            title={text.savedAccount}
             control={
               <SettingsLinkButton onClick={() => void restore()} disabled={busy}>
-                {enabled ? text.resumeSync : text.readAccount}
+                {text.readAccount}
               </SettingsLinkButton>
             }
           />
         ) : null}
+        {session === "paused" ? (
+          <>
+            <SettingsRow title={text.syncPaused} description={text.restoreHint} />
+            {enabled ? syncToggle : null}
+          </>
+        ) : null}
         {session === undefined ? (
           <SettingsRow title={text.loading} />
-        ) : session === "paused" ? (
-          <>
-            {enabled ? syncToggle : null}
-            <SettingsRow
-              title={text.accountActions}
-              control={
-                <SettingsLinkButton disabled={busy} onClick={() => {
-                  setSession(null);
-                  setActionError(null);
-                }}>
-                  {text.login}
-                </SettingsLinkButton>
-              }
-            />
-          </>
-        ) : session === null || session === "unread" ? (
+        ) : session === null || session === "unread" || session === "paused" ? (
           <>
             <p className="todo-sync-description">{text.description} {text.pluginScope}</p>
             <SettingsRow title={text.serverUrl} labelFor="todo-sync-server">
@@ -317,6 +305,7 @@ export function SyncSettingsPage() {
                 </SettingsLinkButton>
               }
             />
+            {session.temporary && <p className="todo-sync-note" role="status">{text.temporarySession}</p>}
             {syncToggle}
             {!extended && <SettingsRow title={text.upgradeTitle} description={text.pluginScope} control={
               <SettingsLinkButton disabled={busy} onClick={() => activate(session)}>{text.upgrade}</SettingsLinkButton>

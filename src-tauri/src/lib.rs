@@ -146,6 +146,9 @@ pub fn run() {
             // changes. Liquid glass is rendered inside the island element.
         })
         .setup(move |app| {
+            if let Ok(root) = app.path().app_data_dir() {
+                system::todo_cloud_sync::init_session_store(root);
+            }
             config_transfer::prepare(app.handle());
             // First, so whatever goes wrong while the rest starts is in the log.
             app_log::init(app.handle());

@@ -22,7 +22,7 @@ Windows 下本分支的漫游数据位于 `%APPDATA%\com.ngyisland.shell.dev`，
 
 ## 店管家推送插件
 
-插件 `dianguanjia` 默认未安装。安装并启用后复用 `com.ngyisland.shell.dev.todo-sync` / `session` 统一邮箱凭据，不参与跨设备同步：
+插件 `dianguanjia` 默认未安装。启用后与小岛共用当前登录会话，推送数据留在本机。
 
 | 数据 | 位置 / 格式 | 负责模块 |
 |---|---|---|
@@ -45,7 +45,8 @@ Windows 下本分支的漫游数据位于 `%APPDATA%\com.ngyisland.shell.dev`，
 | 未来日期文档 | `fly-island-todo-sync-future`：`{ "YYYY-MM-DD": { todos, dailyNote } }`；晚于本机今天的远端日期暂存于此，不进历史列表，跨天时与结转待办按 id 合并 | `useTodos.ts`、`applySnapshot.ts` |
 | 计划待办墓碑 | `fly-island-todo-sync-tombstones`：本机显式记录的计划待办 id 数组（到期迁移与删除），首次同步也写入 `removed.scheduled` | `useScheduledTodos.ts`、`features/todo-sync/storage.ts`、`snapshot.ts` |
 | 手动同步 / 登录态信号 | `fly-island-todo-sync-request`、`fly-island-todo-sync-session` 的 nonce 字符串；对应 DOM 事件 `fly-island-todo-sync-requested` / `fly-island-todo-sync-session-changed` | `features/todo-sync/storage.ts`、`SyncSettingsPage.tsx` |
-| 登录会话 | 系统凭据库（Windows 凭据管理器 / macOS Keychain），service `com.ngyisland.shell.dev.todo-sync`，account `session`，JSON `{ serverUrl, email, userId, token }`；密码与邀请码不落盘。Rust 在进程内复用会话，退出登录或会话失效时清除缓存。前端只拿到 `{ serverUrl, email, userId }` | `src-tauri/src/system/todo_cloud_sync/session.rs` |
+| 登录会话 | 系统凭据库 `com.ngyisland.shell.dev.todo-sync` 下存储 `{ serverUrl, email, userId, token }`。进程共享会话，退出登录或会话失效时清空。无法静默保存时仅保留在内存，前端可见 `{ serverUrl, email, userId, temporary?: true }`。密码、邀请码不落盘 | `system/todo_cloud_sync/session.rs` |
+| 本机登录条目标记 | 应用数据目录 `sync-session-slot` 缺失时兼容原账户名 `session`。旧条目不可用时，新登录可使用 `session-<32 位随机十六进制数>`。退出或保存失败时写 `signed-out`。标记损坏时停止恢复，不导出或同步 | `system/todo_cloud_sync/session_store.rs` |
 | 服务端数据 | 服务端 SQLite（`sync_docs` 每用户一行：revision、updated_at、data JSON；`users` 存 Argon2id 密码哈希；`sessions` 存令牌 SHA-256 与过期时间）；默认容器路径 `/data/ngy-sync.sqlite` | `sync-server/` |
 | 服务端备份 | `/data/backups/ngy-sync-YYYY-MM-DD.sqlite`（SQLite 在线备份，cron 保留 14 天） | `sync-server` 二进制 `backup` 子命令 + `sync-server/deploy/backup.sh` |
 

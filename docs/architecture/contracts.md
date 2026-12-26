@@ -24,7 +24,7 @@ macOS 双端适配（2026-12-16）：新增 `get_platform_capabilities()`，返�
   - `dianguanjia_reconnect()` → 立即重连并按 `since=cursor` 补拉或 `reset` 重拉
   - `dianguanjia_open_url({ url })` → 严格校验无内嵌凭据的 `https://` 链接后调用系统浏览器打开
 - **Tauri 事件**：`dianguanjia-state-changed`（载荷携带 `enabled`、`status`、`email`、`serverUrl`、`cursor`、`panel`、`events`、`isLive`、`liveEvent?`，不含令牌）。
-- **账号恢复**：静默读取凭据失败时返回 `signed_out` 和 `errorCode: "dianguanjia:credential_access"`，暂停订阅并提示授权。用户在「跨设备同步」中授权后，原生端通知已启用的店管家重新读取会话。有账号时自动连接，无账号时显示登录入口。此过程不依赖同步开关，读取缓存不会重复重连。
+- **账号恢复**时若无法静默读取会话，返回 `signed_out` 和 `errorCode: "dianguanjia:credential_access"`，暂停订阅并提示在「跨设备同步」登录小岛。登录或恢复会话后，已启用的店管家清空旧账号面板和提醒，用同一会话自动连接。关闭待办同步不影响订阅。
 - **本机 `localStorage` key**（不参与跨设备同步）：
   - `fly-island-dianguanjia-settings`：`{ notifyFilter: "all" | "important" }`（旧版预览偏好，保留原值。新版通过 `collapsedHidden` 控制报警显示）
   - `fly-island-dianguanjia-read-ids`：本机已读 `eventId` 数组（上限 500，按旧淘汰）
@@ -40,8 +40,8 @@ macOS 双端适配（2026-12-16）：新增 `get_platform_capabilities()`，返�
 Tauri 命令（Rust `system/todo_cloud_sync/`，前端 `features/todo-sync/api.ts`）：
 
 - `sync_clipboard_enabled({ enabled? })` → `boolean`，只读写剪贴板开关。同步请求附带 `accountKey` 时由原生端核对服务器和用户 ID。
-- `todo_sync_status({ interactive?: boolean })` → `{ serverUrl, email, userId } | null`。默认静默，只有用户主动读取已保存的账号或恢复同步时才传 `true`。读取失败返回 `todo-sync:credential_access`，本次运行中暂停自动重试。
-- `todo_sync_register({ serverUrl, email, password, inviteCode })` / `todo_sync_login({ serverUrl, email, password })` → 上述会话信息；只在系统凭据库 service `com.ngyisland.shell.dev.todo-sync`、账户 `session` 保存 `{ serverUrl, email, userId, token }`，密码与邀请码不落盘。
+- `todo_sync_status({ interactive?: boolean, cachedOnly?: boolean })` → `{ serverUrl, email, userId, temporary?: true } | null`。`cachedOnly` 只查进程缓存。`interactive` 允许用户主动重试一次静默读取。失败返回 `todo-sync:credential_access`，进程内停止自动重试。
+- `todo_sync_register({ serverUrl, email, password, inviteCode })` / `todo_sync_login({ serverUrl, email, password })` → 上述会话信息。服务端验证通过即生效，静默保存失败时返回 `temporary: true`。密码与邀请码不落盘，令牌只交给原生端。
 - `todo_sync_mobile_access({ accountKey })` 返回服务开关、账号资格、授权状态、受限原因、活动会话数与时区。按 `eligible` 判断当前账号是否可以登录小程序。
 - `todo_sync_mobile_revoke_access({ accountKey })` 撤销该账号的手机授权，使现有小程序会话立即失效。
 - 桌面写入附带 `X-Sync-Capabilities: field-conflict-v1`。授权管理在 `/api/v1/mobile/` 下。小程序用 `POST /api/mobile/v1/session` 提交与桌面相同的邮箱和密码登录并获取受限会话（不经过桌面二次验证码），按范围读取，并向 `POST /api/mobile/v1/operations` 提交带 `operationId` 的单项变更。

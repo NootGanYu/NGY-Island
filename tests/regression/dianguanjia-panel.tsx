@@ -17,6 +17,8 @@ import {
   type DianguanjiaSubTab,
 } from "../../src/features/dianguanjia";
 import { NATIVE_PLUGINS_KEY, DISABLED_NATIVE_PLUGINS_KEY } from "../../src/features/plugins/native";
+import { SyncSettingsPage } from "../../src/features/sync/SyncSettingsPage";
+import { TODO_SYNC_SETTING_KEY, TODO_SYNC_STATE_KEY, saveTodoSyncEnabled } from "../../src/features/todo-sync";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const query = new URLSearchParams(location.search);
@@ -141,7 +143,7 @@ function Harness({ panel = samplePanel, expired = true }) {
 }
 
 async function checkConnection() {
-  const original = new Map([NATIVE_PLUGINS_KEY, DISABLED_NATIVE_PLUGINS_KEY].map((key) => [key, localStorage.getItem(key)]));
+  const original = new Map(Object.entries(localStorage));
   localStorage.setItem(NATIVE_PLUGINS_KEY, JSON.stringify(["dianguanjia"]));
   localStorage.removeItem(DISABLED_NATIVE_PLUGINS_KEY);
   Object.assign(globalThis, { isTauri: true });
@@ -154,7 +156,26 @@ async function checkConnection() {
   let stops = 0;
   let retries = 0;
   let openSettings = 0;
+  let logins = 0;
+  let explicitReads = 0;
+  let cacheReads = 0;
+  const account = { serverUrl: "https://sync.example", email: "test@example.com", userId: 7, temporary: true };
+  const text = TRANSLATIONS[locale].settings.todoSync;
   mockIPC(async (command, args) => {
+    if (command === "todo_sync_status") {
+      const request = args as { interactive: boolean; cachedOnly: boolean };
+      if (request.interactive) explicitReads++;
+      if (request.cachedOnly) cacheReads++;
+      if (!logins) throw new Error("todo-sync:credential_access");
+      return account;
+    }
+    if (command === "todo_sync_login") {
+      const { email, password } = args as { email: string; password: string };
+      if (email !== account.email || password !== "test-only-password") throw new Error("todo-sync:invalid_credentials");
+      logins++;
+      await publish({ ...ready, email });
+      return account;
+    }
     if (command === "dianguanjia_set_enabled") {
       if (!(args as { enabled: boolean }).enabled) {
         stops++;
@@ -186,7 +207,34 @@ async function checkConnection() {
     check(starts === 1, "StrictMode starts a single subscription");
     check(fixture.textContent?.includes(t.settings.openSyncSettings), "denied credential directs the user to account access");
     await act(async () => { fixture.querySelector<HTMLButtonElement>(".dgj-btn")?.click(); });
-    check(openSettings === 1 && retries === 0, "authorization opens account settings without silently retrying");
+    check(openSettings === 1 && retries === 0, "sign-in opens account settings without silently retrying");
+    localStorage.setItem(TODO_SYNC_SETTING_KEY, "true");
+    localStorage.setItem(TODO_SYNC_STATE_KEY, JSON.stringify({ status: "error", errorCode: "todo-sync:credential_access" }));
+    const showAccount = (key: number) => act(async () => {
+      root.render(<StrictMode><I18nProvider><Connection /><SyncSettingsPage key={key} /></I18nProvider></StrictMode>);
+    });
+    await showAccount(1);
+    check(fixture.textContent?.includes(text.restoreHint), "a blocked saved account offers direct sign-in");
+    const enter = (id: string, value: string) => {
+      const input = fixture.querySelector<HTMLInputElement>(id)!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    await act(async () => {
+      enter("#todo-sync-email", account.email);
+      enter("#todo-sync-password", "test-only-password");
+    });
+    await act(async () => { fixture.querySelector<HTMLButtonElement>(".todo-sync-actions button")?.click(); });
+    check(logins === 1 && retries === 0 && fixture.textContent?.includes(samplePanel.headline),
+      "one island login connects the shop without a manual reconnect");
+    check(fixture.textContent?.includes(text.temporarySession) && !fixture.querySelector(".todo-sync-error"),
+      "a memory-only session works without the stale credential error");
+    check(!JSON.stringify(localStorage).includes("test-only-password"), "the password stays out of localStorage");
+    await act(async () => { saveTodoSyncEnabled(false); });
+    await showAccount(2);
+    check(explicitReads === 0 && cacheReads > 0 && fixture.textContent?.includes(account.email)
+      && !fixture.querySelector("#todo-sync-password"), "settings reuse the active session with sync disabled");
+    await act(async () => { root.render(<StrictMode><I18nProvider><Connection /></I18nProvider></StrictMode>); });
     await act(async () => { await publish(connecting); });
     check(fixture.textContent?.includes(t.overview.loadingTitle), "restoring the account starts a new subscription");
     await act(async () => { await publish(ready); });
@@ -204,10 +252,8 @@ async function checkConnection() {
     check(stops === 1 && !fixture.querySelector(".dgj-overview"), "disabling ignores late updates");
   } finally {
     await act(async () => { root.render(null); });
-    for (const [key, value] of original) {
-      if (value === null) localStorage.removeItem(key);
-      else localStorage.setItem(key, value);
-    }
+    for (const key of Object.keys(localStorage)) if (!original.has(key)) localStorage.removeItem(key);
+    for (const [key, value] of original) localStorage.setItem(key, value);
   }
 }
 

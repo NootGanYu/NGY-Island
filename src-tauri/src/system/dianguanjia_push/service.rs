@@ -103,6 +103,10 @@ pub fn set_enabled(app: &AppHandle, enabled: bool) -> DianguanjiaStateSnapshot {
 }
 
 pub fn reconnect(app: &AppHandle) -> DianguanjiaStateSnapshot {
+    restart(app, false)
+}
+
+fn restart(app: &AppHandle, account_changed: bool) -> DianguanjiaStateSnapshot {
     let (generation, snapshot) = {
         let mut inner = lock_inner();
         if !inner.snapshot.enabled {
@@ -111,6 +115,9 @@ pub fn reconnect(app: &AppHandle) -> DianguanjiaStateSnapshot {
         inner.generation = inner.generation.wrapping_add(1);
         if let Some(handle) = inner.task.take() {
             handle.abort();
+        }
+        if account_changed {
+            inner.snapshot = DianguanjiaStateSnapshot::signed_out(None);
         }
         inner.snapshot.status = DianguanjiaStatus::Connecting;
         inner.snapshot.error_code = None;
@@ -125,10 +132,7 @@ pub fn reconnect(app: &AppHandle) -> DianguanjiaStateSnapshot {
 }
 
 pub fn on_session_changed(app: &AppHandle) {
-    let enabled = lock_inner().snapshot.enabled;
-    if enabled {
-        let _ = reconnect(app);
-    }
+    restart(app, true);
 }
 
 pub fn shutdown() {

@@ -6,6 +6,7 @@ export type TodoSyncSessionInfo = {
   serverUrl: string;
   email: string;
   userId: number;
+  temporary?: boolean;
 };
 
 export type TodoSyncFetchResult = {
@@ -22,8 +23,8 @@ export type TodoSyncPushResult = {
   data?: unknown;
 };
 
-export function todoSyncStatus(interactive = false) {
-  return invoke<TodoSyncSessionInfo | null>("todo_sync_status", { interactive });
+export function todoSyncStatus(interactive = false, cachedOnly = false) {
+  return invoke<TodoSyncSessionInfo | null>("todo_sync_status", { interactive, cachedOnly });
 }
 
 export function todoSyncRegister(
