@@ -18,7 +18,7 @@
 - **「消息」页不包含店管家信息（明确约束）**：
   - 展开态顶栏「消息」页签**不**增加「店管家」来源标签，也**不**计入店管家未读数（保持原有 QQ / 微信 / 邮箱）；
   - 店管家的全部信息（状态概览 + 提醒事件流 + 未读红点）**仅**收口在顶栏 **「店管家」** 页签内，通过二级分段 Tab 切换 **「概览」** / **「提醒」**；
-  - 新到达事件触发的折叠岛预览弹条，点击后直接展开到 **「店管家 → 提醒」**。
+  - 实时预警和严重报警触发 1 秒的折叠岛计数提示，点击后直接展开到 **「店管家 → 提醒」**。
 - **单向只读 + 可选安全外链**：只接收与展示；可选附带 `https://` 外链供系统浏览器打开。**不**向店管家回传已读状态，**不**提供回调写操作。
 - **统一邮箱身份，开关解耦**：店管家、灵动岛、小程序始终使用**同一个邮箱账号**。复用 `sync` 插件已保存的系统凭据（`com.ngyisland.shell.dev.todo-sync` / `session`）作为登录态与默认服务地址，但**不**要求打开「跨设备同步」的待办/笔记/插件同步开关。
 - **按通道（Channel）建模**：一期只服务所有者自己的多台桌面设备（Mac / Windows）订阅同一通道，但数据模型与接口按 `channel` 设计，不写死单用户。
@@ -207,16 +207,16 @@
 - 新领域目录：`src/features/dianguanjia/`：
   - `api.ts`（类型化 Tauri IPC 封装）
   - `storage.ts`（本机 `localStorage` 偏好，不参与跨设备同步）：
-    - `fly-island-dianguanjia-settings`：`{ notifyFilter: "all" | "important" }`（缺省 `"all"`）
+    - `fly-island-dianguanjia-settings`：`{ notifyFilter: "all" | "important" }`（旧版预览偏好，保留原值。新版通过 `collapsedHidden` 控制报警显示）
     - `fly-island-dianguanjia-read-ids`：本机已读 `eventId` 数组（上限 500，超出按旧清理）
   - `useDianguanjia.ts`（订阅状态、计算未读数、冷启动防轰炸、TTL 过期判断、生成折叠岛预览请求）
   - `DianguanjiaPage.tsx` + `DianguanjiaPage.css`（展开态「店管家」独立页，含二级分段 Tab `概览` / `提醒`、KPI 网格、明细行、空/加载/断连/未登录/过期态）
-  - `DianguanjiaSettings.tsx`（侧栏「功能 → 店管家」，显示统一邮箱绑定状态、SSE 连接状态、折叠岛短摘要提示/开关、预览级别分段、只读契约示例）
+  - `DianguanjiaSettings.tsx`（侧栏「功能 → 店管家」，显示统一邮箱绑定状态、SSE 连接状态、折叠岛报警数显示开关、只读契约示例）
 - 接入点：
   - `src/windows/island/`：顶栏新增独立页签 `dianguanjia`（接入 `pageOrder` / `pageDrawer`，带未读红点）；
   - **禁止改动** `src/features/messages/` 添加店管家标签或未读数；
-  - 折叠岛布局：`collapsedLayout` / `collapsedHidden` 新增槽位 `dianguanjia`（默认读取 `panel.collapsedText`，为空或未登录时隐身不占宽，接入「外观 → 岛上的排列」可拖动/隐藏）；
-  - 通知预览：新到达事件（`isLive === true` 且符合 `notifyFilter` 且非冷启动补拉）走现有折叠岛预览仲裁与免打扰；点击预览直接展开并切到 `dianguanjia` 页的 `提醒` 子视图；
+  - 折叠岛布局：`collapsedLayout` / `collapsedHidden` 保留槽位 `dianguanjia`，可在「外观 → 岛上的排列」中隐藏。快照仍接受 `panel.collapsedText`，收起时不再常驻显示；
+  - 通知预览：仅 `isLive === true` 且等级为 `warning` 或 `critical` 的新事件触发，遵守现有预览优先级与免打扰设置。整行显示未读且未解除的报警数量，连续报警合并，最后一条到达 1 秒后恢复。点击预览直接展开并切到 `dianguanjia` 页的 `提醒` 子视图。
   - 多语言：补齐 `zh-CN` / `en` / `es` / `ja` / `ko` 五语静态文案（动态推送文本原样纯文本显示）。
 - 视觉与样式：严格沿用 `src/styles/tokens.css` 深浅色双套语义变量，店管家专属强调色深色 `#f59e0b` / 浅色 `#d97706`，图标统一用 `lucide-react`（如 `Store`、`ExternalLink`、`WifiOff`、`Clock`、`Check`、`Copy`），列表区使用细圆角深浅适配滚动条。
 
@@ -224,7 +224,7 @@
 
 ## 5. 冷启动、异常态与性能准则
 
-- **冷启动防轰炸**：首次打开/登录/重连补拉的 `snapshot` 历史未解决事件**只入列表、不弹折叠岛预览**；仅对 SSE `event` 实时推送到达的新事件触发预览。
+- **冷启动防轰炸**：首次打开/登录/重连补拉的 `snapshot` 历史未解决事件**只入列表、不弹折叠岛预览**；仅对 SSE `event` 实时推送到达的新预警和严重报警触发预览。
 - **TTL 过期**：`Date.now() - panel.updatedAt > panel.ttlSeconds * 1000` 时，面板顶部徽章切换为「数据已过期」、提示检查下游推送任务，KPI 与明细行灰显（不隐藏已有数据）。
 - **未安装 / 停用 / 未登录**：零 SSE 连接、零定时器、折叠岛槽位与顶栏页签隐藏。
 - **安全校验**：所有外链 `https://` 白名单校验，拒绝 `javascript:` / `http:` / `file:` / 内嵌凭据；所有文本纯文本渲染不走 HTML 注入。
@@ -248,4 +248,4 @@
 - 部署与联调：
   - 验证公网 `GET/POST https://fbkjsj.cn/ngy-sync/internal/dianguanjia/v1/events` 返回 `403`；
   - 验证同机 `127.0.0.1:18091` 带正确 Token 推送后，Mac / Windows 双端灵动岛 ≤ 1s 收到；
-  - 验证深浅色、折叠态（有/无 `collapsedText`、隐藏盒）、预览弹条点击直达「店管家 → 提醒」、冷启动历史不补弹、TTL 过期灰显、长文案不溢出、未登录/断连/空态/加载态、停用后零网络请求。
+  - 验证深浅色、折叠态（有无 `collapsedText` 均不常驻、隐藏开关生效）、报警数与 1 秒贴边收回、预览弹条点击直达「店管家 → 提醒」、冷启动历史不补弹、TTL 过期灰显、长文案不溢出、未登录/断连/空态/加载态、停用后零网络请求。

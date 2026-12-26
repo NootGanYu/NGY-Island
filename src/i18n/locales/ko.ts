@@ -1584,7 +1584,7 @@ const ko: Translations = {
           bookkeeping: { name: "가계부", description: "펼친 아일랜드에서 지출과 수입을 빠르게 기록하고, 접힌 아일랜드에서 오늘 지출을 확인하며, 설정에서 기록·카테고리·월별 통계를 관리합니다." },
           sync: { name: "기기 간 동기화", description: "같은 계정에서 플러그인 상태, 할 일, 프로젝트, 가계부, 설정을 복원합니다." },
           projects: { name: "프로젝트", description: "펼친 아일랜드에서 프로젝트별 항목을 할 일·진행 중·검증·완료 상태로 관리하고, 설정에서 전체 관리와 데이터 내보내기/가져오기를 할 수 있습니다." },
-          dianguanjia: { name: "점관가", description: "SSE로 점관가 상태 스냅샷과 알림을 실시간 구독하며 접힌 요약과 전용 탭으로 확인합니다." },
+          dianguanjia: { name: "점관가", description: "점관가의 현황과 알림을 확인하세요. 새 경고나 심각한 알림을 받으면 섬에 읽지 않은 경보 수가 잠시 표시됩니다." },
           offWorkCountdown: {
             name: "퇴근 카운트다운",
             description: "구성 가능한 근무일과 급여를 통해 퇴근 시간, 주말, 월급날, 섬 휴일까지의 카운트다운을 확인하세요.",
@@ -1973,7 +1973,7 @@ const ko: Translations = {
             offWorkCountdown: "퇴근 카운트다운",
             goldPrice: "금 시세",
             bookkeeping: "오늘 지출",
-            dianguanjia: "점관가",
+            dianguanjia: "점관가 경보",
           },
           textSample: "샘플 작업",
           moveLabel: (name) => `"${name}" 이동: 드래그하거나 왼쪽 및 오른쪽 화살표 키를 누릅니다. 아래쪽 화살표를 누르면 섬 밖으로 나옵니다.`,

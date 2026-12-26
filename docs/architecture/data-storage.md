@@ -26,7 +26,7 @@ Windows 下本分支的漫游数据位于 `%APPDATA%\com.ngyisland.shell.dev`，
 
 | 数据 | 位置 / 格式 | 负责模块 |
 |---|---|---|
-| 预览过滤偏好 | WebView `localStorage` `fly-island-dianguanjia-settings`：`{ notifyFilter: "all" \| "important" }` | `src/features/dianguanjia/storage.ts` |
+| 旧版预览过滤偏好（保留，已停止读写） | WebView `localStorage` `fly-island-dianguanjia-settings`：`{ notifyFilter: "all" \| "important" }` | `src/features/dianguanjia/storage.ts` |
 | 本机已读事件 ID | WebView `localStorage` `fly-island-dianguanjia-read-ids`：字符串数组，上限 500 条按旧清理 | `src/features/dianguanjia/storage.ts` |
 | 实时状态与事件缓存 | 仅驻留 Rust 与前端内存，停用或退出时清空 | `src-tauri/src/system/dianguanjia_push/` |
 | 服务端通道数据 | 服务端 SQLite 迁移 `003_dianguanjia.sql`：`dgj_channels`、`dgj_panels`、`dgj_events`（每通道最多 200 条或 7 天）、`dgj_stream_log` | `sync-server/src/dianguanjia/store.rs` |

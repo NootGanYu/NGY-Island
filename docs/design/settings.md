@@ -229,7 +229,7 @@ macOS 独立设置窗口使用 156–196px 的自适应侧栏，普通页居中�
 
 「跨设备同步」是独立插件，安装启用后显示在「功能」分组。账号、同步范围、立即同步和授权恢复集中在此页。原「待办」页保留本地 Markdown 文件同步。登录前说明同步范围和服务端存储方式，原有待办账号明确选择扩展范围后再加入其他插件数据。
 
-「店管家」为内置原生插件（`dianguanjia`，全彩图标 `src/assets/plugins/dianguanjia.svg`），声明 `settings: { placement: "standalone" }`，安装启用后位于侧栏「功能 → 店管家」（`plugin:dianguanjia`），集中展示统一邮箱复用状态与跳转、SSE 连接状态与重连、折叠岛短摘要显示开关（联动 `collapsedHidden` 与真岛预览）、折叠岛预览级别分段以及只读下游推送契约示例。
+「店管家」为内置原生插件（`dianguanjia`，全彩图标 `src/assets/plugins/dianguanjia.svg`），声明 `settings: { placement: "standalone" }`，安装启用后位于侧栏「功能 → 店管家」（`plugin:dianguanjia`），集中展示统一邮箱复用状态与跳转、SSE 连接状态与重连、「收起时显示报警数」开关（与「外观 → 岛上的排列」共用 `collapsedHidden`，打开时在真实小岛上显示标有示例的预览）以及只读下游推送契约示例。
 
 ## 插件设置归类规范（长期）
 

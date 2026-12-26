@@ -16,25 +16,19 @@ import {
 import {
   DIANGUANJIA_READ_CHANGED_EVENT,
   DIANGUANJIA_READ_IDS_KEY,
-  DIANGUANJIA_SETTINGS_CHANGED_EVENT,
-  DIANGUANJIA_SETTINGS_KEY,
   loadDianguanjiaReadIds,
-  loadDianguanjiaSettings,
   markDianguanjiaEventsRead,
-  saveDianguanjiaSettings,
 } from "./storage";
 import {
   EMPTY_DIANGUANJIA_SNAPSHOT,
   type DianguanjiaEvent,
-  type DianguanjiaNotifyFilter,
-  type DianguanjiaSettings,
   type DianguanjiaStateSnapshot,
 } from "./types";
 
 type UseDianguanjiaOptions = {
   /** Only the main island window drives native SSE enable/disable lifecycle. */
   manageLifecycle?: boolean;
-  /** Called only for real-time arrivals matching `notifyFilter` (never cold-start catch-up). */
+  /** Called only for live warnings and critical alerts (never cold-start catch-up). */
   onLiveAlert?: (event: DianguanjiaEvent) => void;
 };
 
@@ -99,40 +93,34 @@ function useDianguanjiaConnection(
 export function useDianguanjia({ manageLifecycle = false, onLiveAlert }: UseDianguanjiaOptions = {}) {
   const installed = useNativePlugins().dianguanjia;
   const [snapshot, setSnapshot] = useState<DianguanjiaStateSnapshot>(EMPTY_DIANGUANJIA_SNAPSHOT);
-  const [settings, setSettings] = useState<DianguanjiaSettings>(loadDianguanjiaSettings);
   const [readIds, setReadIds] = useState<string[]>(loadDianguanjiaReadIds);
   const [now, setNow] = useState(() => Date.now());
 
   const onLiveAlertRef = useRef(onLiveAlert);
   onLiveAlertRef.current = onLiveAlert;
-  const settingsRef = useRef(settings);
-  settingsRef.current = settings;
   const lastPreviewEventIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    const syncSettings = () => setSettings(loadDianguanjiaSettings());
     const syncReadIds = () => setReadIds(loadDianguanjiaReadIds());
     const onStorage = (event: StorageEvent) => {
-      if (event.key === null || event.key === DIANGUANJIA_SETTINGS_KEY) syncSettings();
       if (event.key === null || event.key === DIANGUANJIA_READ_IDS_KEY) syncReadIds();
     };
-    window.addEventListener(DIANGUANJIA_SETTINGS_CHANGED_EVENT, syncSettings);
     window.addEventListener(DIANGUANJIA_READ_CHANGED_EVENT, syncReadIds);
     window.addEventListener("storage", onStorage);
     return () => {
-      window.removeEventListener(DIANGUANJIA_SETTINGS_CHANGED_EVENT, syncSettings);
       window.removeEventListener(DIANGUANJIA_READ_CHANGED_EVENT, syncReadIds);
       window.removeEventListener("storage", onStorage);
     };
   }, []);
 
   const applySnapshot = useCallback((next: DianguanjiaStateSnapshot) => {
+    if (next.status === "signed_out" || !next.enabled) lastPreviewEventIdRef.current = null;
     setSnapshot(next);
     setNow(Date.now());
     if (
       next.liveEvent &&
       next.liveEvent.eventId !== lastPreviewEventIdRef.current &&
-      shouldPreviewLiveEvent(next.liveEvent, next.isLive, settingsRef.current.notifyFilter)
+      shouldPreviewLiveEvent(next.liveEvent, next.isLive)
     ) {
       lastPreviewEventIdRef.current = next.liveEvent.eventId;
       onLiveAlertRef.current?.(next.liveEvent);
@@ -172,15 +160,9 @@ export function useDianguanjia({ manageLifecycle = false, onLiveAlert }: UseDian
     setReadIds(markDianguanjiaEventsRead(ids));
   }, [snapshot.events]);
 
-  const setNotifyFilter = useCallback((notifyFilter: DianguanjiaNotifyFilter) => {
-    const next: DianguanjiaSettings = { ...settingsRef.current, notifyFilter };
-    if (saveDianguanjiaSettings(next)) setSettings(next);
-  }, []);
-
   return {
     installed,
     snapshot,
-    settings,
     readIds,
     unreadCount,
     expired,
@@ -189,7 +171,6 @@ export function useDianguanjia({ manageLifecycle = false, onLiveAlert }: UseDian
     openUrl,
     markRead,
     markAllRead,
-    setNotifyFilter,
   };
 }
 

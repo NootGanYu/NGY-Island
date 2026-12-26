@@ -36,7 +36,7 @@ import { CollapsedGoldPrice } from "../../features/gold-price/GoldPrice";
 import { useNativePlugins } from "../../features/plugins";
 import { CollapsedCountdown, useWorkCountdownSettings } from "../../features/off-work-countdown";
 import { CollapsedBookkeeping, shouldShowCollapsedBookkeeping, useBookkeeping } from "../../features/bookkeeping";
-import { CollapsedDianguanjia, DianguanjiaAlertActions, DianguanjiaAlertPopup, collapsedDianguanjiaText } from "../../features/dianguanjia";
+import { DianguanjiaAlertPopup } from "../../features/dianguanjia";
 import { isCenteredClockPosition } from "../../features/appearance/collapsedLayout";
 import { useUpdatePending } from "../../features/updater/useUpdatePending";
 import { isTodoTimerEndingSoon, type TodoTimer } from "../../features/todos/timer";
@@ -210,7 +210,7 @@ export function IslandCollapsedBar({
 
   const dgjAlert = !preview && !quotaAlert && !batteryAlert && !rainAlert ? (dianguanjia?.alert ?? null) : null;
   const reader = Boolean(noticeReader && preview && !isExpanded && !isTucked);
-  const contentKey = quotaAlert || batteryAlert || rainAlert || dgjAlert ? "alert" : (showCollapsedText ? collapsedItem : null) ?? "idle";
+  const contentKey = quotaAlert || batteryAlert || rainAlert ? "alert" : (showCollapsedText ? collapsedItem : null) ?? "idle";
 
   // The text and the status icons, placed in the order Settings → Appearance arranged.
   const slots: Record<CollapsedSlot, ReactNode> = {
@@ -232,24 +232,25 @@ export function IslandCollapsedBar({
     ),
     clock: clockWeatherVisible && <CollapsedClock active={!isExpanded && !isTucked} />,
     centeredClock: !centerClock && clock,
-    goldPrice: goldEnabled && !preview && !quotaAlert && !batteryAlert && !rainAlert && !dgjAlert
+    goldPrice: goldEnabled && !preview && !quotaAlert && !batteryAlert && !rainAlert
       && <CollapsedGoldPrice active={!isExpanded && !isTucked} onOpen={() => onOpenPage("goldPrice")} />,
-    offWorkCountdown: offWork.installed && offWork.settings.showCountdown && !preview && !quotaAlert && !batteryAlert && !dgjAlert
+    offWorkCountdown: offWork.installed && offWork.settings.showCountdown && !preview && !quotaAlert && !batteryAlert
       && <CollapsedCountdown active={!isExpanded && !isTucked} onOpen={() => onOpenPage("offWorkCountdown")} />,
     bookkeeping: shouldShowCollapsedBookkeeping(
       bookkeeping.installed,
       bookkeeping.state.showInCollapsed,
       !collapsedLayout.includes("bookkeeping"),
-    ) && !preview && !quotaAlert && !batteryAlert && !rainAlert && !dgjAlert
+    ) && !preview && !quotaAlert && !batteryAlert && !rainAlert
       && <CollapsedBookkeeping onOpen={() => onOpenPage("bookkeeping")} />,
-    dianguanjia: Boolean(dianguanjia && collapsedDianguanjiaText(
-      dianguanjia.controller.installed, dianguanjia.controller.snapshot.status,
-      dianguanjia.controller.snapshot.panel, !collapsedLayout.includes("dianguanjia"),
-    )) && !preview && !quotaAlert && !batteryAlert && !rainAlert && !dgjAlert && dianguanjia && (
-      <CollapsedDianguanjia installed={dianguanjia.controller.installed} status={dianguanjia.controller.snapshot.status}
-        panel={dianguanjia.controller.snapshot.panel} hidden={!collapsedLayout.includes("dianguanjia")} onOpen={dianguanjia.openOverview} />
+    dianguanjia: dgjAlert && dianguanjia && (
+      <button className="island__open-button" type="button" aria-label={dgjAlert.count === null ? undefined : t.dianguanjia.preview.openReminder(dgjAlert.count)}
+        {...drag} onClick={(event) => {
+          if (event.detail === 0 || !didDragRef.current) dianguanjia.openReminders();
+        }}>
+        <DianguanjiaAlertPopup count={dgjAlert.count} level={dgjAlert.level} />
+      </button>
     ),
-    todoIcon: todoBadge && !preview && !quotaAlert && !batteryAlert && !dgjAlert && (
+    todoIcon: todoBadge && !preview && !quotaAlert && !batteryAlert && (
       <button type="button" className="island__todo-icon"
         aria-label={todoBadge.count === 0 ? t.island.allTodosDone : t.island.pendingTodos(todoBadge.count)} onClick={() => onOpenPage("todo")}>
         <TodoNotebookIcon settings={todoBadge.settings} count={todoBadge.count} />
@@ -267,16 +268,14 @@ export function IslandCollapsedBar({
           type="button"
           aria-label={preview
             ? t.messages.openPreview(messagePreviewText(preview, t.messages), t.messages.sourceLabels[preview.source])
-            : dgjAlert ? t.dianguanjia.preview.openReminder(dgjAlert.title)
             : t.messages.expand(todoBadge && collapsedTaskTitle && !quotaAlert && !batteryAlert && !rainAlert
               ? `${collapsedLabel} · ${t.island.pendingTodos(todoBadge.count)}` : collapsedLabel)}
-          aria-expanded={preview || dgjAlert ? undefined : isExpanded}
-          aria-controls={preview || dgjAlert ? undefined : "island-panel"}
+          aria-expanded={preview ? undefined : isExpanded}
+          aria-controls={preview ? undefined : "island-panel"}
           {...drag}
           onClick={(event) => {
             if (event.detail === 0 || !didDragRef.current) {
               if (preview) openPreview(preview);
-              else if (dgjAlert && dianguanjia) dianguanjia.openReminders();
               else onOpenPage(rainAlert ? "forecast" : batteryAlert ? "plugin:device-battery" : page);
             }
           }}
@@ -286,7 +285,7 @@ export function IslandCollapsedBar({
             {quotaAlert ? (
               <QuotaAlertPopup alert={quotaAlert} />
             ) : batteryAlert ? <BatteryAlertPopup alert={batteryAlert} /> : rainAlert ? <RainAlertPopup alert={rainAlert} />
-              : dgjAlert ? <DianguanjiaAlertPopup event={dgjAlert} /> : <>
+              : <>
             {collapsedCover && showCollapsedText && <img className="collapsed-cover" src={collapsedCover} alt="" draggable={false} />}
             {showCollapsedText && brandText !== null && collapsedItem !== "centeredClock" && (
               <span className="island__brand">{brandText}</span>
@@ -325,8 +324,6 @@ export function IslandCollapsedBar({
             </>}
           </CollapsedMessageContent>
         </button>
-        {!isExpanded && !isTucked && dgjAlert && dianguanjia && <DianguanjiaAlertActions
-          event={dgjAlert} onOpenUrl={(url) => void dianguanjia.controller.openUrl(url)} onDismiss={dianguanjia.dismissPreview} />}
         {!isExpanded && !isTucked && preview?.source === "qqMail" && preview.otpCode && <MailOtpCode
           key={preview.otpCode} code={preview.otpCode} copied={qqMail.copiedOtp === preview.otpCode} onCopy={(code) => { onPreviewViewed?.(); return qqMail.copyOtp(code); }} />}
       </div>
@@ -359,13 +356,14 @@ export function IslandCollapsedBar({
   const textIndex = collapsedOrder.indexOf("text");
   const leadingSlots = textIndex < 0 ? collapsedOrder : collapsedOrder.slice(0, textIndex);
   const trailingSlots = textIndex < 0 ? [] : collapsedOrder.slice(textIndex + 1);
-  const renderStatus = (slot: CollapsedSlot) => slot !== "text" && (
+  const renderStatus = (slot: CollapsedSlot) => slot !== "text" && slot !== "dianguanjia" && (
     <CollapsedPresence key={slot} className="island__status-slot" animate={animateWidth}>{collapsedLayout.includes(slot) && slots[slot]}</CollapsedPresence>
   );
 
   return <>
     <div
-      className={`island__collapsed${centerClock && centeredClockVisible ? " island__collapsed--centered-clock" : ""}`}
+      className={`island__collapsed${!dgjAlert && centerClock && centeredClockVisible ? " island__collapsed--centered-clock" : ""}`}
+      data-dianguanjia-alert={Boolean(dgjAlert) || undefined}
       data-under-notice={reader || undefined}
       aria-hidden={isExpanded || reader}
       inert={isExpanded || reader}
@@ -375,6 +373,7 @@ export function IslandCollapsedBar({
           || (event.target instanceof HTMLElement && event.target.classList.contains("island__clock-side")))) onOpenPage(page);
       }}
     >
+      {slots.dianguanjia}
       <div className="island__clock-side" {...blankDrag}>{leadingSlots.map(renderStatus)}</div>
       <div className="island__clock-lane">{slots.text}{centerClock && clock}</div>
       <div className="island__clock-side island__clock-side--end" {...blankDrag}>{trailingSlots.map(renderStatus)}</div>

@@ -26,9 +26,9 @@ macOS 双端适配（2026-12-16）：新增 `get_platform_capabilities()`，返�
 - **Tauri 事件**：`dianguanjia-state-changed`（载荷携带 `enabled`、`status`、`email`、`serverUrl`、`cursor`、`panel`、`events`、`isLive`、`liveEvent?`，不含令牌）。
 - **账号恢复**：静默读取凭据失败时返回 `signed_out` 和 `errorCode: "dianguanjia:credential_access"`，暂停订阅并提示授权。用户在「跨设备同步」中授权后，原生端通知已启用的店管家重新读取会话。有账号时自动连接，无账号时显示登录入口。此过程不依赖同步开关，读取缓存不会重复重连。
 - **本机 `localStorage` key**（不参与跨设备同步）：
-  - `fly-island-dianguanjia-settings`：`{ notifyFilter: "all" | "important" }`（缺省 `"all"`）
+  - `fly-island-dianguanjia-settings`：`{ notifyFilter: "all" | "important" }`（旧版预览偏好，保留原值。新版通过 `collapsedHidden` 控制报警显示）
   - `fly-island-dianguanjia-read-ids`：本机已读 `eventId` 数组（上限 500，按旧淘汰）
-- **布局与页签契约**：`collapsedLayout` / `collapsedHidden` 新增槽位 `dianguanjia`；`pageOrder` / `pageDrawer` 新增原生页签 `dianguanjia`（顶栏带未读红点，严禁写入「消息」页 `qq` 的未读或来源列表）。
+- **布局与页签契约**：`collapsedLayout` / `collapsedHidden` 保留槽位 `dianguanjia`。隐藏时关闭折叠岛报警，普通快照的 `collapsedText` 仅保留协议兼容性。收到实时 `warning` 或 `critical` 时显示未读报警数 1 秒。`pageOrder` / `pageDrawer` 新增原生页签 `dianguanjia`（顶栏带未读红点，严禁写入「消息」页 `qq` 的未读或来源列表）。
 - **服务端 HTTP / SSE 契约**（`sync-server/src/dianguanjia/`）：
   - 内网推送（Bearer `<NGY_SYNC_DGJ_PUSH_TOKEN>`，Nginx 对 `/ngy-sync/internal/` 返回 `403`）：`POST /internal/dianguanjia/v1/events`（32 KiB，幂等 `201 accepted` / `200 duplicate`）、`POST /internal/dianguanjia/v1/events/resolve`、`PUT /internal/dianguanjia/v1/panel`（64 KiB，全量替换）。
   - 公网订阅（Bearer 统一邮箱会话令牌，受 `NGY_SYNC_DGJ_ALLOWED_EMAILS` fail-closed 白名单限制）：`GET /api/v1/dianguanjia/snapshot`、`GET /api/v1/dianguanjia/stream?since=<cursor>`（`ready`/`panel`/`event`/`resolve`/25s `heartbeat`/`reset`，全响应 `Cache-Control: no-store`）。

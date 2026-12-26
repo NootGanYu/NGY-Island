@@ -6,9 +6,6 @@ import { I18nProvider, LOCALE_STORAGE_KEY, TRANSLATIONS } from "../../src/i18n";
 import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
 import {
-  CollapsedDianguanjia,
-  DianguanjiaAlertActions,
-  DianguanjiaAlertPopup,
   DianguanjiaPage,
   DIANGUANJIA_STATE_CHANGED_EVENT,
   EMPTY_DIANGUANJIA_SNAPSHOT,
@@ -117,7 +114,6 @@ function Harness({ panel = samplePanel, expired = true }) {
       isLive: false,
       liveEvent: null,
     },
-    settings: { notifyFilter: "all" },
     readIds,
     unreadCount,
     expired,
@@ -128,20 +124,10 @@ function Harness({ panel = samplePanel, expired = true }) {
     },
     markRead: (id) => setReadIds((prev) => (prev.includes(id) ? prev : [...prev, id])),
     markAllRead: () => setReadIds(sampleEvents.map((e) => e.eventId)),
-    setNotifyFilter: () => {},
   };
 
   return (
     <I18nProvider>
-      <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-        <CollapsedDianguanjia installed status="connected" panel={samplePanel} hidden={false} onOpen={() => setSubTab("overview")} />
-        <DianguanjiaAlertPopup event={sampleEvents[0]} />
-        <DianguanjiaAlertActions
-          event={sampleEvents[0]}
-          onOpenUrl={(url) => openedUrls.push(url)}
-          onDismiss={() => {}}
-        />
-      </div>
       <div style={{ flex: 1, minHeight: 0 }}>
         <DianguanjiaPage
           controller={controller}
@@ -269,7 +255,6 @@ async function run() {
     root.render(<StrictMode><Harness /></StrictMode>);
   });
 
-  check(fixture.querySelector(".dgj-collapsed")?.textContent?.includes("3 店异常"), "collapsed slot renders collapsedText");
   check(fixture.querySelector(".dgj-status")?.textContent?.includes(t.status.expired), "expired TTL badge renders");
   check(fixture.querySelector(".dgj-overview--expired") !== null, "expired panel dims metrics and rows");
   check(fixture.querySelectorAll("button.dgj-row--clickable").length === 1, "only safe https row renders clickable button");

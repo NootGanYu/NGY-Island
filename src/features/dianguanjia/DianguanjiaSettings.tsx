@@ -3,12 +3,10 @@ import { Check, Copy } from "lucide-react";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
 import { SettingsLinkButton } from "../../components/settings/SettingsLinkButton";
 import { SettingsRow } from "../../components/settings/SettingsRow";
-import { SettingsChoice } from "../../components/settings/SettingsChoice";
 import { SettingsToggleRow } from "../../components/settings/SettingsToggleRow";
 import { useTranslation } from "../../i18n";
 import { displayStatus, type DianguanjiaDisplayStatus } from "./model.ts";
 import { useDianguanjia } from "./useDianguanjia";
-import type { DianguanjiaNotifyFilter } from "./types";
 import "./DianguanjiaSettings.css";
 
 const CONTRACT_SAMPLE = `# 1. Push reminder event (loopback HTTP, blocked on public Nginx)
@@ -84,7 +82,7 @@ export function DianguanjiaSettings({
   onOpenSyncSettings: () => void;
 }) {
   const t = useTranslation().dianguanjia;
-  const { snapshot, settings, reconnect, setNotifyFilter } = useDianguanjia();
+  const { snapshot, reconnect } = useDianguanjia();
   const [copied, setCopied] = useState(false);
 
   const copyContract = () => {
@@ -128,21 +126,6 @@ export function DianguanjiaSettings({
           description={t.settings.collapsedHintDescription}
           checked={showInCollapsed}
           onChange={onShowInCollapsedChange}
-        />
-        <SettingsRow
-          title={t.settings.notifyFilterTitle}
-          description={t.settings.notifyFilterDescription}
-          control={
-            <SettingsChoice<DianguanjiaNotifyFilter>
-              ariaLabel={t.settings.notifyFilterTitle}
-              value={settings.notifyFilter}
-              options={[
-                { value: "all", label: t.settings.notifyAll },
-                { value: "important", label: t.settings.notifyImportant },
-              ]}
-              onChange={setNotifyFilter}
-            />
-          }
         />
       </SettingsGroup>
 

@@ -19,6 +19,7 @@ export function appearancePreviewMode(current: IslandSettings, next: IslandSetti
     const right = next[key];
     return Array.isArray(left) && Array.isArray(right) ? left.join() !== right.join() : left !== right;
   };
+  if (current.collapsedHidden.includes("dianguanjia") && !next.collapsedHidden.includes("dianguanjia")) return "dianguanjia";
   if (COLLAPSED_FIELDS.some(changed)) return "collapsed";
   if (EXPANDED_FIELDS.some(changed)) return "expanded";
   if (changed("tuckStyle") || changed("tuckEdgeHeight")) return "tucked";

@@ -190,9 +190,10 @@ if (query.has("shoulderSweep") || query.has("shapePerf")) {
 } else if (query.get("pageButtons") === "iconLabel") {
   await checkIslandTourPageButtons({ mount, click, settle, check, results, messages }).finally(restore);
 } else if (query.has("battery")) { await runBatteryTour(query, mount, click, results, restore);
-} else if (query.has("autoWidth") || query.has("musicWaveform")) {
+} else if (query.has("dianguanjia") || query.has("autoWidth") || query.has("musicWaveform")) {
   try {
-    if (query.has("musicWaveform")) await checkMusicWaveform({ mount, click, settle, check, setMedia: (value) => { media = value; } });
+    if (query.has("dianguanjia")) await (await import("./islandTourDianguanjia")).checkDianguanjia({ mount, click, settle, check });
+    else if (query.has("musicWaveform")) await checkMusicWaveform({ mount, click, settle, check, setMedia: (value) => { media = value; } });
     else await checkIslandAutoWidth({ mount, unmount: () => root.render(null), settle, check });
     results.textContent = `${messages.join("\n")}\n\n全部 ${messages.length} 项检查通过。`; results.dataset.result = "passed";
   }
