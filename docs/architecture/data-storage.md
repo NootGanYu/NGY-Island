@@ -22,18 +22,18 @@ Windows 下本分支的漫游数据位于 `%APPDATA%\com.ngyisland.shell.dev`，
 
 ## 店管家推送插件
 
-插件 `dianguanjia` 默认未安装。安装并启用后复用 `com.ngyisland.shell.dev.todo-sync` / `session` 统一邮箱凭据，不参与跨设备同步：
+插件 `dianguanjia` 默认未安装。启用后与小岛共用当前登录会话，推送数据留在本机。
 
 | 数据 | 位置 / 格式 | 负责模块 |
 |---|---|---|
-| 预览过滤偏好 | WebView `localStorage` `fly-island-dianguanjia-settings`：`{ notifyFilter: "all" \| "important" }` | `src/features/dianguanjia/storage.ts` |
+| 旧版预览过滤偏好（保留，已停止读写） | WebView `localStorage` `fly-island-dianguanjia-settings`：`{ notifyFilter: "all" \| "important" }` | `src/features/dianguanjia/storage.ts` |
 | 本机已读事件 ID | WebView `localStorage` `fly-island-dianguanjia-read-ids`：字符串数组，上限 500 条按旧清理 | `src/features/dianguanjia/storage.ts` |
 | 实时状态与事件缓存 | 仅驻留 Rust 与前端内存，停用或退出时清空 | `src-tauri/src/system/dianguanjia_push/` |
 | 服务端通道数据 | 服务端 SQLite 迁移 `003_dianguanjia.sql`：`dgj_channels`、`dgj_panels`、`dgj_events`（每通道最多 200 条或 7 天）、`dgj_stream_log` | `sync-server/src/dianguanjia/store.rs` |
 
 ## 跨设备同步插件
 
-插件 `sync` 默认未安装。启用并登录后，待办、项目、记账、AI 工具手动账号、插件开关及选定偏好使用各自原存储，云端文档增加 v2 插件数据。详见 [todo-sync.md](../todo-sync.md) 与 [contracts.md](contracts.md)。
+插件 `sync` 默认未安装。启用并登录后，待办、项目、记账、AI 工具额度记录、插件开关及选定偏好使用各自原存储，云端文档增加 v2 插件数据。详见 [todo-sync.md](../todo-sync.md) 与 [contracts.md](contracts.md)。
 
 | 数据 | 位置 / 格式 | 负责模块 |
 |---|---|---|
@@ -45,7 +45,8 @@ Windows 下本分支的漫游数据位于 `%APPDATA%\com.ngyisland.shell.dev`，
 | 未来日期文档 | `fly-island-todo-sync-future`：`{ "YYYY-MM-DD": { todos, dailyNote } }`；晚于本机今天的远端日期暂存于此，不进历史列表，跨天时与结转待办按 id 合并 | `useTodos.ts`、`applySnapshot.ts` |
 | 计划待办墓碑 | `fly-island-todo-sync-tombstones`：本机显式记录的计划待办 id 数组（到期迁移与删除），首次同步也写入 `removed.scheduled` | `useScheduledTodos.ts`、`features/todo-sync/storage.ts`、`snapshot.ts` |
 | 手动同步 / 登录态信号 | `fly-island-todo-sync-request`、`fly-island-todo-sync-session` 的 nonce 字符串；对应 DOM 事件 `fly-island-todo-sync-requested` / `fly-island-todo-sync-session-changed` | `features/todo-sync/storage.ts`、`SyncSettingsPage.tsx` |
-| 登录会话 | 系统凭据库（Windows 凭据管理器 / macOS Keychain），service `com.ngyisland.shell.dev.todo-sync`，account `session`，JSON `{ serverUrl, email, userId, token }`；密码与邀请码不落盘。Rust 在进程内复用会话，退出登录或会话失效时清除缓存。前端只拿到 `{ serverUrl, email, userId }` | `src-tauri/src/system/todo_cloud_sync/session.rs` |
+| 登录会话 | 系统凭据库 `com.ngyisland.shell.dev.todo-sync` 下存储 `{ serverUrl, email, userId, token }`。进程共享会话，退出登录或会话失效时清空。无法静默保存时仅保留在内存，前端可见 `{ serverUrl, email, userId, temporary?: true }`。密码、邀请码不落盘 | `system/todo_cloud_sync/session.rs` |
+| 本机登录条目标记 | 应用数据目录 `sync-session-slot` 缺失时兼容原账户名 `session`。旧条目不可用时，新登录可使用 `session-<32 位随机十六进制数>`。退出或保存失败时写 `signed-out`。标记损坏时停止恢复，不导出或同步 | `system/todo_cloud_sync/session_store.rs` |
 | 服务端数据 | 服务端 SQLite（`sync_docs` 每用户一行：revision、updated_at、data JSON；`users` 存 Argon2id 密码哈希；`sessions` 存令牌 SHA-256 与过期时间）；默认容器路径 `/data/ngy-sync.sqlite` | `sync-server/` |
 | 服务端备份 | `/data/backups/ngy-sync-YYYY-MM-DD.sqlite`（SQLite 在线备份，cron 保留 14 天） | `sync-server` 二进制 `backup` 子命令 + `sync-server/deploy/backup.sh` |
 
@@ -83,7 +84,7 @@ English: backups cover app storage and explicitly selected user-data files, impo
 | 歌词显示时的岛屿宽度 | `fly-island-settings.collapsedLyricsWidth`，缩放前的逻辑像素，缺省 `null` 使用原有自适应规则，沿用跨窗口同步 | `features/appearance/normalizeLayoutSettings.ts`、`features/appearance/storage.ts` |
 | 托盘图标可见性 | 同一 localStorage：`fly-island-tray-visible`，默认显示；主窗口启动时同步到 Rust，托盘菜单隐藏时由事件回写 | `windows/settings/storage.ts`、`windows/island/useTrayIntegration.ts`；原生 `tray.rs` |
 | 岛屿字体、字号、刘海基准尺寸、额度环筛选 | `fly-island-settings`。字体模式为 `fontFamily`，本机字体名称为 `localFontFamily`。其他字段见 [对外契约](contracts.md) | `features/appearance/` |
-| AI 工具手动账号登记 | `fly-island-agent-manual-quota-resets`。按工具保存别名、7 天额度重置时间和可选备注。开启插件同步后在桌面设备间合并，删除 ID 存于同步基线和云端文档。不记录登录凭据，不随配置导入导出 | `features/agent-status/storage.ts`、`features/sync/storage.ts` |
+| AI 工具账号与重置时间 | `fly-island-agent-manual-quota-resets`。按工具保存账号 ID、别名、7 天额度重置时间和可选备注。Antigravity 自动记录用邮箱摘要标识账号，默认别名取 @ 前的名称。手动删除后用本机 `fly-island-antigravity-dismissed-accounts` 阻止后台重新添加。开启插件同步后在桌面设备间合并，删除 ID 存于同步基线和云端文档。不记录登录凭据，不随配置导入导出 | `features/agent-status/storage.ts`、`features/sync/storage.ts` |
 | 笔记本电池读数样式 | `fly-island-settings.batteryReadoutStyle`，缺省为经典反色。沿用跨窗口同步，不新增文件或存储 key | `features/battery/preferences.ts`、`features/appearance/storage.ts` |
 | 笔记本电池满电时隐藏 | `fly-island-settings.batteryHideWhenFull`，缺省为开启，沿用跨窗口同步 | `features/battery/preferences.ts`、`features/appearance/storage.ts` |
 | WorkBuddy 官网登录与余额 | `%LOCALAPPDATA%/com.flyisland.app/workbuddy-web/WebView2` 保存独立浏览器配置。同级 `connected` 文件记录已成功连接。积分汇总缓存在内存，有效结果缓存 5 分钟。额度读取成功后，把独立配置里的 WorkBuddy 域 Cookie 备份到 Windows 凭据管理器（`com.flyisland.app.workbuddy-web`），保留过期时间和 Cookie 属性。`cookies-active` 指向 `cookies-0`…`cookies-7` 或 `cookies-alt-0`…`cookies-alt-7` 的完整一组，旧版没有索引时读取 `cookies-0`…`cookies-7`。启动时补回缺失的可用 Cookie；独立配置的窗口只在需要读取时打开、读完即关（2026-12-04 起），每次重新打开都按启动时的方式补回。官方登录凭据单独使用 `oauth-login-active` 索引和 `oauth-login-0`…`oauth-login-7` / `oauth-login-alt-0`…`oauth-login-alt-7` 两组分片（每片最多 2400 字节），完整写入后切换索引；兼容旧单条 `oauth-login`，成功保存后清理旧条目。断开时清除浏览数据、凭据管理器副本和连接标记 | `agent_status/workbuddy_connection.rs`、`agent_status/workbuddy_cookie_vault.rs`、`agent_status/workbuddy_usage.rs` |

@@ -68,7 +68,7 @@ export function ManualQuotaIslandPanel({ source, all, onAllChange, onClose, onHe
     >
       <div className="manual-quota-island__head">
         <h3 className="manual-quota-island__title" id={titleId}>
-          {`${t.settings.agent.quotaRings.sources[source]} · ${text.title}`}
+          {`${t.settings.agent.quotaRings.sources[source]} · ${source === "antigravity" ? text.antigravity.title : text.title}`}
         </h3>
         <div className="manual-quota-island__actions">
           {draft ? <>

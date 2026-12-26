@@ -53,12 +53,15 @@ function mockStorage(initial, failOnce) {
 
 test("manual AI quota records stay on this device across both export and restore", () => {
   const key = "fly-island-agent-manual-quota-resets";
-  const data = mockStorage({ [key]: "here" });
+  const dismissed = "fly-island-antigravity-dismissed-accounts";
+  const data = mockStorage({ [key]: "here", [dismissed]: "local" });
   assert.deepEqual(collectConfigStorage(true), {});
-  applyConfigStorage({ [key]: "elsewhere" });
+  applyConfigStorage({ [key]: "elsewhere", [dismissed]: "foreign" });
   assert.equal(data.get(key), "here");
+  assert.equal(data.get(dismissed), "local");
   applyConfigStorage({});
   assert.equal(data.get(key), "here");
+  assert.equal(data.get(dismissed), "local");
 });
 
 test("restore replaces raw values, clears missing app keys and preserves this device", () => {

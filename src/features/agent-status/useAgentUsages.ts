@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { SessionFilter } from "./sessionList";
 import { dshProblem, getAgentUsage, getAntigravityUsage, getCodexUsage, getDshUsage, getKimiUsage, getRelayUsage, getZcodeUsage, onRelayUsageChanged, onZcodeUsageChanged } from "./api";
 import { EMPTY_ANTIGRAVITY_USAGE, EMPTY_USAGES, withoutPastWindows, type AgentUsages } from "./usage";
+import { useAntigravityReset } from "./useAntigravityReset";
 import { usePlugins } from "../plugins";
 
 function hasAnyUsage(u: AgentUsages): boolean {
@@ -29,6 +30,7 @@ export function useAgentUsages(enabled: boolean, show: SessionFilter = ALL_SOURC
   const showZcode = show.zcode === true;
   const showAntigravity = show.antigravity === true;
   const showRelay = show.relay === true;
+  useAntigravityReset(enabled && showAntigravity);
 
   const anyShown = showClaude || showCodex || showDsh || showKimi || showZcode || showAntigravity || showRelay;
 

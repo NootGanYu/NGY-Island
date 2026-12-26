@@ -24,10 +24,11 @@ macOS 双端适配（2026-12-16）：新增 `get_platform_capabilities()`，返�
   - `dianguanjia_reconnect()` → 立即重连并按 `since=cursor` 补拉或 `reset` 重拉
   - `dianguanjia_open_url({ url })` → 严格校验无内嵌凭据的 `https://` 链接后调用系统浏览器打开
 - **Tauri 事件**：`dianguanjia-state-changed`（载荷携带 `enabled`、`status`、`email`、`serverUrl`、`cursor`、`panel`、`events`、`isLive`、`liveEvent?`，不含令牌）。
+- **账号恢复**时若无法静默读取会话，返回 `signed_out` 和 `errorCode: "dianguanjia:credential_access"`，暂停订阅并提示在「跨设备同步」登录小岛。登录或恢复会话后，已启用的店管家清空旧账号面板和提醒，用同一会话自动连接。关闭待办同步不影响订阅。
 - **本机 `localStorage` key**（不参与跨设备同步）：
-  - `fly-island-dianguanjia-settings`：`{ notifyFilter: "all" | "important" }`（缺省 `"all"`）
+  - `fly-island-dianguanjia-settings`：`{ notifyFilter: "all" | "important" }`（旧版预览偏好，保留原值。新版通过 `collapsedHidden` 控制报警显示）
   - `fly-island-dianguanjia-read-ids`：本机已读 `eventId` 数组（上限 500，按旧淘汰）
-- **布局与页签契约**：`collapsedLayout` / `collapsedHidden` 新增槽位 `dianguanjia`；`pageOrder` / `pageDrawer` 新增原生页签 `dianguanjia`（顶栏带未读红点，严禁写入「消息」页 `qq` 的未读或来源列表）。
+- **布局与页签契约**：`collapsedLayout` / `collapsedHidden` 保留槽位 `dianguanjia`。隐藏时关闭折叠岛报警，普通快照的 `collapsedText` 仅保留协议兼容性。收到实时 `warning` 或 `critical` 时显示未读报警数 1 秒。`pageOrder` / `pageDrawer` 新增原生页签 `dianguanjia`（顶栏带未读红点，严禁写入「消息」页 `qq` 的未读或来源列表）。
 - **服务端 HTTP / SSE 契约**（`sync-server/src/dianguanjia/`）：
   - 内网推送（Bearer `<NGY_SYNC_DGJ_PUSH_TOKEN>`，Nginx 对 `/ngy-sync/internal/` 返回 `403`）：`POST /internal/dianguanjia/v1/events`（32 KiB，幂等 `201 accepted` / `200 duplicate`）、`POST /internal/dianguanjia/v1/events/resolve`、`PUT /internal/dianguanjia/v1/panel`（64 KiB，全量替换）。
   - 公网订阅（Bearer 统一邮箱会话令牌，受 `NGY_SYNC_DGJ_ALLOWED_EMAILS` fail-closed 白名单限制）：`GET /api/v1/dianguanjia/snapshot`、`GET /api/v1/dianguanjia/stream?since=<cursor>`（`ready`/`panel`/`event`/`resolve`/25s `heartbeat`/`reset`，全响应 `Cache-Control: no-store`）。
@@ -39,8 +40,8 @@ macOS 双端适配（2026-12-16）：新增 `get_platform_capabilities()`，返�
 Tauri 命令（Rust `system/todo_cloud_sync/`，前端 `features/todo-sync/api.ts`）：
 
 - `sync_clipboard_enabled({ enabled? })` → `boolean`，只读写剪贴板开关。同步请求附带 `accountKey` 时由原生端核对服务器和用户 ID。
-- `todo_sync_status({ interactive?: boolean })` → `{ serverUrl, email, userId } | null`。默认静默，只有用户主动读取已保存的账号或恢复同步时才传 `true`。读取失败返回 `todo-sync:credential_access`，本次运行中暂停自动重试。
-- `todo_sync_register({ serverUrl, email, password, inviteCode })` / `todo_sync_login({ serverUrl, email, password })` → 上述会话信息；只在系统凭据库 service `com.ngyisland.shell.dev.todo-sync`、账户 `session` 保存 `{ serverUrl, email, userId, token }`，密码与邀请码不落盘。
+- `todo_sync_status({ interactive?: boolean, cachedOnly?: boolean })` → `{ serverUrl, email, userId, temporary?: true } | null`。`cachedOnly` 只查进程缓存。`interactive` 允许用户主动重试一次静默读取。失败返回 `todo-sync:credential_access`，进程内停止自动重试。
+- `todo_sync_register({ serverUrl, email, password, inviteCode })` / `todo_sync_login({ serverUrl, email, password })` → 上述会话信息。服务端验证通过即生效，静默保存失败时返回 `temporary: true`。密码与邀请码不落盘，令牌只交给原生端。
 - `todo_sync_mobile_access({ accountKey })` 返回服务开关、账号资格、授权状态、受限原因、活动会话数与时区。按 `eligible` 判断当前账号是否可以登录小程序。
 - `todo_sync_mobile_revoke_access({ accountKey })` 撤销该账号的手机授权，使现有小程序会话立即失效。
 - 桌面写入附带 `X-Sync-Capabilities: field-conflict-v1`。授权管理在 `/api/v1/mobile/` 下。小程序用 `POST /api/mobile/v1/session` 提交与桌面相同的邮箱和密码登录并获取受限会话（不经过桌面二次验证码），按范围读取，并向 `POST /api/mobile/v1/operations` 提交带 `operationId` 的单项变更。
@@ -171,7 +172,8 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 | `fly-island-wechat-hide-minimized-taskbar`（字符串 `"true"` 开启，缺失或其他值关闭） | `features/messages/wechat/storage.ts` |
 | `fly-island-translation-settings` 的 `direction` 字段和 `translate_text` 命令参数接受 `原文语言/目标语言`（如 `fr/ja`、`auto/zh-TW`），并保留旧 `auto` 与固定方向值 | `features/translation/storage.ts` |
 | 截图新增 `translate_text_batch({ texts, direction, provider, baseUrl, model })`：接受最多 32 段，返回与 `texts` 同序的译文；无法可靠对齐时返回 `null`，由前端限流回退。原 `translate_text` 不变 | `features/translation/api.ts` |
-| `fly-island-agent-manual-quota-resets`（按工具 ID 映射到 `[{ id, alias, resetsAt, note? }]`。仅限 `claudeCode`、`codex`、`dsh`、`workbuddy`、`kimiCode`、`zcode`、`antigravity`，每工具最多 20 条。工具内 ID 唯一，别名去首尾空白后为 1–40 字符，备注最多 80 字符，7 天额度重置时间为 Unix 毫秒。跨窗口通过 storage 事件同步。开启插件同步后，桌面 v2 可选字段 `plugins.preferences.manualQuotaResets.records` 沿用此格式，`removed` 按工具 ID 保存已删除的记录 ID 数组。手动记录不参与自动额度、提醒或配置迁移） | `features/agent-status/storage.ts`、`features/sync/data/index.ts` |
+| `fly-island-agent-manual-quota-resets`（按工具 ID 映射到 `[{ id, alias, resetsAt, note? }]`。仅限 `claudeCode`、`codex`、`dsh`、`workbuddy`、`kimiCode`、`zcode`、`antigravity`，每工具最多 20 条。工具内 ID 唯一，别名去首尾空白后为 1–40 字符，备注最多 80 字符，7 天额度重置时间为 Unix 毫秒。跨窗口通过 storage 事件同步。开启插件同步后，桌面 v2 可选字段 `plugins.preferences.manualQuotaResets.records` 沿用此格式，`removed` 按工具 ID 保存已删除的记录 ID 数组。Antigravity 自动记录的 ID 为 `agy:` 加小写邮箱的 SHA-256 十六进制摘要。同步删除后主动重读可追加 `:序号` 避开旧删除标记。账号记录不参与额度环百分比计算、提醒或配置迁移） | `features/agent-status/storage.ts`、`features/sync/data/index.ts` |
+| `fly-island-antigravity-dismissed-accounts`（本机已删除的自动账号 ID 数组，防止再次自动添加。不随配置迁移或单独同步） | `features/agent-status/storage.ts` |
 | `fly-island-agent-approval`（`{ onIsland, whenInFront }`：Agent 的权限请求在岛上审批，默认关；`whenInFront` 为会话窗口在前台时也弹卡片，2026-11-09 起不再是设置项，读取时总按默认（关）；开着时岛屿让审批端点挂起请求） | `features/agent-status/approvals/storage.ts` |
 | `fly-island-agent-hidden-sessions`（`{ "<provider>:<sessionId>": updatedAt }`：在 Agent 页手动移除的会话，只隐藏不删记录；值是移除时那一轮的开始时间（以前存的是最后写入时间），开始新一轮才自动回来，最多 200 条） | `features/agent-status/hiddenSessions.ts` |
 | `fly-island-agent-seen-turns`（`{ "<provider>:<sessionId>": 轮次 }`：在 Agent 页看过的会话，轮次是这一轮的开始时间，卡在半路时是最后写入时间；重启岛屿后看过的不再提醒，最多 300 条） | `features/agent-status/unseen.ts` |
@@ -309,6 +311,7 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 - Agent 页显示方式（2026-11-07 起）：设置项 `agentSessionView`（`list` / `cards` / `compact`，默认 `list`）、`agentArchiveMotion`（`slide` / `dissolve`，默认 `slide`）、`agentCardEffects`（`off` / `sparkle` / `gradient`，默认 `off`）；`AgentSessionSummary.contextTokens`（最近一次模型调用的上下文 tokens，Claude Code 取 usage 的输入、缓存读写与输出之和，Codex 取 `token_count` 的 `last_token_usage.total_tokens`；不知道时为 null）。
 - 回复状态标记（2026-11-08 起换位置）：写在 Claude 配置目录（`CLAUDE_CONFIG_DIR`，默认 `~/.claude`）下的 `rules/fly-island-reply-marker.md`，块标记 `<!-- fly-island: reply marker v2 -->`；关掉时只删除含这个标记的文件。v1 写在 `CLAUDE.md` 里的块在打开或关掉时移除，`CLAUDE.md` 的其他内容不动；软链文件一律不写。
 - Agent 页排列（2026-11-08 起）：设置项 `agentSessionSort`（`status` / `recent` / `firstSeen`，当前缺省 `recent`，已保存有效值保留）、`agentSessionGroup`（`computer` / `project` / `none`，兼容缺省 `computer`，首启 `none`）；`agentHostDisplay` 固定兼容默认 `icon`，不再是独立设置。
+- `read_antigravity_reset({ force?: boolean })` 返回 `{ id, alias, resetsAt, cached } | null`。时间为 Gemini 每周重置的 Unix 毫秒数。缓存值仅供识别和补齐本地缺失记录，不能覆盖已同步的时间。`force: true` 主动查询，允许重新添加已删除的当前账号。失败使用 `antigravity:` 前缀的错误码，前端按语言展示，不传递 CLI 原文、完整邮箱或凭据。
 - Antigravity 会话与额度（插件市场可选安装，作者 lilipeng0615-cyber）：`list_agent_sessions` 的 `native` 接受 `"antigravity"`，返回的 `provider` 为 `antigravity`；会话摘要来自 `~/.gemini/antigravity`、`antigravity-cli`、`antigravity-ide` 的 `conversation_summaries.db`（主库和 `-wal` 复制到系统临时目录下本进程新建的 `fly-island-sqlite-*` 文件夹后读副本、读完即删，原文件不加锁、不写入、目录里不建 sidecar；大小和修改时间未变时不重读；2026-11-26 前用 `immutable=1`，看不到 WAL 中的新写入），`brain/<id>/.system_generated/logs/transcript.jsonl` 只读末尾 256 KB。新增只读命令 `get_antigravity_usage()`：只连 `127.0.0.1`，端口须由 Antigravity 语言服务器进程监听，禁用代理和重定向，3 秒超时，失败返回 `null`；返回 `AgentUsage`，`source` 为 `"antigravity"`，当前优先读取真实 5 小时/每周窗口（`fiveHour`/`sevenDay`），缺失为 null；旧模型数据保留在 `models`，不冒充双窗口。`fly-island-native-plugins` 取值新增 `antigravity`；`fly-island-settings` 兼容新增 `agentShowAntigravity`（缺失时为 true，仅在装了插件时生效），`agentQuotaSources` 可选 `antigravity`。未安装或开关关闭时不读文件、不发请求。
 
 - 待办设置（2026-11-12）：现有 `fly-island-settings` 对象增加 `todoTimerEnabled`（boolean，默认 false，仅接受 boolean）、`todoReorderVersion`（固定 1）；`enableTodoReorder` 默认 true。缺少版本标记的旧数据一律开启拖拽，有 `todoReorderVersion: 1` 时才尊重布尔值。没有新增 key 或修改待办数据格式；关闭计时器删除本轮 `fly-island-todo-timer`，保留进行中 ID 和各项时长。

@@ -2,6 +2,7 @@
 
 pub(crate) mod approval_hotkeys;
 mod antigravity;
+pub(crate) mod antigravity_account;
 pub(crate) mod antigravity_quota;
 mod antigravity_quota_cache;
 mod antigravity_quota_windows;
@@ -626,6 +627,7 @@ macro_rules! tauri_commands {
             crate::agent_status::relay_accounts::delete_relay_account,
             crate::agent_status::zcode_usage::get_zcode_usage,
             crate::agent_status::antigravity_quota::get_antigravity_usage,
+            crate::agent_status::antigravity_account::read_antigravity_reset,
             crate::agent_status::zcode_api_key::get_zcode_api_key_settings,
             crate::agent_status::zcode_api_key::save_zcode_api_key_settings,
             crate::agent_status::zcode_api_key::clear_zcode_api_key,

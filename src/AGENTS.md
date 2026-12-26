@@ -26,7 +26,7 @@ src/
 │   ├── file-shelf/          # 文件中转：拖到岛上的文件（只存路径）、拖出、复制、打开
 │   ├── battery/             # 笔记本电池：只读状态、续航、功率与容量
 │   ├── messages/            # 消息导航与预览；mail/、qq-notifications/、wechat/、telegram/ 等子目录
-│   ├── agent-status/        # AI 代理状态，index.ts 公开手动额度记录的校验与存储接口，sounds/ 为 Agent 音效（内置音效播放、设置 → 声音页、导入音效包）
+│   ├── agent-status/        # AI 代理状态，index.ts 公开额度记录的校验与存储接口，useAntigravityReset.ts 读取当前 agy 账号的周重置时间，sounds/ 为 Agent 音效（内置音效播放、设置 → 声音页、导入音效包）
 │   ├── appearance/          # 外观设置、布局编辑器、预设；岛屿设置（fly-island-settings）的范围在 settingsLimits.ts、首次启动值在 settingsDefaults.ts、读取按领域在 normalizeLayout / Agent / BehaviorSettings.ts，新设置加在这几个文件里，settings.ts 只做入口
 │   ├── translation/         # 快捷翻译：服务与模型设置、凭据、快捷键的类型化封装，请求与自动翻译 hook，岛内翻译页
 │   ├── screenshot/          # 截图 IPC、独立插件偏好、能力查询、标注算法、选区几何与取色、显示器坐标换算与普通/长截图共用的批量翻译队列

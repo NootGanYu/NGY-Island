@@ -9,7 +9,7 @@
 | 基础模块与内置插件 | 同步已开启、已安装但关闭、未安装三种状态。同步插件自身由本机控制，不支持的功能保持云端原值，下架的插件不会在新设备自动安装。 |
 | 待办 | 今日待办、每日笔记、计划待办和归档历史。 |
 | 项目与记账 | 项目、事项、状态、备注、账目、收支分类与折叠显示开关。当前选中项目、各项目筛选和导入标记留在本机。 |
-| AI 工具手动账号 | 同一账号的桌面设备同步手动登记的账号别名、7 天额度重置时间和备注。已有记录会自动合并，新增、编辑、延长 7 天和删除都会同步。各设备按本地时区显示同一时刻。自动查询的额度、登录状态和额度环筛选仍留在本机。 |
+| AI 工具账号 | 登录同一小岛账号的桌面设备同步手动记录和 Antigravity 自动记录。同步内容包括账号 ID、别名、7 天额度重置时间、备注和删除标记。各设备按本地时区显示同一时刻。两个设备同时更新同一自动账号的重置时间时保留较晚的时间。剩余百分比、当前登录状态和额度环筛选留在本机。 |
 | 跨设备偏好 | 通过 `features/sync/preferences.ts` 列出的字段同步，包括天气城市、上下班时间和薪资、金价提醒、翻译方向、部分消息、截图与显示选项。 |
 | 独立安装的插件包 | 同一市场插件在本机已安装且受支持时，恢复开关及清单定义的布尔、数字和选项配置。不会下载或启动未安装的程序，不传开发插件、自由文本或秘密字段。 |
 
@@ -20,12 +20,12 @@
 - 多账号：邮箱 + 密码注册/登录；注册需要服务端环境变量 `NGY_SYNC_REGISTRATION_CODE` 提供的邀请码，未配置时服务端关闭注册。
 - 密码使用 Argon2id（生产参数 m=19 MiB、t=2、p=1）哈希后存入服务端 SQLite；服务端不保存明文密码。
 - 登录成功后服务端返回 32 字节随机 Bearer token，只在数据库保存 SHA-256；令牌默认 180 天过期，退出登录会删除会话。
-- 客户端只把 session JSON（服务器地址、邮箱、用户 ID、令牌）保存在系统凭据库：服务 `com.ngyisland.shell.dev.todo-sync`，账户 `session`。密码与邀请码不落盘。
-- 同步关闭时，应用启动和打开设置都不会主动读取同步凭据。要找回之前登录的账号，点击「读取账号」，确认后自行开启同步。
-- 同步开启时，macOS 在后台静默读取一次钥匙串。若需要授权，同步暂停，打开「设置 → 跨设备同步」并点击「授权并恢复」即可请求系统授权。拒绝后本次运行不会自动重试。
-- 主窗口和设置窗口共用 Rust 进程内的会话，轮询和推送会复用它。退出登录、会话失效或应用退出时清除缓存。
-- 内置原生插件「店管家」（`dianguanjia`，见 [docs/dianguanjia-push.md](dianguanjia-push.md)）同样复用该系统凭据会话与 `serverUrl` 作为统一邮箱身份订阅 SSE 推送，与跨设备同步的待办/笔记开关完全解耦。
-- 退出登录会停止同步、删除系统凭据库会话、清理本机同步 baseline/pending，并关闭同步开关。注销时先删除本地会话、再在后台尽力通知服务端，离线也能立即退出；关闭开关或切换账号会取消在途同步且不写入结果。
+- 在「设置 → 跨设备同步」登录一次小岛，主窗口、设置窗口和已启用的[店管家](dianguanjia-push.md)共享服务端验证的会话。登录后的轮询、推送和重连使用内存缓存。
+- 同步关闭时打开设置只查询当前进程的登录状态。没有已登录账号时可点击「读取账号」静默恢复。店管家可独立恢复和使用账号，关闭待办和笔记同步不影响订阅。
+- 需要登录时，客户端尝试一次静默恢复。旧条目无法读取时停止自动重试，直接显示登录表单。重新登录后可以另存新条目。系统无法静默保存时，本次登录仍然有效，下次启动需要重新登录。
+- 登录会话只持久化到系统凭据库。密码和邀请码不落盘。条目标记和旧版兼容规则见[数据存放位置](architecture/data-storage.md)。
+- 切换账号时店管家清空旧面板和提醒。旧请求返回的 401 只使该请求对应的当前会话失效。
+- 退出登录先清空本机会话，标记已退出并尝试静默删除当前凭据，再在后台通知服务端。同步开关关闭，本机同步 baseline/pending 清空，关闭开关或切换账号会取消在途同步。
 
 ## 同步模型
 
@@ -35,7 +35,7 @@
 - `plugins.preferences.manualQuotaResets` 是可选字段。`records` 按工具和记录 ID 合并，`removed` 按工具保存已删除的 ID。旧文档缺少该字段时保留已有记录，明确删除优先于并发编辑。同一记录的不同字段可独立合并，同时修改同一字段时先采用云端值，可在同步设置里改选本机值。单个工具合并后超过 20 条会暂停本次同步，清理多余记录后可重试。手机和小程序不读取这些记录。
 - `plugins.projects`、`items`、`bookkeeping.records` 按 ID 合并。项目和事项同时修改时按更新时间取较新记录，账目同时修改时优先保留本地修改。分类按名称合并。删除优先，删除项目也删除其下事项，`plugins.removed` 保存三类记录的删除 ID。
 - 从项目备份恢复时，已在本机同步基线中标记删除的项目或事项会获分配新 ID，项目引用和选中项随之更新。
-- 应用前重新检查本地数据，在项目、记账与 AI 手动账号共用的写锁内保存。写入失败不推进基线，下轮重取并合并。旧的 pending 日志只覆盖待办部分。不同平台均保留本机不支持的云端开关和配置。
+- 应用前重新检查本地数据，在项目、记账与 AI 工具账号共用的写锁内保存。写入失败不推进基线，下轮重取并合并。旧的 pending 日志只覆盖待办部分。不同平台均保留本机不支持的云端开关和配置。
 
 
 ```json
@@ -77,7 +77,7 @@
 | `fly-island-todo-sync-tombstones` | 本机显式记录的计划待办墓碑 id 数组（到期迁移与删除） |
 | `fly-island-todo-sync-request` | 设置窗口写入的立即同步请求 nonce（事件 `fly-island-todo-sync-requested`） |
 | `fly-island-todo-sync-session` | 登录态变化信号 nonce（事件 `fly-island-todo-sync-session-changed`） |
-| 系统凭据 `com.ngyisland.shell.dev.todo-sync` / `session` | 登录会话 JSON，仅 Rust 侧读取；前端只拿 `{ serverUrl, email, userId }` |
+| 系统凭据 `com.ngyisland.shell.dev.todo-sync` | 登录会话 JSON，仅 Rust 侧读取。本机 `sync-session-slot` 仅记录条目名称或退出标记 |
 
 配额写失败会返回 `todo-sync:storage` 并停止应用/保存，不会静默丢数据：远端应用失败时保留 pending 恢复日志且不推进 baseline，下次同步先重放。
 
@@ -86,8 +86,8 @@
 前端封装在 `src/features/todo-sync/api.ts`，Rust 实现在 `src-tauri/src/system/todo_cloud_sync/`：
 
 - `sync_clipboard_enabled({ enabled? })` 只读取或调整剪贴板记录开关，不返回历史条目。拉取和提交携带 `accountKey`，原生端核对当前会话，防止切换账号时把请求发到另一个账号。
-- `todo_sync_status({ interactive?: boolean })`（默认静默） → `{ serverUrl, email, userId } | null`
-- `todo_sync_register({ serverUrl, email, password, inviteCode })` / `todo_sync_login({ serverUrl, email, password })` → 会话信息并保存到系统凭据库
+- `todo_sync_status({ interactive?: boolean, cachedOnly?: boolean })` → `{ serverUrl, email, userId, temporary?: true } | null`，只查缓存时传 `cachedOnly: true`，主动重试也保持静默
+- `todo_sync_register({ serverUrl, email, password, inviteCode })` / `todo_sync_login({ serverUrl, email, password })` → 会话信息，无法保存时带有 `temporary: true`
 - `todo_sync_logout()` → 尽力调用服务端登出并删除本地会话
 - `todo_sync_fetch({ sinceRevision, accountKey? })` → `{ changed, revision, updatedAt, data? }`（304 映射为 `changed: false`）
 - `todo_sync_push({ baseRevision, data, accountKey? })` → `{ status: "saved", revision, updatedAt } | { status: "conflict", revision, updatedAt, data }`

@@ -98,6 +98,7 @@ mockIPC((command, payload) => {
     case "set_media_shortcuts": mediaShortcutCalls.push({ enabled: Boolean(args.enabled), shortcuts: args.shortcuts as MusicShortcuts }); return null;
     case "set_launch_at_startup": return null;
     case "get_default_todo_save_directory": return "";
+    case "read_antigravity_reset": return null;
     case "todo_sync_status": return todoSyncSession;
     case "todo_sync_mobile_access": return {
       serverEnabled: true, eligible: true, enabled: true, blockReason: null, activeSessions: 1, timezone: "Asia/Shanghai",

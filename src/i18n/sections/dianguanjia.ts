@@ -10,6 +10,7 @@ export type DianguanjiaText = {
     reconnecting: string;
     expired: string;
     signedOut: string;
+    credentialRequired: string;
     forbidden: string;
     disabledOnServer: string;
     disabled: string;
@@ -21,6 +22,7 @@ export type DianguanjiaText = {
     loadingTitle: string;
     signedOutTitle: string;
     signedOutHint: string;
+    credentialHint: string;
     goSignIn: string;
     forbiddenTitle: string;
     forbiddenHint: string;
@@ -53,14 +55,9 @@ export type DianguanjiaText = {
     };
   };
   preview: {
-    sourceTag: string;
-    openReminder: (title: string) => string;
-    openExternal: string;
-    dismiss: string;
-  };
-  collapsed: {
-    label: (text: string) => string;
     sample: string;
+    alertCount: (count: number) => string;
+    openReminder: (count: number) => string;
   };
   settings: {
     title: string;
@@ -74,10 +71,6 @@ export type DianguanjiaText = {
     displayGroup: string;
     collapsedHintTitle: string;
     collapsedHintDescription: string;
-    notifyFilterTitle: string;
-    notifyFilterDescription: string;
-    notifyAll: string;
-    notifyImportant: string;
     contractGroup: string;
     contractHint: string;
     copyContract: string;
@@ -97,6 +90,7 @@ export const zhCN: DianguanjiaText = {
     reconnecting: "重连中…",
     expired: "数据已过期",
     signedOut: "未登录",
+    credentialRequired: "请重新登录",
     forbidden: "未授权通道",
     disabledOnServer: "服务端未启用",
     disabled: "已停用",
@@ -108,6 +102,7 @@ export const zhCN: DianguanjiaText = {
     loadingTitle: "正在连接店管家通道…",
     signedOutTitle: "请先登录统一邮箱账号",
     signedOutHint: "店管家复用跨设备同步账号身份，无需开启待办或笔记同步开关。",
+    credentialHint: "请在「跨设备同步」登录小岛，店管家会自动连接。",
     goSignIn: "前往账号登录",
     forbiddenTitle: "当前邮箱尚未加入通道白名单",
     forbiddenHint: "请检查服务端 NGY_SYNC_DGJ_ALLOWED_EMAILS 配置后重试。",
@@ -140,31 +135,22 @@ export const zhCN: DianguanjiaText = {
     },
   },
   preview: {
-    sourceTag: "店管家",
-    openReminder: (title) => `店管家提醒：${title}，点击查看详情`,
-    openExternal: "打开安全外链",
-    dismiss: "关闭预览",
-  },
-  collapsed: {
-    label: (text) => `店管家：${text}`,
-    sample: "3 店异常",
+    sample: "示例 3 条",
+    alertCount: (count) => `${count} 条报警`,
+    openReminder: (count) => `店管家有 ${count} 条未读报警，点击查看提醒`,
   },
   settings: {
     title: "店管家",
     accountGroup: "账号与通道",
     accountTitle: "统一邮箱账号",
     accountSignedOut: "尚未登录同步账号",
-    accountDescription: "与跨设备同步共用同一邮箱凭据，但完全独立于待办/笔记同步开关。",
+    accountDescription: "店管家共用小岛的登录状态。关闭待办和笔记同步后仍可接收推送。",
     openSyncSettings: "打开账号设置",
     connectionTitle: "实时订阅状态",
     reconnect: "重新连接",
     displayGroup: "展示与提醒",
-    collapsedHintTitle: "折叠岛短摘要位",
-    collapsedHintDescription: "当快照携带 collapsedText 时在折叠岛显示；可在「外观 → 岛上的排列」中拖动或隐藏。",
-    notifyFilterTitle: "折叠岛预览级别",
-    notifyFilterDescription: "仅对连接后实时到达的新提醒弹条，冷启动补拉的历史记录不会重复弹窗。",
-    notifyAll: "全部提醒",
-    notifyImportant: "仅预警与严重",
+    collapsedHintTitle: "收起时显示报警数",
+    collapsedHintDescription: "收到新预警或严重报警时，显示未读报警条数，1 秒后收回。点击可查看提醒。",
     contractGroup: "下游推送契约（只读）",
     contractHint: "店管家后端通过同机内网 127.0.0.1:18091 推送，公网仅暴露 HTTPS 订阅流。",
     copyContract: "复制示例",
@@ -184,6 +170,7 @@ export const en: DianguanjiaText = {
     reconnecting: "Reconnecting…",
     expired: "Data stale",
     signedOut: "Signed out",
+    credentialRequired: "Sign in again",
     forbidden: "Unauthorized",
     disabledOnServer: "Disabled on server",
     disabled: "Disabled",
@@ -195,6 +182,7 @@ export const en: DianguanjiaText = {
     loadingTitle: "Connecting to Dianguanjia stream…",
     signedOutTitle: "Sign in with your account first",
     signedOutHint: "Reuses your sync email session without enabling todo or note sync.",
+    credentialHint: "Sign in under Cross-device sync. Dianguanjia will connect automatically.",
     goSignIn: "Open account settings",
     forbiddenTitle: "Email not in channel allowlist",
     forbiddenHint: "Check NGY_SYNC_DGJ_ALLOWED_EMAILS on your sync server and retry.",
@@ -227,31 +215,22 @@ export const en: DianguanjiaText = {
     },
   },
   preview: {
-    sourceTag: "Dianguanjia",
-    openReminder: (title) => `Dianguanjia alert: ${title}. Click to view alerts.`,
-    openExternal: "Open HTTPS link",
-    dismiss: "Dismiss preview",
-  },
-  collapsed: {
-    label: (text) => `Dianguanjia: ${text}`,
-    sample: "3 alerts",
+    sample: "3 (demo)",
+    alertCount: (count) => `${count} ${count === 1 ? "alert" : "alerts"}`,
+    openReminder: (count) => `Open Dianguanjia alerts (${count} unread)`,
   },
   settings: {
     title: "Dianguanjia",
     accountGroup: "Account & channel",
     accountTitle: "Shared email account",
     accountSignedOut: "Not signed in",
-    accountDescription: "Shares your sync email session independently of the todo/note sync switch.",
+    accountDescription: "Dianguanjia shares your island sign-in. Notifications work even when todo and note sync is off.",
     openSyncSettings: "Account settings",
     connectionTitle: "Stream status",
     reconnect: "Reconnect",
     displayGroup: "Display & alerts",
-    collapsedHintTitle: "Collapsed bar summary",
-    collapsedHintDescription: "Shown when snapshot includes collapsedText. Reorder or hide it in Appearance → On the island.",
-    notifyFilterTitle: "Collapsed preview level",
-    notifyFilterDescription: "Only live arrivals trigger previews; historical catch-up on startup stays quiet.",
-    notifyAll: "All alerts",
-    notifyImportant: "Warning & critical",
+    collapsedHintTitle: "Show alerts on the collapsed island",
+    collapsedHintDescription: "New warnings and critical alerts show the unread alert count for one second. Click to view alerts.",
     contractGroup: "Push contract (read-only)",
     contractHint: "Downstream pushes over loopback 127.0.0.1:18091; desktop subscribes via HTTPS SSE.",
     copyContract: "Copy sample",
@@ -268,6 +247,7 @@ export const es: DianguanjiaText = {
     reconnecting: "Reconectando…",
     expired: "Datos vencidos",
     signedOut: "Sin sesión",
+    credentialRequired: "Vuelve a iniciar sesión",
     forbidden: "No autorizado",
     disabledOnServer: "Desactivado en servidor",
     disabled: "Desactivado",
@@ -279,6 +259,7 @@ export const es: DianguanjiaText = {
     loadingTitle: "Conectando con el canal de Dianguanjia…",
     signedOutTitle: "Inicia sesión con tu cuenta de correo",
     signedOutHint: "Reutiliza la sesión de correo sin activar la sincronización de tareas.",
+    credentialHint: "Inicia sesión en Sincronización entre dispositivos. Dianguanjia se conectará automáticamente.",
     goSignIn: "Abrir ajustes de cuenta",
     forbiddenTitle: "Correo fuera de la lista permitida",
     forbiddenHint: "Revisa NGY_SYNC_DGJ_ALLOWED_EMAILS en el servidor e inténtalo de nuevo.",
@@ -307,28 +288,22 @@ export const es: DianguanjiaText = {
     levels: { info: "Info", warning: "Aviso", critical: "Crítico" },
   },
   preview: {
-    sourceTag: "Dianguanjia",
-    openReminder: (title) => `Alerta de Dianguanjia: ${title}`,
-    openExternal: "Abrir enlace HTTPS",
-    dismiss: "Cerrar vista previa",
+    sample: "3 (demo)",
+    alertCount: (count) => `${count} ${count === 1 ? "alerta" : "alertas"}`,
+    openReminder: (count) => `Abrir alertas de Dianguanjia (${count} sin leer)`,
   },
-  collapsed: { label: (text) => `Dianguanjia: ${text}`, sample: "3 alertas" },
   settings: {
     title: "Dianguanjia",
     accountGroup: "Cuenta y canal",
     accountTitle: "Correo compartido",
     accountSignedOut: "Sesión no iniciada",
-    accountDescription: "Comparte la sesión de correo de sincronización sin activar el interruptor de tareas.",
+    accountDescription: "Dianguanjia usa la misma sesión de la isla. Las notificaciones funcionan aunque la sincronización de tareas y notas esté desactivada.",
     openSyncSettings: "Ajustes de cuenta",
     connectionTitle: "Estado del flujo",
     reconnect: "Reconectar",
     displayGroup: "Visualización y alertas",
-    collapsedHintTitle: "Resumen en barra contraída",
-    collapsedHintDescription: "Se muestra si el estado incluye collapsedText. Organízalo en Apariencia → En la isla.",
-    notifyFilterTitle: "Nivel de vista previa",
-    notifyFilterDescription: "Solo los eventos nuevos en vivo muestran aviso; el historial inicial no interrumpe.",
-    notifyAll: "Todas",
-    notifyImportant: "Solo avisos y críticos",
+    collapsedHintTitle: "Mostrar alertas en la isla contraída",
+    collapsedHintDescription: "Los avisos y las alertas críticas muestran el total de alertas sin leer durante un segundo. Haz clic para verlas.",
     contractGroup: "Contrato de envío (solo lectura)",
     contractHint: "El backend envía por 127.0.0.1:18091; el escritorio se suscribe por HTTPS SSE.",
     copyContract: "Copiar ejemplo",
@@ -345,6 +320,7 @@ export const ja: DianguanjiaText = {
     reconnecting: "再接続中…",
     expired: "データ期限切れ",
     signedOut: "未ログイン",
+    credentialRequired: "再ログインが必要です",
     forbidden: "権限なし",
     disabledOnServer: "サーバー側無効",
     disabled: "無効",
@@ -356,6 +332,7 @@ export const ja: DianguanjiaText = {
     loadingTitle: "店管家チャンネルへ接続中…",
     signedOutTitle: "共通メールアカウントでログインしてください",
     signedOutHint: "クロスデバイス同期のログイン状態を共有します（同期スイッチは不要）。",
+    credentialHint: "「クロスデバイス同期」でログインすると、店管家が自動で接続します。",
     goSignIn: "アカウント設定を開く",
     forbiddenTitle: "許可リストにないメールアドレスです",
     forbiddenHint: "サーバーの NGY_SYNC_DGJ_ALLOWED_EMAILS を確認して再試行してください。",
@@ -384,28 +361,22 @@ export const ja: DianguanjiaText = {
     levels: { info: "情報", warning: "警告", critical: "重大" },
   },
   preview: {
-    sourceTag: "店管家",
-    openReminder: (title) => `店管家通知: ${title}`,
-    openExternal: "HTTPS リンクを開く",
-    dismiss: "プレビューを閉じる",
+    sample: "表示例 3件",
+    alertCount: (count) => `警告 ${count} 件`,
+    openReminder: (count) => `店管家の未読の警告 ${count} 件を表示`,
   },
-  collapsed: { label: (text) => `店管家: ${text}`, sample: "3件異常" },
   settings: {
     title: "店管家",
     accountGroup: "アカウントとチャンネル",
     accountTitle: "共通メールアカウント",
     accountSignedOut: "未ログイン",
-    accountDescription: "同期アカウントの認証を共有しますが、タスク同期スイッチとは独立しています。",
+    accountDescription: "店管家はアイランドとログイン状態を共有します。タスクやメモの同期がオフでも通知を受け取れます。",
     openSyncSettings: "アカウント設定",
     connectionTitle: "SSE 接続状態",
     reconnect: "再接続",
     displayGroup: "表示と通知",
-    collapsedHintTitle: "折りたたみバーの要約",
-    collapsedHintDescription: "collapsedText がある場合に表示。「外観 → アイランド上の配置」で並び替え・非表示が可能です。",
-    notifyFilterTitle: "プレビュー通知レベル",
-    notifyFilterDescription: "接続後にリアルタイム受信した通知のみ表示し、起動時の履歴補完では通知しません。",
-    notifyAll: "すべて",
-    notifyImportant: "警告と重大のみ",
+    collapsedHintTitle: "折りたたみ時に警告数を表示",
+    collapsedHintDescription: "新しい警告または重大な通知を受信すると、未読の警告数を1秒間表示します。クリックすると通知を確認できます。",
     contractGroup: "プッシュ契約（読み取り専用）",
     contractHint: "同一ホストの 127.0.0.1:18091 へ送信し、デスクトップは HTTPS SSE で購読します。",
     copyContract: "サンプルをコピー",
@@ -422,6 +393,7 @@ export const ko: DianguanjiaText = {
     reconnecting: "재연결 중…",
     expired: "데이터 만료",
     signedOut: "로그인 필요",
+    credentialRequired: "다시 로그인하세요",
     forbidden: "권한 없음",
     disabledOnServer: "서버 비활성화",
     disabled: "비활성화",
@@ -433,6 +405,7 @@ export const ko: DianguanjiaText = {
     loadingTitle: "점관가 채널에 연결 중…",
     signedOutTitle: "공용 이메일 계정으로 로그인하세요",
     signedOutHint: "기기 간 동기화 계정을 공유하며 할 일 동기화 스위치는 켜지 않아도 됩니다.",
+    credentialHint: "기기 간 동기화에서 로그인하면 점관가가 자동으로 연결됩니다.",
     goSignIn: "계정 설정 열기",
     forbiddenTitle: "허용 목록에 없는 이메일입니다",
     forbiddenHint: "서버의 NGY_SYNC_DGJ_ALLOWED_EMAILS 설정을 확인한 뒤 다시 시도하세요.",
@@ -461,28 +434,22 @@ export const ko: DianguanjiaText = {
     levels: { info: "정보", warning: "주의", critical: "심각" },
   },
   preview: {
-    sourceTag: "점관가",
-    openReminder: (title) => `점관가 알림: ${title}`,
-    openExternal: "HTTPS 링크 열기",
-    dismiss: "미리보기 닫기",
+    sample: "예시 3건",
+    alertCount: (count) => `경보 ${count}건`,
+    openReminder: (count) => `점관가의 읽지 않은 경보 ${count}건 보기`,
   },
-  collapsed: { label: (text) => `점관가: ${text}`, sample: "3건 이상" },
   settings: {
     title: "점관가",
     accountGroup: "계정 및 채널",
     accountTitle: "공용 이메일 계정",
     accountSignedOut: "로그인되지 않음",
-    accountDescription: "동기화 계정의 로그인 상태를 공유하며 할 일/노트 동기화 스위치와 독립적입니다.",
+    accountDescription: "점관가는 아일랜드의 로그인 상태를 공유합니다. 할 일과 노트 동기화를 꺼도 알림을 받을 수 있습니다.",
     openSyncSettings: "계정 설정",
     connectionTitle: "실시간 연결 상태",
     reconnect: "다시 연결",
     displayGroup: "표시 및 알림",
-    collapsedHintTitle: "접힌 바 요약",
-    collapsedHintDescription: "collapsedText가 있을 때 표시됩니다. '외관 → 아일랜드 배치'에서 이동하거나 숨길 수 있습니다.",
-    notifyFilterTitle: "접힌 바 미리보기 수준",
-    notifyFilterDescription: "연결 후 실시간으로 도착한 알림만 미리보기로 표시하며 초기 기록은 중복 알림하지 않습니다.",
-    notifyAll: "모든 알림",
-    notifyImportant: "주의 및 심각만",
+    collapsedHintTitle: "접힌 섬에 경보 수 표시",
+    collapsedHintDescription: "새 경고나 심각한 알림을 받으면 읽지 않은 경보 수를 1초간 표시합니다. 클릭하면 알림을 볼 수 있습니다.",
     contractGroup: "푸시 계약 (읽기 전용)",
     contractHint: "동일 호스트 127.0.0.1:18091로 푸시하며 데스크톱은 HTTPS SSE로 구독합니다.",
     copyContract: "예시 복사",

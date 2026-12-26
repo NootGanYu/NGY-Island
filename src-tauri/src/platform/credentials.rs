@@ -44,7 +44,7 @@ mod macos {
 pub(crate) fn without_prompt<T>(
     service: &str,
     account: &str,
-    operation: fn(&keyring::Entry) -> keyring::Result<T>,
+    operation: impl FnOnce(&keyring::Entry) -> keyring::Result<T>,
 ) -> keyring::Result<T> {
     #[cfg(target_os = "macos")]
     let _access = macos::INTERACTION

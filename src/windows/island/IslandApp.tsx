@@ -89,7 +89,8 @@ export function IslandApp() {
   // Quiet while a full-screen app (usually a game) is in front, if game mode asks for it.
   const game = useGameMode(settings, { mode, isTucked, tuckSource: navigation.tuckSource, collapseIsland, tuckForGame: navigation.tuckForGame, revealIsland });
   const notices = useIslandNotices(settings, { mode, isTucked, quiet: game.quiet });
-  const dianguanjia = useIslandDianguanjia({ settings, mode, isTucked, quiet: game.quiet, openIslandPage });
+  const dianguanjia = useIslandDianguanjia({ settings, mode, isTucked, quiet: game.quiet, openIslandPage,
+    previewSample: navigation.previewMode === "dianguanjia" });
   useIdleUpdateInstall(mode === "collapsed", game.quiet);
   const { qqNotifications, wechatReminders, qqMail, telegram, preview: realPreview, hasMessagePreview, hasUnseenMessages, markMessagesSeen } = notices;
   // The output level shows only on the visible collapsed island (its waveform).
@@ -153,7 +154,8 @@ export function IslandApp() {
   useExternalStorageAlerts(features, game.quiet, mode, page, openIslandPage);
   const collapsed = mode === "collapsed" && !isTucked;
   const dgjAlert = !hasMessagePreview && !quotaAlert && !batteryAlert && !rainAlert ? dianguanjia.alert : null;
-  const hasAnyPreview = hasMessagePreview || Boolean(dgjAlert);
+  const liveAlert = dgjAlert?.count != null;
+  const hasAnyPreview = hasMessagePreview || liveAlert;
   const previewAllowed = !game.quiet && !hasAnyPreview && !quotaAlert && !batteryAlert && !rainAlert;
   const lyricsPreview = previewAllowed && navigation.previewMode === "lyrics" && settings.musicEnabled;
   const todoIconPreview = previewAllowed && navigation.previewMode === "todoIcon";
@@ -177,7 +179,7 @@ export function IslandApp() {
         activeIds: settings.todoEnabled ? activeTodoIds : [], timers: settings.todoEnabled ? timers : [],
         // The extra is the source icon and the spacing round the sender's dot, or the code's button.
         notice: collapsed && preview ? { text: collapsedMessageText(preview, t.messages), extraWidth: preview.otpCode ? 140 : 30 } : null,
-        alertText: quotaAlert ? quotaAlertText(quotaAlert, t.agent.quota) : batteryAlert ? t.deviceBattery.lowAlert(batteryAlert.name, batteryAlert.percent) : rainAlert ? rainAlertText(rainAlert, t.forecast, t.settings.plugins.clockWeather.conditions) : dgjAlert ? dianguanjiaAlertText(dgjAlert, t.dianguanjia.preview.sourceTag) : null },
+        alertText: quotaAlert ? quotaAlertText(quotaAlert, t.agent.quota) : batteryAlert ? t.deviceBattery.lowAlert(batteryAlert.name, batteryAlert.percent) : rainAlert ? rainAlertText(rainAlert, t.forecast, t.settings.plugins.clockWeather.conditions) : dgjAlert ? dianguanjiaAlertText(dgjAlert.count, t.dianguanjia) : null },
     );
   const collapsedCover = collapsedItem === "lyrics" ? cover : null;
   const notice = useMessageNotice(preview, settings, { mode, isTucked, quiet: game.quiet, collapsedIslandWidth: collapsedWidthTarget });
@@ -185,7 +187,7 @@ export function IslandApp() {
   const widthMotion = useCollapsedWidthMotion(notice.size?.width ?? collapsedWidthTarget, collapsed, liveWidth);
   const collapsedIslandWidth = widthMotion.width;
   const nativeHoverRef = useIslandTucking({
-    settings, navigation, hasMessagePreview: hasAnyPreview, onHoverEnter: markMessagesSeen,
+    settings, navigation, hasMessagePreview: hasAnyPreview, briefAlert: liveAlert, onHoverEnter: markMessagesSeen,
     activity: { agentVisualState, activeAgentSessionCount, collapsedItem, songPlaying: musicHoldsIsland, activeTodoId, timer, hasUnseenMessages },
     gameHolds: game.quiet || game.tuck, browserOnIslandMonitor: game.browserOnIslandMonitor,
   });
@@ -222,6 +224,7 @@ export function IslandApp() {
     agentSessionGroup: settings.agentSessionGroup,
     agentShowActivity: settings.agentShowActivity,
     agentListHeight,
+    agentQuotaPanelOpen: page === "agents" && pickerOpen,
     fontScale: settings.islandFontPercent / 100,
     agentUsageLines: settings.agentShowUsage ? usageLineCount(agentUsages) : 0,
     agentAlertRowHeight: agentCardHeight,
@@ -261,7 +264,7 @@ export function IslandApp() {
   const tuckedHover = useIslandHover({
     settings, navigation, quiet: game.quiet, browserOnIslandMonitor: game.browserOnIslandMonitor,
     hasMessagePreview: hasAnyPreview,
-    hasAlert: Boolean(quotaAlert || batteryAlert || rainAlert || dgjAlert),
+    hasAlert: Boolean(quotaAlert || batteryAlert || rainAlert || liveAlert),
     namesAgent: settings.showCollapsedText && collapsedItem === "agent" && !quotaAlert && !batteryAlert && !dgjAlert,
     openEnabledPage,
   });

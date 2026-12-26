@@ -285,6 +285,12 @@
 .island__clock-side,
 .island__clock-lane { display: contents; }
 
+/* Give the short alert the entire bar without remounting the usual contents. */
+.island__collapsed[data-dianguanjia-alert] > .island__clock-side,
+.island__collapsed[data-dianguanjia-alert] > .island__clock-lane {
+  display: none;
+}
+
 .island__collapsed.island__collapsed--centered-clock {
   display: grid;
   grid-template-columns: minmax(min-content, 1fr) minmax(0, max-content) minmax(min-content, 1fr);

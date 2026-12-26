@@ -2,10 +2,17 @@ import type {
   DianguanjiaEvent,
   DianguanjiaNotifyFilter,
   DianguanjiaPanel,
+  DianguanjiaStateSnapshot,
   DianguanjiaStatus,
 } from "./types";
 
 export const MAX_READ_EVENT_IDS = 500;
+
+export type DianguanjiaDisplayStatus = DianguanjiaStatus | "credential_required";
+
+export function displayStatus({ status, errorCode }: DianguanjiaStateSnapshot): DianguanjiaDisplayStatus {
+  return status === "signed_out" && errorCode === "dianguanjia:credential_access" ? "credential_required" : status;
+}
 
 /** Strict `https://` URL check without embedded credentials or control/whitespace chars. */
 export function isSafeHttpsUrl(raw: string | null | undefined): raw is string {
@@ -30,14 +37,12 @@ export function isImportantEvent(event: Pick<DianguanjiaEvent, "level">): boolea
   return event.level === "warning" || event.level === "critical";
 }
 
-/** Only live arrivals after SSE baseline trigger a collapsed-bar preview. */
+/** Replays and informational updates never interrupt the collapsed island. */
 export function shouldPreviewLiveEvent(
   event: DianguanjiaEvent | null | undefined,
   isLive: boolean,
-  notifyFilter: DianguanjiaNotifyFilter,
 ): boolean {
-  if (!isLive || !event) return false;
-  return notifyFilter === "all" || isImportantEvent(event);
+  return isLive && !!event && isImportantEvent(event);
 }
 
 export function filterDianguanjiaEvents(
@@ -73,16 +78,4 @@ export function appendReadIds(
     next.push(id);
   }
   return next.length > limit ? next.slice(next.length - limit) : next;
-}
-
-export function collapsedDianguanjiaText(
-  installed: boolean,
-  status: DianguanjiaStatus,
-  panel: DianguanjiaPanel | null,
-  hidden: boolean,
-): string | null {
-  if (!installed || hidden) return null;
-  if (status === "disabled" || status === "signed_out") return null;
-  const text = panel?.collapsedText?.trim();
-  return text ? text : null;
 }

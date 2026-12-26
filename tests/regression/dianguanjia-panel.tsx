@@ -1,18 +1,24 @@
 import { act, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { emit } from "@tauri-apps/api/event";
+import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { I18nProvider, LOCALE_STORAGE_KEY, TRANSLATIONS } from "../../src/i18n";
 import "../../src/styles/tokens.css";
 import "../../src/styles/base.css";
 import {
-  CollapsedDianguanjia,
-  DianguanjiaAlertActions,
-  DianguanjiaAlertPopup,
   DianguanjiaPage,
+  DIANGUANJIA_STATE_CHANGED_EVENT,
+  EMPTY_DIANGUANJIA_SNAPSHOT,
+  useDianguanjia,
   type DianguanjiaController,
   type DianguanjiaEvent,
   type DianguanjiaPanel,
+  type DianguanjiaStateSnapshot,
   type DianguanjiaSubTab,
 } from "../../src/features/dianguanjia";
+import { NATIVE_PLUGINS_KEY, DISABLED_NATIVE_PLUGINS_KEY } from "../../src/features/plugins/native";
+import { SyncSettingsPage } from "../../src/features/sync/SyncSettingsPage";
+import { TODO_SYNC_SETTING_KEY, TODO_SYNC_STATE_KEY, saveTodoSyncEnabled } from "../../src/features/todo-sync";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const query = new URLSearchParams(location.search);
@@ -110,7 +116,6 @@ function Harness({ panel = samplePanel, expired = true }) {
       isLive: false,
       liveEvent: null,
     },
-    settings: { notifyFilter: "all" },
     readIds,
     unreadCount,
     expired,
@@ -121,20 +126,10 @@ function Harness({ panel = samplePanel, expired = true }) {
     },
     markRead: (id) => setReadIds((prev) => (prev.includes(id) ? prev : [...prev, id])),
     markAllRead: () => setReadIds(sampleEvents.map((e) => e.eventId)),
-    setNotifyFilter: () => {},
   };
 
   return (
     <I18nProvider>
-      <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-        <CollapsedDianguanjia installed status="connected" panel={samplePanel} hidden={false} onOpen={() => setSubTab("overview")} />
-        <DianguanjiaAlertPopup event={sampleEvents[0]} />
-        <DianguanjiaAlertActions
-          event={sampleEvents[0]}
-          onOpenUrl={(url) => openedUrls.push(url)}
-          onDismiss={() => {}}
-        />
-      </div>
       <div style={{ flex: 1, minHeight: 0 }}>
         <DianguanjiaPage
           controller={controller}
@@ -147,7 +142,123 @@ function Harness({ panel = samplePanel, expired = true }) {
   );
 }
 
+async function checkConnection() {
+  const original = new Map(Object.entries(localStorage));
+  localStorage.setItem(NATIVE_PLUGINS_KEY, JSON.stringify(["dianguanjia"]));
+  localStorage.removeItem(DISABLED_NATIVE_PLUGINS_KEY);
+  Object.assign(globalThis, { isTauri: true });
+  mockWindows("main");
+  const connecting: DianguanjiaStateSnapshot = { ...EMPTY_DIANGUANJIA_SNAPSHOT, enabled: true, status: "connecting" };
+  const paused: DianguanjiaStateSnapshot = { ...connecting, status: "signed_out", errorCode: "dianguanjia:credential_access" };
+  const ready: DianguanjiaStateSnapshot = { ...connecting, status: "connected", panel: samplePanel };
+  const publish = (state: DianguanjiaStateSnapshot) => emit(DIANGUANJIA_STATE_CHANGED_EVENT, state);
+  let starts = 0;
+  let stops = 0;
+  let retries = 0;
+  let openSettings = 0;
+  let logins = 0;
+  let explicitReads = 0;
+  let cacheReads = 0;
+  const account = { serverUrl: "https://sync.example", email: "test@example.com", userId: 7, temporary: true };
+  const text = TRANSLATIONS[locale].settings.todoSync;
+  mockIPC(async (command, args) => {
+    if (command === "todo_sync_status") {
+      const request = args as { interactive: boolean; cachedOnly: boolean };
+      if (request.interactive) explicitReads++;
+      if (request.cachedOnly) cacheReads++;
+      if (!logins) throw new Error("todo-sync:credential_access");
+      return account;
+    }
+    if (command === "todo_sync_login") {
+      const { email, password } = args as { email: string; password: string };
+      if (email !== account.email || password !== "test-only-password") throw new Error("todo-sync:invalid_credentials");
+      logins++;
+      await publish({ ...ready, email });
+      return account;
+    }
+    if (command === "dianguanjia_set_enabled") {
+      if (!(args as { enabled: boolean }).enabled) {
+        stops++;
+        return EMPTY_DIANGUANJIA_SNAPSHOT;
+      }
+      starts++;
+      // A cached keychain denial can arrive before the command reply.
+      await publish(paused);
+      return connecting;
+    }
+    if (command === "dianguanjia_reconnect") {
+      retries++;
+      await publish(ready);
+      return connecting;
+    }
+    return null;
+  }, { shouldMockEvents: true });
+
+  function Connection() {
+    const controller = useDianguanjia({ manageLifecycle: true });
+    return <DianguanjiaPage controller={controller} subTab="overview" onSubTabChange={() => {}}
+      onOpenSyncSettings={() => { openSettings++; }} />;
+  }
+  try {
+    await act(async () => {
+      root.render(<StrictMode><I18nProvider><Connection /></I18nProvider></StrictMode>);
+    });
+    check(!fixture.querySelector(".dgj-skeleton"), "fast credential failure is not overwritten by the connecting reply");
+    check(starts === 1, "StrictMode starts a single subscription");
+    check(fixture.textContent?.includes(t.settings.openSyncSettings), "denied credential directs the user to account access");
+    await act(async () => { fixture.querySelector<HTMLButtonElement>(".dgj-btn")?.click(); });
+    check(openSettings === 1 && retries === 0, "sign-in opens account settings without silently retrying");
+    localStorage.setItem(TODO_SYNC_SETTING_KEY, "true");
+    localStorage.setItem(TODO_SYNC_STATE_KEY, JSON.stringify({ status: "error", errorCode: "todo-sync:credential_access" }));
+    const showAccount = (key: number) => act(async () => {
+      root.render(<StrictMode><I18nProvider><Connection /><SyncSettingsPage key={key} /></I18nProvider></StrictMode>);
+    });
+    await showAccount(1);
+    check(fixture.textContent?.includes(text.restoreHint), "a blocked saved account offers direct sign-in");
+    const enter = (id: string, value: string) => {
+      const input = fixture.querySelector<HTMLInputElement>(id)!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    await act(async () => {
+      enter("#todo-sync-email", account.email);
+      enter("#todo-sync-password", "test-only-password");
+    });
+    await act(async () => { fixture.querySelector<HTMLButtonElement>(".todo-sync-actions button")?.click(); });
+    check(logins === 1 && retries === 0 && fixture.textContent?.includes(samplePanel.headline),
+      "one island login connects the shop without a manual reconnect");
+    check(fixture.textContent?.includes(text.temporarySession) && !fixture.querySelector(".todo-sync-error"),
+      "a memory-only session works without the stale credential error");
+    check(!JSON.stringify(localStorage).includes("test-only-password"), "the password stays out of localStorage");
+    await act(async () => { saveTodoSyncEnabled(false); });
+    await showAccount(2);
+    check(explicitReads === 0 && cacheReads > 0 && fixture.textContent?.includes(account.email)
+      && !fixture.querySelector("#todo-sync-password"), "settings reuse the active session with sync disabled");
+    await act(async () => { root.render(<StrictMode><I18nProvider><Connection /></I18nProvider></StrictMode>); });
+    await act(async () => { await publish(connecting); });
+    check(fixture.textContent?.includes(t.overview.loadingTitle), "restoring the account starts a new subscription");
+    await act(async () => { await publish(ready); });
+    check(fixture.textContent?.includes(samplePanel.headline), "restored connection replaces the skeleton with live data");
+    await act(async () => { await publish({ ...connecting, status: "signed_out" }); });
+    check(fixture.textContent?.includes(t.overview.signedOutTitle), "no stored session still shows ordinary sign-in");
+    await act(async () => { await publish({ ...connecting, status: "reconnecting" }); });
+    await act(async () => { fixture.querySelector<HTMLButtonElement>(".dgj-btn")?.click(); });
+    check(retries === 1 && fixture.textContent?.includes(samplePanel.headline), "late reconnect reply cannot replace ready");
+    await act(async () => {
+      localStorage.setItem(DISABLED_NATIVE_PLUGINS_KEY, JSON.stringify(["dianguanjia"]));
+      window.dispatchEvent(new StorageEvent("storage", { key: DISABLED_NATIVE_PLUGINS_KEY }));
+    });
+    await act(async () => { await publish(ready); });
+    check(stops === 1 && !fixture.querySelector(".dgj-overview"), "disabling ignores late updates");
+  } finally {
+    await act(async () => { root.render(null); });
+    for (const key of Object.keys(localStorage)) if (!original.has(key)) localStorage.removeItem(key);
+    for (const [key, value] of original) localStorage.setItem(key, value);
+  }
+}
+
 async function run() {
+  await checkConnection();
   const balancePanel: DianguanjiaPanel = {
     ...samplePanel,
     headline: "暂无待处理异常",
@@ -190,7 +301,6 @@ async function run() {
     root.render(<StrictMode><Harness /></StrictMode>);
   });
 
-  check(fixture.querySelector(".dgj-collapsed")?.textContent?.includes("3 店异常"), "collapsed slot renders collapsedText");
   check(fixture.querySelector(".dgj-status")?.textContent?.includes(t.status.expired), "expired TTL badge renders");
   check(fixture.querySelector(".dgj-overview--expired") !== null, "expired panel dims metrics and rows");
   check(fixture.querySelectorAll("button.dgj-row--clickable").length === 1, "only safe https row renders clickable button");

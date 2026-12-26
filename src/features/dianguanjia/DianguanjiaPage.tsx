@@ -1,8 +1,9 @@
 import { useLocale, useTranslation } from "../../i18n";
 import { DianguanjiaOverview } from "./DianguanjiaOverview";
 import { DianguanjiaReminders } from "./DianguanjiaReminders";
+import { displayStatus, type DianguanjiaDisplayStatus } from "./model.ts";
 import type { DianguanjiaController } from "./useDianguanjia";
-import type { DianguanjiaStatus, DianguanjiaSubTab } from "./types";
+import type { DianguanjiaSubTab } from "./types";
 import "./DianguanjiaPage.css";
 
 type DianguanjiaPageProps = {
@@ -13,7 +14,7 @@ type DianguanjiaPageProps = {
 };
 
 function statusBadgeInfo(
-  status: DianguanjiaStatus,
+  status: DianguanjiaDisplayStatus,
   expired: boolean,
   copy: ReturnType<typeof useTranslation>["dianguanjia"]["status"],
 ): { label: string; tone: "live" | "warn" | "danger" | "muted" } {
@@ -27,6 +28,8 @@ function statusBadgeInfo(
       return { label: copy.reconnecting, tone: "warn" };
     case "signed_out":
       return { label: copy.signedOut, tone: "muted" };
+    case "credential_required":
+      return { label: copy.credentialRequired, tone: "warn" };
     case "forbidden":
       return { label: copy.forbidden, tone: "danger" };
     case "disabled_on_server":
@@ -48,7 +51,8 @@ export function DianguanjiaPage({
   const t = useTranslation().dianguanjia;
   const { locale } = useLocale();
   const { snapshot, readIds, unreadCount, expired, now, reconnect, openUrl, markRead, markAllRead } = controller;
-  const badge = statusBadgeInfo(snapshot.status, expired, t.status);
+  const status = displayStatus(snapshot);
+  const badge = statusBadgeInfo(status, expired, t.status);
   const updatedAt = subTab === "overview" && snapshot.panel ? new Date(snapshot.panel.updatedAt) : null;
 
   return (
@@ -96,7 +100,7 @@ export function DianguanjiaPage({
       <div className="dgj-page__body">
         {subTab === "overview" ? (
           <DianguanjiaOverview
-            status={snapshot.status}
+            status={status}
             panel={snapshot.panel}
             expired={expired}
             onReconnect={() => void reconnect()}

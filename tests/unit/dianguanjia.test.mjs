@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   appendReadIds,
-  collapsedDianguanjiaText,
   countUnreadEvents,
   filterDianguanjiaEvents,
+  isImportantEvent,
   isPanelExpired,
   isSafeHttpsUrl,
   shouldPreviewLiveEvent,
@@ -69,16 +69,17 @@ test("isPanelExpired checks updatedAt + ttlSeconds boundary", () => {
   assert.equal(isPanelExpired(null, 9_999_999), false);
 });
 
-test("shouldPreviewLiveEvent blocks cold-start events and applies notifyFilter", () => {
+test("shouldPreviewLiveEvent only allows live warning and critical alerts", () => {
   const info = sampleEvent({ level: "info" });
   const warn = sampleEvent({ level: "warning" });
   const crit = sampleEvent({ level: "critical" });
 
-  assert.equal(shouldPreviewLiveEvent(warn, false, "all"), false);
-  assert.equal(shouldPreviewLiveEvent(info, true, "all"), true);
-  assert.equal(shouldPreviewLiveEvent(info, true, "important"), false);
-  assert.equal(shouldPreviewLiveEvent(warn, true, "important"), true);
-  assert.equal(shouldPreviewLiveEvent(crit, true, "important"), true);
+  assert.equal(shouldPreviewLiveEvent(warn, false), false);
+  assert.equal(shouldPreviewLiveEvent(crit, false), false);
+  assert.equal(shouldPreviewLiveEvent(undefined, true), false);
+  assert.equal(shouldPreviewLiveEvent(info, true), false);
+  assert.equal(shouldPreviewLiveEvent(warn, true), true);
+  assert.equal(shouldPreviewLiveEvent(crit, true), true);
 });
 
 test("filterDianguanjiaEvents, countUnreadEvents, and appendReadIds enforce 500-item cap", () => {
@@ -93,22 +94,13 @@ test("filterDianguanjiaEvents, countUnreadEvents, and appendReadIds enforce 500-
     ["e2", "e3"],
   );
   assert.equal(countUnreadEvents(events, ["e1"]), 2);
+  assert.equal(countUnreadEvents(events.filter(isImportantEvent), ["e2"]), 1);
 
   const many = Array.from({ length: 520 }, (_, i) => `id_${i}`);
   const capped = appendReadIds([], many);
   assert.equal(capped.length, 500);
   assert.equal(capped[0], "id_20");
   assert.equal(capped[499], "id_519");
-});
-
-test("collapsedDianguanjiaText hides when empty, hidden, uninstalled, or signed out", () => {
-  const panel = samplePanel({ collapsedText: "3 店异常" });
-  assert.equal(collapsedDianguanjiaText(true, "connected", panel, false), "3 店异常");
-  assert.equal(collapsedDianguanjiaText(false, "connected", panel, false), null);
-  assert.equal(collapsedDianguanjiaText(true, "connected", panel, true), null);
-  assert.equal(collapsedDianguanjiaText(true, "signed_out", panel, false), null);
-  assert.equal(collapsedDianguanjiaText(true, "disabled", panel, false), null);
-  assert.equal(collapsedDianguanjiaText(true, "connected", samplePanel({ collapsedText: "   " }), false), null);
 });
 
 test("dianguanjia is supported on both Windows and macOS and stays outside Messages page", () => {

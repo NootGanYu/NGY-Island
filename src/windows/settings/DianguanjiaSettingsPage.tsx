@@ -19,7 +19,7 @@ export function DianguanjiaSettingsPage({
       const hidden = current.collapsedHidden.filter((slot) => slot !== "dianguanjia");
       return { ...current, collapsedHidden: show ? hidden : [...hidden, "dianguanjia"] };
     });
-    onPreview("collapsed");
+    onPreview(show ? "dianguanjia" : "collapsed");
   };
   return (
     <DianguanjiaSettings

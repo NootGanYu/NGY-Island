@@ -144,7 +144,7 @@ export function CollapsedLayoutEditor({
     offWorkCountdown: "01:23:45",
     goldPrice: "¥888.88",
     bookkeeping: "¥38.50",
-    dianguanjia: t.dianguanjia.collapsed.sample,
+    dianguanjia: t.dianguanjia.preview.alertCount(3),
   };
   const slotClass = (slot: CollapsedSlot) => [
     "collapsed-layout__slot",

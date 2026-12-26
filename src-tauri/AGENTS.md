@@ -13,6 +13,7 @@ src-tauri/src/
 ├── agent_approval/          # 在岛上审批（B6 第 2 期）：127.0.0.1 上的审批端点（标准库 TcpListener，挂起时能发现 Agent 断开）、按会话排队、等待上限、agent-approval.json
 ├── agent_status/            # AI 代理状态：快照、运行标记、Codex / Claude Code hook 安装；hooks/ 为编入二进制的 hook 脚本（Windows .cmd/.ps1 与 macOS POSIX .sh）；sound_packs.rs 为导入的音效包（应用数据目录的 sound-packs/）
 │                            #   sqlite_read.rs 只读打开 Cursor / Hermes 的库；sqlite_snapshot.rs 把持续写入的 WAL 库（Antigravity）复制到临时目录后读副本，按文件时间增量
+│                            #   antigravity_account.rs 调用本机 agy，在查询 Gemini 周额度前后核对当前登录账号
 │                            #   antigravity_quota.rs 查询本机语言服务器，antigravity_quota_windows.rs 解析真实双窗口；antigravity_quota_cache.rs 保存最后成功的额度快照，不保存凭据
 │                            #   codex_activity.rs：增量保存 rollout 的 turn 边界，fixtures/ 为脱敏的真实记录
 │                            #   reply_marker.rs：可选的回复状态标记（B9），增删 CLAUDE.md 里岛屿自己的那段说明、识别回复末行的标记
@@ -20,7 +21,7 @@ src-tauri/src/
 │                            #   workbuddy_sessions.rs：WorkBuddy 桌面端本地会话记录；workbuddy_connection.rs / workbuddy_auth.rs / workbuddy_cookie_vault.rs / workbuddy_usage.rs：WorkBuddy 官网独立登录窗口、续期策略、凭据副本与积分缓存；workbuddy_profile.rs：独立登录窗口何时打开、读完即关
 │                            #   zcode_credentials.rs / zcode_api_key.rs / zcode_usage.rs：Z Code 桌面凭据、Credential Manager 中的 Coding Plan API Key 与额度查询
 ├── app_log/                 # 问题排查日志（默认关闭）：开启后把标准错误接到管道写入 logs/，前端的报错经 append_app_log 写入；file.rs 负责一份备份的轮转
-├── system/                  # 聊天待办桥接（agent_todos）、开机自启（Windows 注册表 / macOS SMAppService 与 LaunchAgent）、更新代理与配置、GitHub 下载的镜像与顺序回退（github_sources，更新、插件市场、网易云插件共用）、待办 Markdown 导出与受限同步读写（todo_sync）、跨设备同步插件的客户端与系统凭据会话（todo_cloud_sync）、项目 JSON 导出导入文件读写（projects_transfer）、已安装字体（fonts）、笔记本电池遥测、不合成 Alt 键地聚焦自己的窗口（window_focus）、平台能力清单（platform_capabilities）、全屏检测（fullscreen_macos / fullscreen_stub）；非 Windows 目标的 stub.rs / *_stub.rs 是 B/C 档桩模块，保持命令注册名并返回空数据或可读错误
+├── system/                  # 聊天待办桥接（agent_todos）、开机自启（Windows 注册表 / macOS SMAppService 与 LaunchAgent）、更新代理与配置、GitHub 下载的镜像与顺序回退（github_sources，更新、插件市场、网易云插件共用）、待办 Markdown 导出与受限同步读写（todo_sync）、跨设备同步客户端与小岛共享登录（todo_cloud_sync，session 管理进程会话，session_store 静默保存与恢复）、店管家推送（dianguanjia_push）、项目 JSON 导出导入文件读写（projects_transfer）、已安装字体（fonts）、笔记本电池遥测、不合成 Alt 键地聚焦自己的窗口（window_focus）、平台能力清单（platform_capabilities）、全屏检测（fullscreen_macos / fullscreen_stub）；非 Windows 目标的 stub.rs / *_stub.rs 是 B/C 档桩模块，保持命令注册名并返回空数据或可读错误
 ├── clipboard_history/
 ├── config_transfer/         # 配置备份 / 迁移：原生文件对话框、受限数据与音效收集、启动恢复与撤销日志
 ├── file_icons.rs            # Explorer 文件图标（按类型 / 路径缓存，PNG data URL）：文件中转与剪贴板历史共用

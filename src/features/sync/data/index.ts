@@ -1,5 +1,5 @@
 import {
-  MANUAL_QUOTA_SOURCES, MAX_MANUAL_RESETS, normalizeManualResets,
+  MANUAL_QUOTA_SOURCES, MAX_MANUAL_RESETS, isAntigravityAccount, normalizeManualResets,
   type ManualQuotaSource, type ManualReset, type ManualResets,
 } from "../../agent-status/index.ts";
 import { normalizeProjectsState, type Project, type ProjectItem } from "../../projects/data/index.ts";
@@ -132,6 +132,17 @@ export function mergePluginSnapshots(
       const localChanged = previous === undefined || stable(lVal) !== stable(bVal);
       const remoteChanged = previous === undefined || stable(rVal) !== stable(bVal);
       if (localChanged && remoteChanged) {
+        if (source === "antigravity" && isAntigravityAccount(recordId)) {
+          // Both devices can discover the same login on opposite sides of a weekly reset.
+          if (field === "resetsAt" && typeof lVal === "number" && typeof rVal === "number") {
+            merged[field] = Math.max(lVal, rVal);
+            continue;
+          }
+          if (field === "note" && !previous && (lVal === undefined || rVal === undefined)) {
+            merged[field] = lVal ?? rVal;
+            continue;
+          }
+        }
         conflicted = true;
         rowConflicted = true;
         conflicts.push({
