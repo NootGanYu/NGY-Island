@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { SettingsGroup } from "../../components/settings/SettingsGroup";
 import { SettingsLinkButton } from "../../components/settings/SettingsLinkButton";
 import type { SettingsTodoSyncText } from "../../i18n/sections/settings/todoSync";
+import { useTranslation } from "../../i18n";
+import { withPluginDataLock } from "../../lib/pluginDataLock";
+import { resetInputValue } from "../agent-status";
 import {
   loadSyncConflicts,
   resolveSyncConflict,
@@ -16,7 +19,7 @@ type Props = {
   text: SettingsTodoSyncText;
 };
 
-function entityLabel(entity: SyncConflictEntity, text: SettingsTodoSyncText) {
+function entityLabel(entity: Exclude<SyncConflictEntity, "manualReset">, text: SettingsTodoSyncText) {
   switch (entity) {
     case "ledgerRecord":
       return text.conflictEntityLedger;
@@ -43,6 +46,7 @@ function formatValue(value: unknown, emptyText: string) {
 }
 
 export function SyncConflictsSection({ accountKey, text }: Props) {
+  const { tools, quotaRings } = useTranslation().settings.agent;
   const [conflicts, setConflicts] = useState<SyncFieldConflict[]>(() => loadSyncConflicts(accountKey));
 
   useEffect(() => {
@@ -61,10 +65,25 @@ export function SyncConflictsSection({ accountKey, text }: Props) {
 
   if (conflicts.length === 0) return null;
 
-  const handleResolve = (conflict: SyncFieldConflict, choice: "local" | "remote") => {
-    resolveSyncConflict(accountKey, conflict, choice);
+  const handleResolve = async (conflict: SyncFieldConflict, choice: "local" | "remote") => {
+    if (conflict.entity === "manualReset" && choice === "local") {
+      await withPluginDataLock(() => {
+        const pending = loadSyncConflicts(accountKey).find((item) =>
+          item.id === conflict.id && item.detectedAt === conflict.detectedAt);
+        return pending && resolveSyncConflict(accountKey, pending, choice);
+      }).catch(() => false);
+    } else {
+      resolveSyncConflict(accountKey, conflict, choice);
+    }
     setConflicts(loadSyncConflicts(accountKey));
   };
+
+  const manualFields: Record<string, string> = {
+    alias: tools.manual.alias, resetsAt: tools.manual.time, note: tools.manual.note,
+  };
+  const display = (conflict: SyncFieldConflict, value: unknown) =>
+    conflict.entity === "manualReset" && conflict.field === "resetsAt" && typeof value === "number"
+      ? resetInputValue(value) : formatValue(value, text.conflictEmptyValue);
 
   return (
     <SettingsGroup title={`${text.conflictsTitle} (${conflicts.length})`}>
@@ -74,22 +93,26 @@ export function SyncConflictsSection({ accountKey, text }: Props) {
           <div className="todo-sync-conflict-card" key={conflict.id}>
             <div className="todo-sync-conflict-head">
               <span className="todo-sync-conflict-badge">
-                {entityLabel(conflict.entity, text)}
+                {conflict.entity === "manualReset"
+                  ? (conflict.source ? quotaRings.sources[conflict.source] : tools.manual.title)
+                  : entityLabel(conflict.entity, text)}
               </span>
               <span className="todo-sync-conflict-label">{conflict.label}</span>
-              <code className="todo-sync-conflict-field">{conflict.field}</code>
+              <code className="todo-sync-conflict-field">
+                {conflict.entity === "manualReset" ? manualFields[conflict.field] : conflict.field}
+              </code>
             </div>
             <div className="todo-sync-conflict-values">
               <div>
                 <span className="todo-sync-conflict-key">{text.conflictLocalLabel}</span>
                 <span className="todo-sync-conflict-val">
-                  {formatValue(conflict.localValue, text.conflictEmptyValue)}
+                  {display(conflict, conflict.localValue)}
                 </span>
               </div>
               <div>
                 <span className="todo-sync-conflict-key">{text.conflictCloudLabel}</span>
                 <span className="todo-sync-conflict-val">
-                  {formatValue(conflict.remoteValue, text.conflictEmptyValue)}
+                  {display(conflict, conflict.remoteValue)}
                 </span>
               </div>
             </div>

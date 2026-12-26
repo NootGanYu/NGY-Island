@@ -1,3 +1,7 @@
+import {
+  MANUAL_QUOTA_SOURCES, MAX_MANUAL_RESETS, normalizeManualResets,
+  type ManualQuotaSource, type ManualReset, type ManualResets,
+} from "../../agent-status/index.ts";
 import { normalizeProjectsState, type Project, type ProjectItem } from "../../projects/data/index.ts";
 import {
   createDefaultBookkeepingState,
@@ -12,9 +16,15 @@ import {
 } from "../../todo-sync/conflicts.ts";
 
 export type PluginSwitch = "on" | "off" | "absent";
+// Earlier v2 clients preserve unknown preferences, but drop unknown top-level plugin fields.
+type ManualQuotaSnapshot = {
+  records: ManualResets;
+  removed: Partial<Record<ManualQuotaSource, string[]>>;
+};
+
 export type PluginSnapshot = {
   switches: Record<string, PluginSwitch>;
-  preferences: Record<string, unknown>;
+  preferences: Record<string, unknown> & { manualQuotaResets?: ManualQuotaSnapshot };
   projects: Project[];
   items: ProjectItem[];
   bookkeeping: BookkeepingState;
@@ -41,6 +51,16 @@ function ids(value: unknown): string[] {
   return [...new Set<string>(value)].sort();
 }
 
+function validateManualQuota(value: unknown) {
+  if (!isObject(value) || !isObject(value.removed)) invalid();
+  const records = normalizeManualResets(value.records);
+  const removed: ManualQuotaSnapshot["removed"] = {};
+  for (const source of MANUAL_QUOTA_SOURCES) {
+    if (value.removed[source] !== undefined) removed[source] = ids(value.removed[source]);
+  }
+  if (stable({ records, removed }) !== stable(value)) invalid();
+}
+
 export function parsePluginSnapshot(raw: unknown): PluginSnapshot {
   if (!isObject(raw) || !isObject(raw.switches) || !isObject(raw.preferences)
     || !isObject(raw.removed) || !Array.isArray(raw.projects) || !Array.isArray(raw.items)) invalid();
@@ -53,6 +73,7 @@ export function parsePluginSnapshot(raw: unknown): PluginSnapshot {
   const { projects, items } = normalizeProjectsState(raw);
   const bookkeeping = normalizeBookkeepingState(raw.bookkeeping);
   // Never turn a truncated or invalid dataset into a deletion.
+  if (raw.preferences.manualQuotaResets !== undefined) validateManualQuota(raw.preferences.manualQuotaResets);
   if (stable(projects) !== stable(raw.projects) || stable(items) !== stable(raw.items)
     || stable(bookkeeping) !== stable(raw.bookkeeping)) invalid();
   const removed = { projects: ids(raw.removed.projects), items: ids(raw.removed.items), records: ids(raw.removed.records) };
@@ -95,6 +116,7 @@ export function mergePluginSnapshots(
     previous: T | undefined,
     here: T,
     there: T,
+    source?: ManualQuotaSource,
   ): T {
     const merged: Record<string, unknown> = { ...there };
     let rowConflicted = false;
@@ -113,9 +135,10 @@ export function mergePluginSnapshots(
         conflicted = true;
         rowConflicted = true;
         conflicts.push({
-          id: makeConflictId(entity, recordId, field),
+          id: makeConflictId(entity, recordId, field, source),
           entity,
           recordId,
+          ...(source ? { source } : {}),
           label,
           field,
           baseValue: bVal,
@@ -148,9 +171,10 @@ export function mergePluginSnapshots(
   }
 
   function mergePreferences(there: PluginSnapshot["preferences"]) {
-    const result: Record<string, unknown> = {};
+    const result: PluginSnapshot["preferences"] = {};
     const here = local.preferences;
     for (const key of [...new Set([...Object.keys(here), ...Object.keys(there)])].sort()) {
+      if (key === "manualQuotaResets") continue;
       const previous = base?.preferences[key];
       const a = here[key];
       const b = there[key];
@@ -158,25 +182,43 @@ export function mergePluginSnapshots(
       result[key] = isObject(previous) && isObject(a) && isObject(b)
         ? fields(previous, a, b) : pick(previous, a, b);
     }
+    const old = base?.preferences.manualQuotaResets;
+    const left = here.manualQuotaResets ?? old;
+    const right = there.manualQuotaResets ?? old;
+    if (left || right) {
+      const quota: ManualQuotaSnapshot = { records: {}, removed: {} };
+      for (const source of MANUAL_QUOTA_SOURCES) {
+        const dead = new Set([...(old?.removed[source] ?? []), ...(left?.removed[source] ?? []), ...(right?.removed[source] ?? [])]);
+        const records = rows<ManualReset>(
+          dead, "manualReset", ["alias", "resetsAt", "note"], (record) => record.alias,
+          old?.records[source] ?? [], left?.records[source] ?? [], right?.records[source] ?? [], source,
+        );
+        if (records.length > MAX_MANUAL_RESETS) throw new Error("todo-sync:manual_quota_limit");
+        if (records.length) quota.records[source] = records;
+        if (dead.size) quota.removed[source] = [...dead].sort();
+      }
+      result.manualQuotaResets = quota;
+    }
     return result;
   }
 
-  const cloudRemoved = remote.removed;
-  const removed: PluginSnapshot["removed"] = { projects: [], items: [], records: [] };
+  const tombstones = (key: keyof PluginSnapshot["removed"]) =>
+    new Set([...(base?.removed[key] ?? []), ...local.removed[key], ...remote.removed[key]]);
+  const removed = { projects: tombstones("projects"), items: tombstones("items"), records: tombstones("records") };
 
   function rows<T extends Row>(
-    key: keyof typeof removed,
+    dead: Set<string>,
     entity: SyncConflictEntity,
     fieldNames: readonly string[],
     labelOf: (item: T) => string,
     old: T[],
     here: T[],
     there: T[],
+    source?: ManualQuotaSource,
   ): T[] {
     const before = new Map(old.map((item) => [item.id, item]));
     const left = new Map(here.map((item) => [item.id, item]));
     const right = new Map(there.map((item) => [item.id, item]));
-    const dead = new Set([...(base?.removed[key] ?? []), ...local.removed[key], ...cloudRemoved[key]]);
     const result: T[] = [];
     for (const id of new Set([...right.keys(), ...left.keys(), ...before.keys()])) {
       const a = left.get(id);
@@ -198,6 +240,7 @@ export function mergePluginSnapshots(
               previous as Record<string, unknown> | undefined,
               a as unknown as Record<string, unknown>,
               b as unknown as Record<string, unknown>,
+              source,
             ) as unknown as T,
           );
         }
@@ -207,12 +250,11 @@ export function mergePluginSnapshots(
         result.push(b);
       }
     }
-    removed[key] = [...dead].sort();
     return result;
   }
 
   const projects = rows<Project>(
-    "projects",
+    removed.projects,
     "project",
     ["name", "description"],
     (p) => p.name,
@@ -222,7 +264,7 @@ export function mergePluginSnapshots(
   );
   const parents = new Set(projects.map((row) => row.id));
   const items = rows<ProjectItem>(
-    "items",
+    removed.items,
     "projectItem",
     ["projectId", "title", "note", "status", "previousStatus", "completedAt"],
     (it) => it.title,
@@ -231,7 +273,7 @@ export function mergePluginSnapshots(
     remote.items,
   ).filter((row) => {
     if (parents.has(row.projectId)) return true;
-    removed.items.push(row.id);
+    removed.items.add(row.id);
     conflicted = true;
     return false;
   });
@@ -247,7 +289,7 @@ export function mergePluginSnapshots(
   }
 
   const records = rows<BookkeepingRecord>(
-    "records",
+    removed.records,
     "ledgerRecord",
     ["kind", "amountCents", "category", "note", "occurredAt"],
     (r) => r.note || r.category,
@@ -266,7 +308,9 @@ export function mergePluginSnapshots(
       categories: { expense: categories("expense"), income: categories("income") },
       showInCollapsed: pick(old?.showInCollapsed, ledger.showInCollapsed, cloud.showInCollapsed),
     },
-    removed,
+    removed: {
+      projects: [...removed.projects].sort(), items: [...removed.items].sort(), records: [...removed.records].sort(),
+    },
   };
   return { data: parsePluginSnapshot(data), conflicted, conflicts };
 }

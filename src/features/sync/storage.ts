@@ -1,5 +1,6 @@
 import { isBasicPluginSupported, isNativePluginSupported } from "../../lib/platformCapabilities.ts";
 import { readStoredString, removeItem, writeString } from "../../lib/storage.ts";
+import { MANUAL_RESETS_KEY } from "../agent-status/index.ts";
 import { loadSettings, STORAGE_KEY } from "../appearance";
 import { BOOKKEEPING_STORAGE_KEY, createDefaultBookkeepingState } from "../bookkeeping/data/index.ts";
 import {
@@ -18,7 +19,7 @@ import { applySystemPlugins, projectSystemPlugins, readSystemPlugins, type Syste
 
 export const SYNC_SCOPE_KEY = "fly-island-sync-account";
 const MIGRATION_KEY = "fly-island-sync-migrated";
-export const SYNC_INPUT_KEYS = new Set([STORAGE_KEY, PROJECTS_STORAGE_KEY, BOOKKEEPING_STORAGE_KEY,
+export const SYNC_INPUT_KEYS = new Set([STORAGE_KEY, PROJECTS_STORAGE_KEY, BOOKKEEPING_STORAGE_KEY, MANUAL_RESETS_KEY,
   NATIVE_PLUGINS_KEY, DISABLED_NATIVE_PLUGINS_KEY, QQ_KEY, WECHAT_KEY, OFFICE_IM_ENABLED_KEY, TELEGRAM_ENABLED_KEY,
   ...PREFERENCES.map(({ key }) => key)]);
 
@@ -77,9 +78,16 @@ function localPlugins(base: PluginSnapshot | undefined, system: SystemPlugins) {
   const installed = list(NATIVE_PLUGINS_KEY);
   const disabled = list(DISABLED_NATIVE_PLUGINS_KEY);
   const switches = { ...base?.switches };
-  const preferences = { ...base?.preferences };
+  const preferences: Record<string, unknown> = { ...base?.preferences };
   const raw = object(PROJECTS_STORAGE_KEY);
   const ledger = object(BOOKKEEPING_STORAGE_KEY);
+  const resets = object(MANUAL_RESETS_KEY);
+  // A missing key has never been initialized. Deleting the last account writes {}.
+  if (resets) {
+    preferences.manualQuotaResets = { records: resets, removed: base?.preferences.manualQuotaResets?.removed ?? {} };
+  } else {
+    delete preferences.manualQuotaResets;
+  }
   object(STORAGE_KEY);
   const settings = loadSettings();
   for (const { id, delisted } of NATIVE_PLUGINS) {
@@ -122,6 +130,9 @@ function prepareWrites(target: PluginSnapshot) {
   }
   if (object(BOOKKEEPING_STORAGE_KEY) || stable(target.bookkeeping) !== stable(createDefaultBookkeepingState())) {
     put(BOOKKEEPING_STORAGE_KEY, target.bookkeeping);
+  }
+  if (target.preferences.manualQuotaResets) {
+    put(MANUAL_RESETS_KEY, target.preferences.manualQuotaResets.records);
   }
   const installed = list(NATIVE_PLUGINS_KEY);
   const disabled = list(DISABLED_NATIVE_PLUGINS_KEY);

@@ -41,6 +41,7 @@ export type SettingsTodoSyncText = {
   errorVersion: string;
   errorStorage: string;
   errorConflict: string;
+  errorManualQuotaLimit: string;
   errorInvalidUrl: string;
   errorUpgradeRequired: string;
   errorMobileDisabled: string;
@@ -84,7 +85,7 @@ export type SettingsTodoSyncText = {
 export const zhCN: SettingsTodoSyncText = {
   title: "跨设备同步",
   description: "登录后先拉取云端，再合并本机数据。数据通过 HTTPS 传输，服务端未额外加密，请使用独立密码。",
-  pluginScope: "同步插件开关、待办与笔记、项目、记账和常用配置（含天气城市、上下班及薪资设置）。不上传剪贴板历史、消息正文、凭据或本机路径。请先更新所有设备，旧版将暂停同步。",
+  pluginScope: "同步插件开关、待办与笔记、项目、记账、手动登记的 AI 额度（账号别名、重置时间和备注）及常用配置（含天气城市、上下班和薪资）。不上传剪贴板历史、消息正文、凭据或本机路径。请先更新所有设备，旧版将暂停同步。",
   upgradeTitle: "目前仅同步待办和笔记",
   upgrade: "开启插件同步",
   serverUrl: "服务器地址",
@@ -124,6 +125,7 @@ export const zhCN: SettingsTodoSyncText = {
   errorVersion: "数据版本较新，请先升级应用后再同步。",
   errorStorage: "本机存储空间不足，无法保存同步状态。",
   errorConflict: "多台设备同时写入冲突，请稍后重试。",
+  errorManualQuotaLimit: "合并后有 AI 工具的手动账号超过 20 条。请清理多余记录后再同步。",
   errorInvalidUrl: "请输入有效的 HTTPS 服务器地址。",
   errorUpgradeRequired: "当前桌面端版本过旧，已暂停写入以防覆盖小程序修改，请先升级应用。",
   errorMobileDisabled: "服务端尚未开启小程序同步功能。",
@@ -167,7 +169,7 @@ export const zhCN: SettingsTodoSyncText = {
 export const en: SettingsTodoSyncText = {
   title: "Cross-device sync",
   description: "Signing in fetches cloud data first and merges it with this device. HTTPS protects transfers. The server stores data without extra encryption. Use a unique password.",
-  pluginScope: "Includes plugin switches, todos, notes, projects, bookkeeping and preferences such as weather city, work hours and salary. Clipboard history, message bodies, credentials and device paths stay local. Update every device first. Older versions will pause sync.",
+  pluginScope: "Syncs plugin switches, todos, notes, projects, bookkeeping, manual AI quota records (account aliases, reset times and notes) and preferences such as weather city, work hours and salary. Clipboard history, message bodies, credentials and device paths stay local. Update every device first. Older versions will pause sync.",
   upgradeTitle: "Currently syncing todos and notes only",
   upgrade: "Include plugins",
   serverUrl: "Server URL",
@@ -207,6 +209,7 @@ export const en: SettingsTodoSyncText = {
   errorVersion: "The cloud data uses a newer format. Update the app before syncing.",
   errorStorage: "Not enough local storage to save the sync state.",
   errorConflict: "Concurrent writes conflicted. Try again shortly.",
+  errorManualQuotaLimit: "Merging would exceed 20 manual accounts for an AI tool. Remove extra records and sync again.",
   errorInvalidUrl: "Enter a valid HTTPS server URL.",
   errorUpgradeRequired: "This desktop version is too old to write safely alongside the mini program. Update the app first.",
   errorMobileDisabled: "WeChat Mini Program sync is not enabled on the server.",

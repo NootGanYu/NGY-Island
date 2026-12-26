@@ -3,10 +3,10 @@ import type { Translations } from "../../i18n/types";
 import { untilReset } from "./usage.ts";
 import type { AgentQuotaSource } from "../appearance/types";
 
-const SOURCES = ["claudeCode", "codex", "dsh", "workbuddy", "kimiCode", "zcode", "antigravity"] as const satisfies readonly AgentQuotaSource[];
-export type ManualQuotaSource = typeof SOURCES[number];
+export const MANUAL_QUOTA_SOURCES = ["claudeCode", "codex", "dsh", "workbuddy", "kimiCode", "zcode", "antigravity"] as const satisfies readonly AgentQuotaSource[];
+export type ManualQuotaSource = typeof MANUAL_QUOTA_SOURCES[number];
 export function isManualQuotaSource(value: string): value is ManualQuotaSource {
-  return (SOURCES as readonly string[]).includes(value);
+  return (MANUAL_QUOTA_SOURCES as readonly string[]).includes(value);
 }
 export type ManualReset = { id: string; alias: string; resetsAt: number; note?: string };
 export type ManualResets = Partial<Record<ManualQuotaSource, ManualReset[]>>;
@@ -29,7 +29,7 @@ function normalizeReset(value: unknown): ManualReset | null {
 export function normalizeManualResets(value: unknown): ManualResets {
   const result: ManualResets = {};
   if (!value || typeof value !== "object" || Array.isArray(value)) return result;
-  for (const source of SOURCES) {
+  for (const source of MANUAL_QUOTA_SOURCES) {
     const input = (value as Record<string, unknown>)[source];
     if (!Array.isArray(input)) continue;
     const records: ManualReset[] = [];
@@ -44,7 +44,8 @@ export function normalizeManualResets(value: unknown): ManualResets {
 }
 
 export type ManualResetChange =
-  | { kind: "add" | "edit"; record: ManualReset }
+  | { kind: "add"; record: ManualReset }
+  | { kind: "edit"; record: ManualReset; original?: ManualReset }
   | { kind: "extend"; id: string; now: number }
   | { kind: "delete"; id: string };
 
@@ -58,6 +59,9 @@ export function changeManualResets(records: readonly ManualReset[], change: Manu
   }
   if (!current) return null;
   if (change.kind === "delete") return records.filter((record) => record !== current);
+  // A sync may have replaced this record while its editor was open.
+  if (change.kind === "edit" && change.original && (current.alias !== change.original.alias
+    || current.resetsAt !== change.original.resetsAt || current.note !== change.original.note)) return null;
   const next = normalizeReset(change.kind === "extend"
     ? { ...current, resetsAt: Math.max(current.resetsAt, change.now) + 7 * 86_400_000 }
     : change.record);
