@@ -46,7 +46,7 @@ Windows 与 macOS 共用同一前端包与 Rust 领域模块，macOS 宿主通�
 
 待办每日 Markdown 的可选反向同步由 `features/todos/todoMarkdownSync.ts` 串行协调（稳定采样、三方合并、防回环），`useTodoFileSync.ts` 负责日期/目录生命周期和低频轮询；Rust `system/todo_sync.rs` 提供受限读取及版本比较写入。默认关闭时仍走原 `todo_export.rs` 单向导出。偏好、恢复副本与数据流见 [data-storage.md](data-storage.md)，命令契约见 [contracts.md](contracts.md)。
 
-内置 `sync` 插件由 `features/sync/` 负责账号设置、主窗口独立调度、插件状态和可迁移配置投影、项目、记账与 AI 工具手动额度记录的合并。手动额度记录通过 `features/agent-status/index.ts` 复用原有校验和存储，按工具与记录 ID 区分账号。待办关闭时同步仍可运行。同步底层由前端 `features/todo-sync/` 与 Rust `system/todo_cloud_sync/` 负责：纯函数 `snapshot.ts`/`merge.ts` 做按日期文档的三方合并与删除墓碑，`syncEngine.ts` 做单飞拉取、409 重试与恢复日志，`useCloudSync.ts` 在岛窗口调度并把远端结果应用回 `useTodos`（晚于今天的日期先存 `fly-island-todo-sync-future`；`useTodoRollover` 跨天时通过 `startDay` 按 id 合并）。小岛各窗口、同步和店管家共用 `session.rs` 的进程会话。`session_store.rs` 仅在恢复、保存或清理登录时通过 `platform/credentials.rs` 静默访问系统凭据库。保存失败时仍可使用已通过服务端验证的内存会话。HTTPS 客户端使用既有 `reqwest`（rustls）。自建服务端为独立 crate `sync-server/`（axum + SQLite，Docker 部署），API、合并规则、资源占用与安全边界见 [todo-sync.md](../todo-sync.md)，契约见 [contracts.md](contracts.md)，存储键见 [data-storage.md](data-storage.md)。
+内置 `sync` 插件由 `features/sync/` 负责账号设置、主窗口独立调度、插件状态和可迁移配置投影、项目、记账与 AI 工具额度记录的合并。手动记录和 Antigravity 自动记录通过 `features/agent-status/index.ts` 复用原有校验和存储，按工具与记录 ID 区分账号。待办关闭时同步仍可运行。同步底层由前端 `features/todo-sync/` 与 Rust `system/todo_cloud_sync/` 负责：纯函数 `snapshot.ts`/`merge.ts` 做按日期文档的三方合并与删除墓碑，`syncEngine.ts` 做单飞拉取、409 重试与恢复日志，`useCloudSync.ts` 在岛窗口调度并把远端结果应用回 `useTodos`（晚于今天的日期先存 `fly-island-todo-sync-future`；`useTodoRollover` 跨天时通过 `startDay` 按 id 合并）。小岛各窗口、同步和店管家共用 `session.rs` 的进程会话。`session_store.rs` 仅在恢复、保存或清理登录时通过 `platform/credentials.rs` 静默访问系统凭据库。保存失败时仍可使用已通过服务端验证的内存会话。HTTPS 客户端使用既有 `reqwest`（rustls）。自建服务端为独立 crate `sync-server/`（axum + SQLite，Docker 部署），API、合并规则、资源占用与安全边界见 [todo-sync.md](../todo-sync.md)，契约见 [contracts.md](contracts.md)，存储键见 [data-storage.md](data-storage.md)。
 
 待办图标位于 `features/todos/icons/`，设置页和收起岛共用渲染组件。自定义 SVG 校验后作为独立图片渲染，收起岛的剩余数量来自当前待办列表。
 
@@ -66,7 +66,9 @@ WorkBuddy 官方授权与账单解析在 `workbuddy_official.rs`，登录任务�
 
 Z Code 的 Coding Plan 额度由 `agent_status/zcode_usage.rs` 查询，优先读取 Windows 凭据管理器中的手动 API Key 配置（`zcode_api_key.rs`），未配置时回退到 Z Code 桌面版登录凭据；设置页只拿到 Key 是否存在与掩码。额度缓存在原生内存中，Key 或平台变更时清除。
 
-Antigravity 的额度仍由 `agent_status/antigravity_quota.rs` 向本机语言服务器查询，`antigravity_quota_windows.rs` 解析 `RetrieveUserQuotaSummary` 的真实 5 小时／每周窗口，`antigravity_quota_cache.rs` 在岛屿自己的缓存目录保存成功快照，关闭来源应用或重启岛屿后沿用原始时间与模型窗口。前端 `QuotaRings.tsx` 负责上下弧与独立悬停区域，`AgentProviderMark.tsx` 使用 `assets/brands/marks/` 的无底板品牌标志；会话列表的 `AgentProviderIcon.tsx` 继续使用原始应用磁贴。
+Antigravity 的账号列表由 `features/agent-status/useAntigravityReset.ts` 通过 `agent_status/antigravity_account.rs` 读取。Rust 在查询 Gemini 每周额度前后核对 CLI 当前登录身份。前端等查询完成后再获取跨窗口写锁，按账号更新变动的时间，并复用现有额度同步。
+
+Antigravity 的额度环仍由 `agent_status/antigravity_quota.rs` 向本机语言服务器查询，`antigravity_quota_windows.rs` 解析 `RetrieveUserQuotaSummary` 的真实 5 小时／每周窗口，`antigravity_quota_cache.rs` 在岛屿自己的缓存目录保存成功快照，关闭来源应用或重启岛屿后沿用原始时间与模型窗口。前端 `QuotaRings.tsx` 负责上下弧与独立悬停区域，`AgentProviderMark.tsx` 使用 `assets/brands/marks/` 的无底板品牌标志；会话列表的 `AgentProviderIcon.tsx` 继续使用原始应用磁贴。
 
 微信的进程解析、窗口归属和主窗口选择统一在 `wechat_reminders/source.rs`，供打开动作、提醒监听、摘要读取和探测程序复用；需比较完整路径时使用 `win32/process.rs` 的 canonicalize 与归一化回退。微信摘要开启时，微信提醒服务通过 `win32/caption_close.rs` 将微信关闭按钮的点击转为最小化，通过 `win32/taskbar.rs` 控制最小化窗口的任务栏按钮。
 

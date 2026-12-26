@@ -4,7 +4,7 @@ import type { AgentProvider, AgentUsage } from "./api";
 import { openWorkbuddyLogin } from "./api";
 import { isStale, percentLeft, quotaRings, untilReset, usageLineCount, windowLabel, windowSummary, type AgentUsages } from "./usage";
 import { useAgentUsages } from "./useAgentUsages";
-import { quotaResetSummary, type ManualQuotaSource, type ManualQuotaSummary, type ManualResets } from "./manualQuota";
+import { isAntigravityAccount, quotaResetSummary, type ManualQuotaSource, type ManualQuotaSummary, type ManualResets } from "./manualQuota";
 import { useManualResets } from "./useManualResets";
 import { DshProblemNote, DshQuotaRing } from "./DshQuotaRing";
 import { QuotaRings } from "./QuotaRings";
@@ -44,8 +44,13 @@ export function AgentQuotaRings({ usages: given, manualRecords, onOpenManual }: 
   const enabled = new Set(usages.enabledSources ?? []);
   // The open session panel already ticks every 30s. readAt can stay zero without a local login.
   const now = Date.now();
-  const manual = (source: ManualQuotaSource) => enabled.has(source)
-    ? quotaResetSummary(records[source], now, t.localeTag, text.manual) : undefined;
+  const manual = (source: ManualQuotaSource) => {
+    if (!enabled.has(source)) return;
+    const heading = t.settings.agent.tools.manual.antigravity.heading;
+    const automatic = source === "antigravity" && records[source]?.some(({ id }) => isAntigravityAccount(id));
+    return quotaResetSummary(records[source], now, t.localeTag, automatic
+      ? { ...text.manual, heading, badge: (count) => `${heading} · ${count}` } : text.manual);
+  };
   const dsh = manual("dsh");
   const workbuddy = manual("workbuddy");
   const openManual = (source: ManualQuotaSource) => (onOpenManual ? () => onOpenManual(source) : undefined);

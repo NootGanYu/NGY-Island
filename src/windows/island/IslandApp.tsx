@@ -224,6 +224,7 @@ export function IslandApp() {
     agentSessionGroup: settings.agentSessionGroup,
     agentShowActivity: settings.agentShowActivity,
     agentListHeight,
+    agentQuotaPanelOpen: page === "agents" && pickerOpen,
     fontScale: settings.islandFontPercent / 100,
     agentUsageLines: settings.agentShowUsage ? usageLineCount(agentUsages) : 0,
     agentAlertRowHeight: agentCardHeight,

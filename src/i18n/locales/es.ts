@@ -2311,7 +2311,7 @@ const es: Translations = {
     todoSync: {
       title: "Sincronización entre dispositivos",
       description: "Al iniciar sesión se descargan los datos de la nube y se combinan con los locales. Se usa HTTPS y el servidor guarda los datos sin cifrado adicional. Usa una contraseña única.",
-      pluginScope: "Incluye estados de complementos, tareas, notas, proyectos, contabilidad, registros manuales de cuotas de IA (alias, horas de reinicio y notas) y ajustes de ciudad, jornada y sueldo. El historial del portapapeles, los mensajes, las credenciales y las rutas quedan en el dispositivo. Actualiza todos los equipos antes de continuar. Las versiones antiguas pausarán la sincronización.",
+      pluginScope: "Incluye estados de complementos, tareas, notas, proyectos, contabilidad, cuotas de IA (alias, horas de reinicio y notas, incluidos los registros automáticos de Antigravity) y ajustes de ciudad, jornada y sueldo. El historial del portapapeles, los mensajes, las credenciales y las rutas quedan en el dispositivo. Actualiza todos los equipos antes de continuar. Las versiones antiguas pausarán la sincronización.",
       upgradeTitle: "Solo se sincronizan tareas y notas",
       upgrade: "Incluir complementos",
       serverUrl: "URL del servidor",

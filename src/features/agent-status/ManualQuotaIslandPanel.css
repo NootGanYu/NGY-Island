@@ -64,6 +64,11 @@
   gap: var(--space-xs);
 }
 
+/* Weekly countdowns add a second line. Keep four accounts visible at the default scale. */
+.manual-quota-island .manual-quota__list:has(.manual-quota__auto) {
+  max-height: 264px;
+}
+
 /* Single compact row per account inside the wide island card: alias | reset time | actions. */
 .manual-quota-island .manual-quota__item {
   grid-template-columns: minmax(0, 1fr) auto auto;

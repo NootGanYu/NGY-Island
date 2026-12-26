@@ -11,6 +11,10 @@ export function isManualQuotaSource(value: string): value is ManualQuotaSource {
 export type ManualReset = { id: string; alias: string; resetsAt: number; note?: string };
 export type ManualResets = Partial<Record<ManualQuotaSource, ManualReset[]>>;
 
+export function isAntigravityAccount(id: string) {
+  return /^agy:[0-9a-f]{64}(?::[1-9]\d*)?$/.test(id);
+}
+
 export const MAX_MANUAL_RESETS = 20;
 export const MAX_ALIAS_LENGTH = 40;
 export const MAX_NOTE_LENGTH = 80;

@@ -60,3 +60,26 @@
 .manual-quota__error {
   color: var(--color-error-text);
 }
+
+.manual-quota__reader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin-bottom: var(--space-sm);
+  font-size: var(--island-text-size);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.manual-quota__reader .settings-link-button {
+  flex: none;
+}
+
+.manual-quota__item .manual-quota__auto {
+  color: var(--color-accent);
+}
+
+.manual-quota-island .manual-quota__item:has(.manual-quota__auto) .manual-quota__actions {
+  grid-area: 1 / 3;
+}

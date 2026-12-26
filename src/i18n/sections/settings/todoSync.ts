@@ -85,7 +85,7 @@ export type SettingsTodoSyncText = {
 export const zhCN: SettingsTodoSyncText = {
   title: "跨设备同步",
   description: "登录后先拉取云端，再合并本机数据。数据通过 HTTPS 传输，服务端未额外加密，请使用独立密码。",
-  pluginScope: "同步插件开关、待办与笔记、项目、记账、手动登记的 AI 额度（账号别名、重置时间和备注）及常用配置（含天气城市、上下班和薪资）。不上传剪贴板历史、消息正文、凭据或本机路径。请先更新所有设备，旧版将暂停同步。",
+  pluginScope: "同步插件开关、待办与笔记、项目、记账、AI 额度记录（含 Antigravity 自动记录的账号别名和重置时间，以及备注）及常用配置（含天气城市、上下班和薪资）。不上传剪贴板历史、消息正文、凭据或本机路径。请先更新所有设备，旧版将暂停同步。",
   upgradeTitle: "目前仅同步待办和笔记",
   upgrade: "开启插件同步",
   serverUrl: "服务器地址",
@@ -169,7 +169,7 @@ export const zhCN: SettingsTodoSyncText = {
 export const en: SettingsTodoSyncText = {
   title: "Cross-device sync",
   description: "Signing in fetches cloud data first and merges it with this device. HTTPS protects transfers. The server stores data without extra encryption. Use a unique password.",
-  pluginScope: "Syncs plugin switches, todos, notes, projects, bookkeeping, manual AI quota records (account aliases, reset times and notes) and preferences such as weather city, work hours and salary. Clipboard history, message bodies, credentials and device paths stay local. Update every device first. Older versions will pause sync.",
+  pluginScope: "Syncs plugin switches, todos, notes, projects, bookkeeping, AI quota records (account aliases, reset times and notes, including automatic Antigravity records) and preferences such as weather city, work hours and salary. Clipboard history, message bodies, credentials and device paths stay local. Update every device first. Older versions will pause sync.",
   upgradeTitle: "Currently syncing todos and notes only",
   upgrade: "Include plugins",
   serverUrl: "Server URL",

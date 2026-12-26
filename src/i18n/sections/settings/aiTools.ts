@@ -10,6 +10,10 @@ export type AiToolsText = {
   quotaToggle: string;
   manual: {
     title: string; empty: string; manage: string;
+    antigravity: {
+      title: string; hint: string; read: string; reading: string; current: (alias: string) => string;
+      missing: string; signedOut: string; noWeek: string; unavailable: string; auto: string; heading: string;
+    };
     edit: string; extend: string; delete: string; confirmDelete: string; limit: (count: number) => string;
     add: string; save: string; cancel: string; alias: string; time: string; note: string;
     aliasRequired: string; timeRequired: string; saveFailed: string;
@@ -32,6 +36,11 @@ export const aiTools = {
     connection: "连接", sessions: "会话", quota: "额度", reminders: "提醒",
     quotaToggle: "在 Agent 页显示额度环",
     manual: {
+      antigravity: {
+        title: "账号与重置时间", hint: "自动记录当前 agy 账号，按重置时间排序", read: "立即读取", reading: "正在读取 agy 当前账号…",
+        current: (alias) => `当前账号 · ${alias}`, missing: "未找到 agy，请先安装 Antigravity CLI", signedOut: "请先在 agy 中登录",
+        noWeek: "当前账号还没有 Gemini 周重置时间", unavailable: "未能确认账号或额度，已保留原记录", auto: "自动", heading: "周额度重置",
+      },
       title: "手动账号登记", empty: "尚未登记 7 天额度重置时间", manage: "管理",
       edit: "编辑", extend: "+7 天", delete: "删除", confirmDelete: "确认删除", limit: (count) => `每个工具最多登记 ${count} 个账号。`,
       add: "新增账号", save: "保存", cancel: "取消", alias: "账号别名", time: "7 天额度重置时间", note: "备注（选填）",
@@ -51,6 +60,11 @@ export const aiTools = {
     connection: "Connection", sessions: "Sessions", quota: "Quota", reminders: "Alerts",
     quotaToggle: "Show quota rings on the Agent page",
     manual: {
+      antigravity: {
+        title: "Accounts & weekly resets", hint: "Automatically tracks the active agy account, soonest reset first", read: "Read now", reading: "Checking the active agy account…",
+        current: (alias) => `Current account · ${alias}`, missing: "Install the Antigravity CLI to read this account", signedOut: "Sign in to agy first",
+        noWeek: "No Gemini weekly reset reported yet", unavailable: "Couldn’t verify the account or quota. Saved records are unchanged.", auto: "Auto", heading: "Weekly resets",
+      },
       title: "Manual accounts", empty: "No 7-day quota resets recorded", manage: "Manage",
       edit: "Edit", extend: "+7 days", delete: "Delete", confirmDelete: "Confirm deletion", limit: (count) => `Up to ${count} accounts per tool.`,
       add: "Add account", save: "Save", cancel: "Cancel", alias: "Account alias", time: "7-day quota reset time", note: "Note (optional)",
@@ -70,6 +84,11 @@ export const aiTools = {
     connection: "接続", sessions: "セッション", quota: "使用枠", reminders: "通知",
     quotaToggle: "Agent ページに使用枠リングを表示",
     manual: {
+      antigravity: {
+        title: "アカウントと週間枠", hint: "agy のアカウントを自動記録し、リセットが近い順に表示", read: "今すぐ取得", reading: "agy のアカウントを確認中…",
+        current: (alias) => `現在のアカウント · ${alias}`, missing: "Antigravity CLI をインストールしてください", signedOut: "agy にログインしてください",
+        noWeek: "Gemini の週間リセット日時はまだありません", unavailable: "アカウントや利用枠を確認できません。保存済みの記録を保持しました。", auto: "自動", heading: "週間リセット",
+      },
       title: "アカウントの手動登録", empty: "7 日間の使用枠のリセット日時は未登録です", manage: "管理",
       edit: "編集", extend: "+7 日", delete: "削除", confirmDelete: "削除を確定", limit: (count) => `ツールごとに最大 ${count} 件まで登録できます。`,
       add: "アカウントを追加", save: "保存", cancel: "キャンセル", alias: "アカウントの別名", time: "7 日間の使用枠のリセット日時", note: "メモ（任意）",
@@ -89,6 +108,11 @@ export const aiTools = {
     connection: "연결", sessions: "세션", quota: "사용량", reminders: "알림",
     quotaToggle: "Agent 페이지에 사용량 링 표시",
     manual: {
+      antigravity: {
+        title: "계정과 주간 한도", hint: "현재 agy 계정을 자동 기록하고 초기화가 가까운 순으로 표시합니다", read: "지금 읽기", reading: "현재 agy 계정 확인 중…",
+        current: (alias) => `현재 계정 · ${alias}`, missing: "Antigravity CLI를 설치해 주세요", signedOut: "먼저 agy에 로그인하세요",
+        noWeek: "아직 Gemini 주간 초기화 시간이 없습니다", unavailable: "계정 또는 한도를 확인하지 못해 기존 기록을 유지했습니다.", auto: "자동", heading: "주간 초기화",
+      },
       title: "계정 수동 등록", empty: "등록된 7일 할당량 초기화 시간이 없습니다", manage: "관리",
       edit: "편집", extend: "+7일", delete: "삭제", confirmDelete: "삭제 확인", limit: (count) => `도구당 최대 ${count}개 계정을 등록할 수 있습니다.`,
       add: "계정 추가", save: "저장", cancel: "취소", alias: "계정 별칭", time: "7일 할당량 초기화 시간", note: "메모(선택 사항)",
@@ -108,6 +132,11 @@ export const aiTools = {
     connection: "Conexión", sessions: "Sesiones", quota: "Cuota", reminders: "Avisos",
     quotaToggle: "Mostrar anillos de cuota en la página Agent",
     manual: {
+      antigravity: {
+        title: "Cuentas y reinicios", hint: "Registro automático de la cuenta de agy, por orden de reinicio", read: "Leer ahora", reading: "Comprobando la cuenta de agy…",
+        current: (alias) => `Cuenta actual · ${alias}`, missing: "Instala la CLI de Antigravity para leer la cuenta", signedOut: "Inicia sesión en agy",
+        noWeek: "Aún no hay reinicio semanal de Gemini", unavailable: "No se pudo verificar la cuenta o la cuota. Los datos no han cambiado.", auto: "Auto", heading: "Reinicios semanales",
+      },
       title: "Cuentas manuales", empty: "Sin reinicios de cuota de 7 días registrados", manage: "Gestionar",
       edit: "Editar", extend: "+7 días", delete: "Eliminar", confirmDelete: "Confirmar eliminación", limit: (count) => `Máximo de ${count} cuentas por herramienta.`,
       add: "Añadir cuenta", save: "Guardar", cancel: "Cancelar", alias: "Alias de la cuenta", time: "Reinicio de la cuota de 7 días", note: "Nota (opcional)",

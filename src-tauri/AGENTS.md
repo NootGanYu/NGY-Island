@@ -13,6 +13,7 @@ src-tauri/src/
 ├── agent_approval/          # 在岛上审批（B6 第 2 期）：127.0.0.1 上的审批端点（标准库 TcpListener，挂起时能发现 Agent 断开）、按会话排队、等待上限、agent-approval.json
 ├── agent_status/            # AI 代理状态：快照、运行标记、Codex / Claude Code hook 安装；hooks/ 为编入二进制的 hook 脚本（Windows .cmd/.ps1 与 macOS POSIX .sh）；sound_packs.rs 为导入的音效包（应用数据目录的 sound-packs/）
 │                            #   sqlite_read.rs 只读打开 Cursor / Hermes 的库；sqlite_snapshot.rs 把持续写入的 WAL 库（Antigravity）复制到临时目录后读副本，按文件时间增量
+│                            #   antigravity_account.rs 调用本机 agy，在查询 Gemini 周额度前后核对当前登录账号
 │                            #   antigravity_quota.rs 查询本机语言服务器，antigravity_quota_windows.rs 解析真实双窗口；antigravity_quota_cache.rs 保存最后成功的额度快照，不保存凭据
 │                            #   codex_activity.rs：增量保存 rollout 的 turn 边界，fixtures/ 为脱敏的真实记录
 │                            #   reply_marker.rs：可选的回复状态标记（B9），增删 CLAUDE.md 里岛屿自己的那段说明、识别回复末行的标记

@@ -190,6 +190,13 @@ test("getExpandedIslandHeight sizes the Agent page from measured or estimated co
     getExpandedIslandHeight(baseExpandedInput({ agentSessionCount: 0, agentSessions: [], agentUsageLines: 0, agentListHeight: 240 })),
     78 + 118,
   );
+  // An open account panel supplies a current measurement independent of the session list.
+  assert.equal(
+    getExpandedIslandHeight(baseExpandedInput({
+      agentSessionCount: 0, agentSessions: [], agentQuotaPanelOpen: true, agentListHeight: 334,
+    })),
+    78 + 30 + 334,
+  );
   // Alert / approval cards override the session list height.
   assert.equal(
     getExpandedIslandHeight(baseExpandedInput({ agentSessions: fiveFolded, agentListHeight: 150, agentAlertRowHeight: 92 })),
