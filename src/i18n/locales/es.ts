@@ -2311,7 +2311,7 @@ const es: Translations = {
     todoSync: {
       title: "Sincronización entre dispositivos",
       description: "Al iniciar sesión se descargan los datos de la nube y se combinan con los locales. Se usa HTTPS y el servidor guarda los datos sin cifrado adicional. Usa una contraseña única.",
-      pluginScope: "Incluye estados de complementos, tareas, notas, proyectos, contabilidad y ajustes de ciudad, jornada y sueldo. El historial del portapapeles, los mensajes, las credenciales y las rutas quedan en el dispositivo. Actualiza todos los equipos antes de continuar. Las versiones antiguas pausarán la sincronización.",
+      pluginScope: "Incluye estados de complementos, tareas, notas, proyectos, contabilidad, registros manuales de cuotas de IA (alias, horas de reinicio y notas) y ajustes de ciudad, jornada y sueldo. El historial del portapapeles, los mensajes, las credenciales y las rutas quedan en el dispositivo. Actualiza todos los equipos antes de continuar. Las versiones antiguas pausarán la sincronización.",
       upgradeTitle: "Solo se sincronizan tareas y notas",
       upgrade: "Incluir complementos",
       serverUrl: "URL del servidor",
@@ -2351,6 +2351,7 @@ const es: Translations = {
       errorVersion: "Los datos en la nube usan un formato más reciente. Actualiza la aplicación antes de sincronizar.",
       errorStorage: "No hay espacio local suficiente para guardar el estado de sincronización.",
       errorConflict: "Hubo escrituras simultáneas en conflicto. Inténtalo de nuevo en un momento.",
+      errorManualQuotaLimit: "Al combinar los registros se superarían las 20 cuentas manuales de una herramienta de IA. Elimina las que sobren y vuelve a sincronizar.",
       errorInvalidUrl: "Introduce una URL de servidor HTTPS válida.",
       errorUpgradeRequired: "Esta versión de escritorio es demasiado antigua para sincronizar con el miniprograma. Actualiza la aplicación.",
       errorMobileDisabled: "El acceso del miniprograma de WeChat no está habilitado en el servidor.",

@@ -1,7 +1,8 @@
-import { useLayoutEffect, useState, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { SettingsInput } from "../../components/settings/SettingsInput";
 import { SettingsLinkButton } from "../../components/settings/SettingsLinkButton";
 import { useTranslation } from "../../i18n";
+import { withPluginDataLock } from "../../lib/pluginDataLock";
 import {
   MAX_ALIAS_LENGTH, MAX_MANUAL_RESETS, MAX_NOTE_LENGTH, formatResetMask, parseResetInput,
   resetInputValue, sortedResets,
@@ -32,6 +33,7 @@ export function useManualQuotaEditor(
   const [draft, setDraft] = useState<Draft | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const saving = useRef(false);
 
   const resetsAt = draft ? parseResetInput(draft.time, draft.original?.resetsAt) : null;
   const invalid = !draft?.alias.trim() ? text.aliasRequired : resetsAt === null ? text.timeRequired : null;
@@ -42,8 +44,11 @@ export function useManualQuotaEditor(
     setFailed(false);
     setDraft(draftFrom(original));
   };
-  const apply = (change: ManualResetChange) => {
-    const next = updateManualResets(source, change);
+  const apply = async (change: ManualResetChange) => {
+    if (saving.current) return;
+    saving.current = true;
+    const next = await withPluginDataLock(() => updateManualResets(source, change)).catch(() => null);
+    saving.current = false;
     if (!next) return setFailed(true);
     onAllChange(next);
     reset();
@@ -51,7 +56,8 @@ export function useManualQuotaEditor(
   const save = () => {
     if (!draft || invalid || resetsAt === null) return;
     const id = draft.original?.id ?? globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
-    apply({ kind: draft.original ? "edit" : "add", record: { id, alias: draft.alias, resetsAt, note: draft.note } });
+    const record = { id, alias: draft.alias, resetsAt, note: draft.note };
+    void apply(draft.original ? { kind: "edit", original: draft.original, record } : { kind: "add", record });
   };
 
   return {

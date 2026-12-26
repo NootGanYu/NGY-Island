@@ -46,7 +46,7 @@ Windows 与 macOS 共用同一前端包与 Rust 领域模块，macOS 宿主通�
 
 待办每日 Markdown 的可选反向同步由 `features/todos/todoMarkdownSync.ts` 串行协调（稳定采样、三方合并、防回环），`useTodoFileSync.ts` 负责日期/目录生命周期和低频轮询；Rust `system/todo_sync.rs` 提供受限读取及版本比较写入。默认关闭时仍走原 `todo_export.rs` 单向导出。偏好、恢复副本与数据流见 [data-storage.md](data-storage.md)，命令契约见 [contracts.md](contracts.md)。
 
-内置 `sync` 插件由 `features/sync/` 负责账号设置、主窗口独立调度、插件状态和可迁移配置投影、项目与记账合并。待办关闭时同步仍可运行。同步底层由前端 `features/todo-sync/` 与 Rust `system/todo_cloud_sync/` 负责：纯函数 `snapshot.ts`/`merge.ts` 做按日期文档的三方合并与删除墓碑，`syncEngine.ts` 做单飞拉取、409 重试与恢复日志，`useCloudSync.ts` 在岛窗口调度并把远端结果应用回 `useTodos`（晚于今天的日期先存 `fly-island-todo-sync-future`；`useTodoRollover` 跨天时通过 `startDay` 按 id 合并）。小岛各窗口、同步和店管家共用 `session.rs` 的进程会话。`session_store.rs` 仅在恢复、保存或清理登录时通过 `platform/credentials.rs` 静默访问系统凭据库。保存失败时仍可使用已通过服务端验证的内存会话。HTTPS 客户端使用既有 `reqwest`（rustls）。自建服务端为独立 crate `sync-server/`（axum + SQLite，Docker 部署），API、合并规则、资源占用与安全边界见 [todo-sync.md](../todo-sync.md)，契约见 [contracts.md](contracts.md)，存储键见 [data-storage.md](data-storage.md)。
+内置 `sync` 插件由 `features/sync/` 负责账号设置、主窗口独立调度、插件状态和可迁移配置投影、项目、记账与 AI 工具手动额度记录的合并。手动额度记录通过 `features/agent-status/index.ts` 复用原有校验和存储，按工具与记录 ID 区分账号。待办关闭时同步仍可运行。同步底层由前端 `features/todo-sync/` 与 Rust `system/todo_cloud_sync/` 负责：纯函数 `snapshot.ts`/`merge.ts` 做按日期文档的三方合并与删除墓碑，`syncEngine.ts` 做单飞拉取、409 重试与恢复日志，`useCloudSync.ts` 在岛窗口调度并把远端结果应用回 `useTodos`（晚于今天的日期先存 `fly-island-todo-sync-future`；`useTodoRollover` 跨天时通过 `startDay` 按 id 合并）。小岛各窗口、同步和店管家共用 `session.rs` 的进程会话。`session_store.rs` 仅在恢复、保存或清理登录时通过 `platform/credentials.rs` 静默访问系统凭据库。保存失败时仍可使用已通过服务端验证的内存会话。HTTPS 客户端使用既有 `reqwest`（rustls）。自建服务端为独立 crate `sync-server/`（axum + SQLite，Docker 部署），API、合并规则、资源占用与安全边界见 [todo-sync.md](../todo-sync.md)，契约见 [contracts.md](contracts.md)，存储键见 [data-storage.md](data-storage.md)。
 
 待办图标位于 `features/todos/icons/`，设置页和收起岛共用渲染组件。自定义 SVG 校验后作为独立图片渲染，收起岛的剩余数量来自当前待办列表。
 
@@ -129,7 +129,7 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 
 ## 项目
 
-可选内置原生插件 `projects` 默认未安装，经插件市场安装后启用。`features/projects/` 负责纯逻辑、存储与导入导出格式：项目与事项的增删改、待办/进行中/验证/已完成四态与完成前状态记忆、固定排序与进度统计、按需归一化 `fly-island-projects`。展开岛「项目」页包含项目切换条、事项进度、添加事项弹窗和横向状态筛选。列表按项目恢复上次手动选择的筛选项，初次显示全部。状态下拉菜单负责切换状态，行内保留编辑按钮。岛内事项统一勾选后从筛选栏删除。岛内和设置页通过 `useProjectItemSelection.ts` 管理临时选择，`ProjectSelectionActions` 提供清空选择和确认删除入口。确认后 `deleteSelectedItems` 在写锁内比对记录并整批删除。设置窗口独立「项目」页按状态分组管理全部事项，并提供 JSON 导出与确认覆盖导入。`src-tauri/src/system/projects_transfer.rs` 只封装原生 `.json` 文件对话框读写。项目与每日待办独立。开启插件同步后，`sync` 也会同步停用时保留的项目、事项和账本。项目、记账与同步共用 `lib/pluginDataLock.ts` 的写锁，保存编辑前检查原记录是否已更改。
+可选内置原生插件 `projects` 默认未安装，经插件市场安装后启用。`features/projects/` 负责纯逻辑、存储与导入导出格式：项目与事项的增删改、待办/进行中/验证/已完成四态与完成前状态记忆、固定排序与进度统计、按需归一化 `fly-island-projects`。展开岛「项目」页包含项目切换条、事项进度、添加事项弹窗和横向状态筛选。列表按项目恢复上次手动选择的筛选项，初次显示全部。状态下拉菜单负责切换状态，行内保留编辑按钮。岛内事项统一勾选后从筛选栏删除。岛内和设置页通过 `useProjectItemSelection.ts` 管理临时选择，`ProjectSelectionActions` 提供清空选择和确认删除入口。确认后 `deleteSelectedItems` 在写锁内比对记录并整批删除。设置窗口独立「项目」页按状态分组管理全部事项，并提供 JSON 导出与确认覆盖导入。`src-tauri/src/system/projects_transfer.rs` 只封装原生 `.json` 文件对话框读写。项目与每日待办独立。开启插件同步后，`sync` 也会同步停用时保留的项目、事项和账本。项目、记账、手动额度记录与同步共用 `lib/pluginDataLock.ts` 的写锁，保存编辑前检查原记录是否已更改。
 
 ## 时间与天气及排列预览（2026-11-19）
 

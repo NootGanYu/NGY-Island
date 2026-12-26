@@ -35,7 +35,7 @@ macOS 双端适配（2026-12-16）：新增 `get_platform_capabilities()`，返�
 
 ## 跨设备同步插件
 
-内置插件 `sync` 的设置页为 `plugin:sync`。新登录同步待办、笔记、计划待办、归档、项目、记账、插件开关与白名单配置。旧用户主动扩展范围。剪贴板历史、消息正文、授权、凭据及设备路径留在本机。详细设计与数据模型见 [docs/todo-sync.md](../todo-sync.md)。
+内置插件 `sync` 的设置页为 `plugin:sync`。新登录同步待办、笔记、计划待办、归档、项目、记账、AI 工具手动账号记录、插件开关与白名单配置。旧用户主动扩展范围。剪贴板历史、消息正文、授权、凭据及设备路径留在本机。详细设计与数据模型见 [docs/todo-sync.md](../todo-sync.md)。
 
 Tauri 命令（Rust `system/todo_cloud_sync/`，前端 `features/todo-sync/api.ts`）：
 
@@ -172,7 +172,7 @@ LX 查询兼容扩展：`get_lyrics` 的 `query.lxEnabled`、`query.lxFallback` 
 | `fly-island-wechat-hide-minimized-taskbar`（字符串 `"true"` 开启，缺失或其他值关闭） | `features/messages/wechat/storage.ts` |
 | `fly-island-translation-settings` 的 `direction` 字段和 `translate_text` 命令参数接受 `原文语言/目标语言`（如 `fr/ja`、`auto/zh-TW`），并保留旧 `auto` 与固定方向值 | `features/translation/storage.ts` |
 | 截图新增 `translate_text_batch({ texts, direction, provider, baseUrl, model })`：接受最多 32 段，返回与 `texts` 同序的译文；无法可靠对齐时返回 `null`，由前端限流回退。原 `translate_text` 不变 | `features/translation/api.ts` |
-| `fly-island-agent-manual-quota-resets`（按工具 ID 映射到 `[{ id, alias, resetsAt, note? }]`。仅限 `claudeCode`、`codex`、`dsh`、`workbuddy`、`kimiCode`、`zcode`、`antigravity`，每工具最多 20 条。工具内 ID 唯一，别名去首尾空白后为 1–40 字符，备注最多 80 字符，7 天额度重置时间为 Unix 毫秒。仅供本机展示，跨窗口通过 storage 事件同步，不参与自动额度、提醒、云同步或配置迁移） | `features/agent-status/storage.ts` |
+| `fly-island-agent-manual-quota-resets`（按工具 ID 映射到 `[{ id, alias, resetsAt, note? }]`。仅限 `claudeCode`、`codex`、`dsh`、`workbuddy`、`kimiCode`、`zcode`、`antigravity`，每工具最多 20 条。工具内 ID 唯一，别名去首尾空白后为 1–40 字符，备注最多 80 字符，7 天额度重置时间为 Unix 毫秒。跨窗口通过 storage 事件同步。开启插件同步后，桌面 v2 可选字段 `plugins.preferences.manualQuotaResets.records` 沿用此格式，`removed` 按工具 ID 保存已删除的记录 ID 数组。手动记录不参与自动额度、提醒或配置迁移） | `features/agent-status/storage.ts`、`features/sync/data/index.ts` |
 | `fly-island-agent-approval`（`{ onIsland, whenInFront }`：Agent 的权限请求在岛上审批，默认关；`whenInFront` 为会话窗口在前台时也弹卡片，2026-11-09 起不再是设置项，读取时总按默认（关）；开着时岛屿让审批端点挂起请求） | `features/agent-status/approvals/storage.ts` |
 | `fly-island-agent-hidden-sessions`（`{ "<provider>:<sessionId>": updatedAt }`：在 Agent 页手动移除的会话，只隐藏不删记录；值是移除时那一轮的开始时间（以前存的是最后写入时间），开始新一轮才自动回来，最多 200 条） | `features/agent-status/hiddenSessions.ts` |
 | `fly-island-agent-seen-turns`（`{ "<provider>:<sessionId>": 轮次 }`：在 Agent 页看过的会话，轮次是这一轮的开始时间，卡在半路时是最后写入时间；重启岛屿后看过的不再提醒，最多 300 条） | `features/agent-status/unseen.ts` |

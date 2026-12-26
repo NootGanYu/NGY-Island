@@ -9,6 +9,7 @@
 | 基础模块与内置插件 | 同步已开启、已安装但关闭、未安装三种状态。同步插件自身由本机控制，不支持的功能保持云端原值，下架的插件不会在新设备自动安装。 |
 | 待办 | 今日待办、每日笔记、计划待办和归档历史。 |
 | 项目与记账 | 项目、事项、状态、备注、账目、收支分类与折叠显示开关。当前选中项目、各项目筛选和导入标记留在本机。 |
+| AI 工具手动账号 | 同一账号的桌面设备同步手动登记的账号别名、7 天额度重置时间和备注。已有记录会自动合并，新增、编辑、延长 7 天和删除都会同步。各设备按本地时区显示同一时刻。自动查询的额度、登录状态和额度环筛选仍留在本机。 |
 | 跨设备偏好 | 通过 `features/sync/preferences.ts` 列出的字段同步，包括天气城市、上下班时间和薪资、金价提醒、翻译方向、部分消息、截图与显示选项。 |
 | 独立安装的插件包 | 同一市场插件在本机已安装且受支持时，恢复开关及清单定义的布尔、数字和选项配置。不会下载或启动未安装的程序，不传开发插件、自由文本或秘密字段。 |
 
@@ -31,9 +32,10 @@
 服务端把每个用户的数据当作一个不透明 JSON 文档，带单调递增的 `revision`。v2 沿用原来的 API 和版本控制，在下面的 v1 待办文档上把 `v` 改为 `2` 并增加 `plugins`。只启用原同步范围的客户端继续读写 v1。
 
 - `plugins.switches` 按插件 ID 存放 `on`、`off`、`absent`，`preferences` 按白名单投影。首次同步采用云端已有开关及偏好，此后按字段比较共同基线。
+- `plugins.preferences.manualQuotaResets` 是可选字段。`records` 按工具和记录 ID 合并，`removed` 按工具保存已删除的 ID。旧文档缺少该字段时保留已有记录，明确删除优先于并发编辑。同一记录的不同字段可独立合并，同时修改同一字段时先采用云端值，可在同步设置里改选本机值。单个工具合并后超过 20 条会暂停本次同步，清理多余记录后可重试。手机和小程序不读取这些记录。
 - `plugins.projects`、`items`、`bookkeeping.records` 按 ID 合并。项目和事项同时修改时按更新时间取较新记录，账目同时修改时优先保留本地修改。分类按名称合并。删除优先，删除项目也删除其下事项，`plugins.removed` 保存三类记录的删除 ID。
 - 从项目备份恢复时，已在本机同步基线中标记删除的项目或事项会获分配新 ID，项目引用和选中项随之更新。
-- 应用前重新检查本地数据，在项目与记账共用的写锁内保存。写入失败不推进基线，下轮重取并合并。旧的 pending 日志只覆盖待办部分。不同平台均保留本机不支持的云端开关和配置。
+- 应用前重新检查本地数据，在项目、记账与 AI 手动账号共用的写锁内保存。写入失败不推进基线，下轮重取并合并。旧的 pending 日志只覆盖待办部分。不同平台均保留本机不支持的云端开关和配置。
 
 
 ```json
@@ -129,7 +131,7 @@ Nginx 去掉 `/ngy-sync/` 前缀后转发到服务（默认监听 `127.0.0.1:180
 
 ## 测试
 
-- 前端纯逻辑：`node --test tests/unit/plugin-sync.test.mjs tests/unit/todo-cloud-sync*.test.mjs`（以及 `pnpm check` 的全部单测）。
+- 前端纯逻辑测试运行 `node --test tests/unit/plugin-sync.test.mjs tests/unit/manual-quota*.test.mjs tests/unit/todo-cloud-sync*.test.mjs`（以及 `pnpm check` 的全部单测）。
 - 浏览器回归：`pnpm test:regression todo-cloud-sync`、`pnpm test:regression settings.html?test=1`。
 - 客户端 Rust：`cargo test --manifest-path src-tauri/Cargo.toml todo_cloud_sync`，以及全量 `cargo test --manifest-path src-tauri/Cargo.toml`、clippy。
 - 服务端：`cargo test --manifest-path sync-server/Cargo.toml`、`cargo clippy --manifest-path sync-server/Cargo.toml --all-targets -- -D warnings`；CI 单独 job 并纳入聚合 `check`。
