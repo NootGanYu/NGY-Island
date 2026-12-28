@@ -38,7 +38,7 @@ pub(crate) async fn translate_text_batch(
         return Ok(None);
     }
     let source = if automatic_pair && provider.kind == ProviderKind::Google { "auto" } else { source };
-    let output = free::translate_marked(client()?, provider, &input, source, target).await?;
+    let output = free::translate_marked(&client()?, provider, &input, source, target).await?;
     Ok(output.and_then(|output| parse_marked(&output, texts.len())))
 }
 

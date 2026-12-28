@@ -1,6 +1,5 @@
 //! HTTPS transport for the self-hosted sync service. Errors are stable codes, never bodies.
 
-use std::sync::OnceLock;
 use std::time::Duration;
 
 use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, AUTHORIZATION, CONTENT_TYPE};
@@ -8,24 +7,24 @@ use reqwest::{Client, Response, StatusCode};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::system::updater::{apply_proxy, CachedProxyClient};
+
 use super::session::StoredSession;
 
 const MAX_RESPONSE_BYTES: usize = 4 * 1024 * 1024 + 256 * 1024;
 
-static CLIENT: OnceLock<Result<Client, String>> = OnceLock::new();
+static CLIENT: CachedProxyClient = CachedProxyClient::new();
 
-pub fn http_client() -> Result<&'static Client, String> {
-    CLIENT
-        .get_or_init(|| {
-            Client::builder()
-                .connect_timeout(Duration::from_secs(5))
-                .timeout(Duration::from_secs(20))
-                .redirect(reqwest::redirect::Policy::none())
-                .build()
-                .map_err(|_| "todo-sync:network".to_string())
-        })
-        .as_ref()
-        .map_err(Clone::clone)
+pub fn http_client() -> Result<Client, String> {
+    CLIENT.get(|proxy| {
+        let builder = Client::builder()
+            .connect_timeout(Duration::from_secs(5))
+            .timeout(Duration::from_secs(20))
+            .redirect(reqwest::redirect::Policy::none());
+        apply_proxy(builder, proxy)
+            .and_then(reqwest::ClientBuilder::build)
+            .map_err(|_| "todo-sync:network".to_string())
+    })
 }
 
 pub fn normalize_server_url(raw: &str) -> Result<String, String> {

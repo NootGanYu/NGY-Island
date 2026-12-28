@@ -104,7 +104,7 @@ pub async fn todo_sync_register(
 ) -> Result<SessionInfo, String> {
     let base_url = client::normalize_server_url(&server_url)?;
     let http = client::http_client()?;
-    let auth = client::register(http, &base_url, email.trim(), &password, &invite_code).await?;
+    let auth = client::register(&http, &base_url, email.trim(), &password, &invite_code).await?;
     sign_in(&app, base_url, auth).await
 }
 
@@ -117,7 +117,7 @@ pub async fn todo_sync_login(
 ) -> Result<SessionInfo, String> {
     let base_url = client::normalize_server_url(&server_url)?;
     let http = client::http_client()?;
-    let auth = client::login(http, &base_url, email.trim(), &password).await?;
+    let auth = client::login(&http, &base_url, email.trim(), &password).await?;
     sign_in(&app, base_url, auth).await
 }
 
@@ -131,7 +131,7 @@ pub async fn todo_sync_logout(app: AppHandle) -> Result<(), String> {
     if let Some(session) = session? {
         if let Ok(http) = client::http_client() {
             tauri::async_runtime::spawn(async move {
-                let _ = client::logout(http, &session).await;
+                let _ = client::logout(&http, &session).await;
             });
         }
     }
@@ -149,7 +149,7 @@ pub async fn todo_sync_fetch(
         return Err("todo-sync:cancelled".to_string());
     }
     let http = client::http_client()?;
-    match client::fetch(http, &session, since_revision).await {
+    match client::fetch(&http, &session, since_revision).await {
         Ok(result) => Ok(TodoSyncFetchResult {
             changed: result.changed,
             revision: result.revision,
@@ -177,7 +177,7 @@ pub async fn todo_sync_push(
         return Err("todo-sync:cancelled".to_string());
     }
     let http = client::http_client()?;
-    match client::push(http, &session, base_revision, data).await {
+    match client::push(&http, &session, base_revision, data).await {
         Ok(client::PushResponse::Saved {
             revision,
             updated_at,
@@ -215,7 +215,7 @@ pub async fn todo_sync_mobile_access(
         return Err("todo-sync:cancelled".to_string());
     }
     let http = client::http_client()?;
-    match mobile::fetch_access(http, &session).await {
+    match mobile::fetch_access(&http, &session).await {
         Ok(status) if load_current_session().await?.as_ref() == Some(&session) => Ok(status),
         Ok(_) => Err("todo-sync:cancelled".to_string()),
         Err(error) => {
@@ -236,7 +236,7 @@ pub async fn todo_sync_mobile_revoke_access(
         return Err("todo-sync:cancelled".to_string());
     }
     let http = client::http_client()?;
-    match mobile::revoke_access(http, &session).await {
+    match mobile::revoke_access(&http, &session).await {
         Ok(()) => Ok(()),
         Err(error) => {
             if error == "todo-sync:unauthorized" {
@@ -256,7 +256,7 @@ pub async fn todo_sync_mobile_devices(
         return Err("todo-sync:cancelled".to_string());
     }
     let http = client::http_client()?;
-    match mobile::fetch_devices(http, &session).await {
+    match mobile::fetch_devices(&http, &session).await {
         Ok(devices) if load_current_session().await?.as_ref() == Some(&session) => Ok(devices),
         Ok(_) => Err("todo-sync:cancelled".to_string()),
         Err(error) => {
@@ -278,7 +278,7 @@ pub async fn todo_sync_mobile_revoke_device(
         return Err("todo-sync:cancelled".to_string());
     }
     let http = client::http_client()?;
-    match mobile::revoke_device(http, &session, &install_id).await {
+    match mobile::revoke_device(&http, &session, &install_id).await {
         Ok(()) => Ok(()),
         Err(error) => {
             if error == "todo-sync:unauthorized" {
