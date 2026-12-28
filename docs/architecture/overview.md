@@ -12,7 +12,9 @@ Windows 与 macOS 共用同一前端包与 Rust 领域模块，macOS 宿主通�
 
 ### 微信小程序与跨设备同步
 
-`wechat-mini/` 是独立的微信小程序。桌面同步插件通过 `src-tauri/src/system/todo_cloud_sync/` 查看并撤销小程序授权。小程序使用与桌面相同的账号邮箱和密码登录服务端（不需要桌面端生成一次性验证码）。`sync-server/src/mobile/` 只向小程序返回账单、待办和项目所需的字段。手机逐项写入，服务端在事务内更新同一份桌面 v2 文档和版本号。桌面仍使用原来的快照接口。接入步骤见[微信小程序一期计划](../wechat-mini-plan.md)。
+[ngy-island Android](../../mobile/README.md) 在 `mobile/` 独立构建。`androidApp` 管理 Compose 页面、Keystore、AlarmManager、系统通知和 WorkManager。`shared` 管理 Room 本地事务、离线操作、冲突、提醒轮次与 Ktor 同步。桌面端各自决定是否响铃，展开待办显示云端保存状态和手机最近确认。设备使用安装实例单独授权。服务端在快照及逐项写入后维护共享计划、跨日来源和设备回执。
+
+`wechat-mini/` 是独立的微信小程序。桌面同步插件通过 `src-tauri/src/system/todo_cloud_sync/` 查看并撤销小程序授权。小程序使用与桌面相同的账号邮箱和密码登录服务端（不需要桌面端生成一次性验证码）。`sync-server/src/mobile/` 向小程序和独立 App 返回账单、待办和项目所需的字段。手机逐项写入，服务端在事务内更新同一份桌面 v2 文档和版本号。桌面仍使用原来的快照接口。接入步骤见[微信小程序一期计划](../wechat-mini-plan.md)。
 
 ## 运行时架构
 
@@ -44,7 +46,7 @@ Windows 与 macOS 共用同一前端包与 Rust 领域模块，macOS 宿主通�
 
 待办每日 Markdown 的可选反向同步由 `features/todos/todoMarkdownSync.ts` 串行协调（稳定采样、三方合并、防回环），`useTodoFileSync.ts` 负责日期/目录生命周期和低频轮询；Rust `system/todo_sync.rs` 提供受限读取及版本比较写入。默认关闭时仍走原 `todo_export.rs` 单向导出。偏好、恢复副本与数据流见 [data-storage.md](data-storage.md)，命令契约见 [contracts.md](contracts.md)。
 
-内置 `sync` 插件由 `features/sync/` 负责账号设置、主窗口独立调度、插件状态和可迁移配置投影、项目与记账合并。待办关闭时同步仍可运行。同步底层由前端 `features/todo-sync/` 与 Rust `system/todo_cloud_sync/` 负责：纯函数 `snapshot.ts`/`merge.ts` 做按日期文档的三方合并与删除墓碑，`syncEngine.ts` 做单飞拉取、409 重试与恢复日志，`useCloudSync.ts` 在岛窗口调度并把远端结果应用回 `useTodos`（晚于今天的日期先存 `fly-island-todo-sync-future`；`useTodoRollover` 跨天时通过 `startDay` 按 id 合并）。登录会话只持久化到系统凭据库。Rust 进程内复用会话，macOS 通过 `platform/credentials.rs` 隔离静默访问和用户主动授权。HTTPS 客户端使用既有 `reqwest`（rustls）。自建服务端为独立 crate `sync-server/`（axum + SQLite，Docker 部署），API、合并规则、资源占用与安全边界见 [todo-sync.md](../todo-sync.md)，契约见 [contracts.md](contracts.md)，存储键见 [data-storage.md](data-storage.md)。
+内置 `sync` 插件由 `features/sync/` 负责账号设置、主窗口独立调度、插件状态和可迁移配置投影、项目、记账与 AI 工具额度记录的合并。手动记录和 Antigravity 自动记录通过 `features/agent-status/index.ts` 复用原有校验和存储，按工具与记录 ID 区分账号。待办关闭时同步仍可运行。同步底层由前端 `features/todo-sync/` 与 Rust `system/todo_cloud_sync/` 负责：纯函数 `snapshot.ts`/`merge.ts` 做按日期文档的三方合并与删除墓碑，`syncEngine.ts` 做单飞拉取、409 重试与恢复日志，`useCloudSync.ts` 在岛窗口调度并把远端结果应用回 `useTodos`（晚于今天的日期先存 `fly-island-todo-sync-future`；`useTodoRollover` 跨天时通过 `startDay` 按 id 合并）。小岛各窗口、同步和店管家共用 `session.rs` 的进程会话。`session_store.rs` 仅在恢复、保存或清理登录时通过 `platform/credentials.rs` 静默访问系统凭据库。保存失败时仍可使用已通过服务端验证的内存会话。HTTPS 客户端使用既有 `reqwest`（rustls）。自建服务端为独立 crate `sync-server/`（axum + SQLite，Docker 部署），API、合并规则、资源占用与安全边界见 [todo-sync.md](../todo-sync.md)，契约见 [contracts.md](contracts.md)，存储键见 [data-storage.md](data-storage.md)。
 
 待办图标位于 `features/todos/icons/`，设置页和收起岛共用渲染组件。自定义 SVG 校验后作为独立图片渲染，收起岛的剩余数量来自当前待办列表。
 
@@ -64,7 +66,9 @@ WorkBuddy 官方授权与账单解析在 `workbuddy_official.rs`，登录任务�
 
 Z Code 的 Coding Plan 额度由 `agent_status/zcode_usage.rs` 查询，优先读取 Windows 凭据管理器中的手动 API Key 配置（`zcode_api_key.rs`），未配置时回退到 Z Code 桌面版登录凭据；设置页只拿到 Key 是否存在与掩码。额度缓存在原生内存中，Key 或平台变更时清除。
 
-Antigravity 的额度仍由 `agent_status/antigravity_quota.rs` 向本机语言服务器查询，`antigravity_quota_windows.rs` 解析 `RetrieveUserQuotaSummary` 的真实 5 小时／每周窗口，`antigravity_quota_cache.rs` 在岛屿自己的缓存目录保存成功快照，关闭来源应用或重启岛屿后沿用原始时间与模型窗口。前端 `QuotaRings.tsx` 负责上下弧与独立悬停区域，`AgentProviderMark.tsx` 使用 `assets/brands/marks/` 的无底板品牌标志；会话列表的 `AgentProviderIcon.tsx` 继续使用原始应用磁贴。
+Antigravity 的账号列表由 `features/agent-status/useAntigravityReset.ts` 通过 `agent_status/antigravity_account.rs` 读取。Rust 在查询 Gemini 每周额度前后核对 CLI 当前登录身份。前端等查询完成后再获取跨窗口写锁，按账号更新变动的时间，并复用现有额度同步。
+
+Antigravity 的额度环仍由 `agent_status/antigravity_quota.rs` 向本机语言服务器查询，`antigravity_quota_windows.rs` 解析 `RetrieveUserQuotaSummary` 的真实 5 小时／每周窗口，`antigravity_quota_cache.rs` 在岛屿自己的缓存目录保存成功快照，关闭来源应用或重启岛屿后沿用原始时间与模型窗口。前端 `QuotaRings.tsx` 负责上下弧与独立悬停区域，`AgentProviderMark.tsx` 使用 `assets/brands/marks/` 的无底板品牌标志；会话列表的 `AgentProviderIcon.tsx` 继续使用原始应用磁贴。
 
 微信的进程解析、窗口归属和主窗口选择统一在 `wechat_reminders/source.rs`，供打开动作、提醒监听、摘要读取和探测程序复用；需比较完整路径时使用 `win32/process.rs` 的 canonicalize 与归一化回退。微信摘要开启时，微信提醒服务通过 `win32/caption_close.rs` 将微信关闭按钮的点击转为最小化，通过 `win32/taskbar.rs` 控制最小化窗口的任务栏按钮。
 
@@ -127,7 +131,7 @@ main.tsx → windows/ → features/ → components/、lib/、utils/、i18n/、st
 
 ## 项目
 
-可选内置原生插件 `projects` 默认未安装，经插件市场安装后启用。`features/projects/` 负责纯逻辑、存储与导入导出格式：项目与事项的增删改、待办/进行中/验证/已完成四态与完成前状态记忆、固定排序与进度统计、按需归一化 `fly-island-projects`。展开岛「项目」页包含项目切换条、事项进度、添加事项弹窗和横向状态筛选。列表按项目恢复上次手动选择的筛选项，初次显示全部。状态下拉菜单负责切换状态，行内保留编辑按钮。岛内事项统一勾选后从筛选栏删除。岛内和设置页通过 `useProjectItemSelection.ts` 管理临时选择，`ProjectSelectionActions` 提供清空选择和确认删除入口。确认后 `deleteSelectedItems` 在写锁内比对记录并整批删除。设置窗口独立「项目」页按状态分组管理全部事项，并提供 JSON 导出与确认覆盖导入。`src-tauri/src/system/projects_transfer.rs` 只封装原生 `.json` 文件对话框读写。项目与每日待办独立。开启插件同步后，`sync` 也会同步停用时保留的项目、事项和账本。项目、记账与同步共用 `lib/pluginDataLock.ts` 的写锁，保存编辑前检查原记录是否已更改。
+可选内置原生插件 `projects` 默认未安装，经插件市场安装后启用。`features/projects/` 负责纯逻辑、存储与导入导出格式：项目与事项的增删改、待办/进行中/验证/已完成四态与完成前状态记忆、固定排序与进度统计、按需归一化 `fly-island-projects`。展开岛「项目」页包含项目切换条、事项进度、添加事项弹窗和横向状态筛选。列表按项目恢复上次手动选择的筛选项，初次显示全部。状态下拉菜单负责切换状态，行内保留编辑按钮。岛内事项统一勾选后从筛选栏删除。岛内和设置页通过 `useProjectItemSelection.ts` 管理临时选择，`ProjectSelectionActions` 提供清空选择和确认删除入口。确认后 `deleteSelectedItems` 在写锁内比对记录并整批删除。设置窗口独立「项目」页按状态分组管理全部事项，并提供 JSON 导出与确认覆盖导入。`src-tauri/src/system/projects_transfer.rs` 只封装原生 `.json` 文件对话框读写。项目与每日待办独立。开启插件同步后，`sync` 也会同步停用时保留的项目、事项和账本。项目、记账、手动额度记录与同步共用 `lib/pluginDataLock.ts` 的写锁，保存编辑前检查原记录是否已更改。
 
 ## 时间与天气及排列预览（2026-11-19）
 

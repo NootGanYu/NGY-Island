@@ -86,7 +86,7 @@ try {
   if (manual) {
     await click(".todo-date-picker__button");
   } else {
-    check(!document.querySelector(".todo-reminder-time"), "the optional reminder time is hidden by default");
+    check(document.querySelector(".todo-reminder-time"), "time remains editable while local notifications are off");
     const baseHeight = height();
     await hover(true);
     await click(".todo-date-picker__button");
@@ -133,7 +133,7 @@ try {
     await update(async () => { await new Promise(resolve => setTimeout(resolve, 350)); });
     check(document.querySelector(".island--collapsed"), "hover-out collapse resumes after the calendar closes");
     await update(() => {
-      localStorage.setItem("fly-island-settings", JSON.stringify({ ...settings, scheduledTodoReminders: true }));
+      localStorage.setItem("fly-island-settings", JSON.stringify({ ...settings, scheduledTodoReminders: query.get("theme") === "light" }));
       window.dispatchEvent(new StorageEvent("storage", { key: "fly-island-settings" }));
     });
     await click(".island__open-button");
@@ -153,6 +153,18 @@ try {
     await click(".todo-form__submit");
     const saved = JSON.parse(localStorage.getItem("fly-island-scheduled-todos") ?? "[]") as { remindAt?: number }[];
     check(saved[0]?.remindAt === new Date(`${tomorrow}T09:30:00`).getTime(), "a future task keeps its selected reminder time");
+    await click(".todo-page-toggle--count");
+    for (const time of ["10:45", ""]) {
+      await update(() => {
+        const input = document.querySelector<HTMLInputElement>(".scheduled-list__item input[type=time]")!;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, time);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      const items = JSON.parse(localStorage.getItem("fly-island-scheduled-todos") ?? "[]") as { remindAt?: number }[];
+      check(items.length === 1 && items[0]?.remindAt === (time ? new Date(`${tomorrow}T10:45:00`).getTime() : undefined),
+        time ? "edit the existing reminder without duplicating the task" : "clear its time without deleting the task");
+    }
     await update(() => root.unmount());
     document.documentElement.dataset.testResult = "passed";
   }

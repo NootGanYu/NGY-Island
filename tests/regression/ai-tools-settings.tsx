@@ -232,7 +232,7 @@ if (!automated) {
 
   const manualTitle = locale === "en" ? "Manual accounts" : "手动账号登记";
   await querySettings(manualTitle);
-  const manualResult = result(manualTitle, text.plugins.market.items.antigravity.name);
+  const manualResult = result(text.agent.tools.manual.antigravity.title, text.plugins.market.items.antigravity.name);
   check(document.querySelectorAll(".settings-search__item").length === 7 && manualResult,
     "Only the seven built-in and native quota tools index manual accounts");
   await click(manualResult!);

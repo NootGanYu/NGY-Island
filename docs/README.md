@@ -13,6 +13,7 @@
 
 - [店管家推送插件 Spec](dianguanjia-push.md)：内置原生插件「店管家」的上下游推送契约、双段链路（内网 HTTP + 公网 HTTPS SSE）、服务端表与接口、桌面端接入及验收清单。
 - [跨设备同步插件](todo-sync.md)：账号、快照模型与三方合并、客户端/服务端协议、自部署与安全边界。
+- [ngy-island Android 工程](../mobile/README.md)与[四端验收单](../mobile/ACCEPTANCE.md)，涵盖自建服务联调、提醒、离线、升级与验收证据。
 - [微信小程序一期开发计划](wechat-mini-plan.md)，列出小程序、灵动岛同步插件与京东云服务端的改动、联调顺序和验收用例。
 - [配置备份与迁移](config-transfer.md)：配置导出/导入范围、恢复与回滚。
 - [待办倒计时](todo-timer.md)：计时状态与提醒。

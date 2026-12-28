@@ -48,6 +48,7 @@ const overlay = {
     },
   },
   bundle: {
+    active: true,
     createUpdaterArtifacts: true,
   },
 };

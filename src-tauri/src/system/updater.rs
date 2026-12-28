@@ -39,7 +39,40 @@ pub(super) fn normalize_proxy(raw: &str) -> Option<String> {
     })
 }
 
-/// Proxy for the updater: explicit env vars win, else the Windows system proxy.
+/// Parses `scutil --proxy` output on macOS and returns an HTTP proxy URL when
+/// HTTPS or HTTP proxying is enabled (preferring HTTPS, ignoring SOCKS-only).
+#[cfg(any(target_os = "macos", test))]
+pub(super) fn parse_macos_scutil_proxy(output: &str) -> Option<String> {
+    let field = |name: &str| {
+        output.lines().find_map(|line| {
+            let (key, value) = line.split_once(':')?;
+            (key.trim() == name).then_some(value.trim())
+        })
+    };
+    let pick = |enable_key: &str, host_key: &str, port_key: &str| {
+        if field(enable_key) != Some("1") {
+            return None;
+        }
+        let host = field(host_key).filter(|host| !host.is_empty())?;
+        let port = field(port_key).filter(|port| !port.is_empty() && *port != "0");
+        if host.contains("://") {
+            return Some(host.to_string());
+        }
+        let formatted_host = if host.contains(':') && !host.starts_with('[') {
+            format!("[{host}]")
+        } else {
+            host.to_string()
+        };
+        Some(match port {
+            Some(port) => format!("http://{formatted_host}:{port}"),
+            None => format!("http://{formatted_host}"),
+        })
+    };
+    pick("HTTPSEnable", "HTTPSProxy", "HTTPSPort")
+        .or_else(|| pick("HTTPEnable", "HTTPProxy", "HTTPPort"))
+}
+
+/// Proxy for the updater: explicit env vars win, else the OS system proxy.
 #[tauri::command]
 pub fn get_updater_proxy() -> Option<String> {
     for key in ["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"] {
@@ -63,7 +96,18 @@ pub fn get_updater_proxy() -> Option<String> {
             "ProxyServer",
         )?)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        let output = std::process::Command::new("/usr/sbin/scutil")
+            .arg("--proxy")
+            .output()
+            .ok()?;
+        if !output.status.success() {
+            return None;
+        }
+        parse_macos_scutil_proxy(&String::from_utf8_lossy(&output.stdout))
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         None
     }
@@ -87,7 +131,30 @@ pub fn updater_configured(app: AppHandle) -> bool {
 mod tests {
     use serde_json::{json, Value};
 
-    use super::normalize_proxy;
+    use super::{normalize_proxy, parse_macos_scutil_proxy};
+
+    #[test]
+    fn macos_scutil_proxy_prefers_https_and_skips_socks_only() {
+        let enabled = "\
+<dictionary> {
+  HTTPEnable : 1
+  HTTPPort : 7890
+  HTTPProxy : 127.0.0.1
+  HTTPSEnable : 1
+  HTTPSPort : 7891
+  HTTPSProxy : 127.0.0.1
+  SOCKSEnable : 1
+  SOCKSPort : 7892
+  SOCKSProxy : 127.0.0.1
+}";
+        assert_eq!(parse_macos_scutil_proxy(enabled).as_deref(), Some("http://127.0.0.1:7891"));
+
+        let http_only = "HTTPEnable : 1\nHTTPProxy : ::1\nHTTPPort : 8080\nHTTPSEnable : 0\n";
+        assert_eq!(parse_macos_scutil_proxy(http_only).as_deref(), Some("http://[::1]:8080"));
+
+        let socks_only = "HTTPEnable : 0\nHTTPSEnable : 0\nSOCKSEnable : 1\nSOCKSProxy : 127.0.0.1\nSOCKSPort : 1080\n";
+        assert_eq!(parse_macos_scutil_proxy(socks_only), None);
+    }
 
     #[test]
     fn proxy_settings_yield_the_http_proxy_and_skip_socks() {

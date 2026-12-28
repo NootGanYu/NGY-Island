@@ -1,3 +1,4 @@
+import { ReminderDeviceStatusBadge } from "./ReminderDeviceStatusBadge";
 import { useRef, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { Check, GripVertical, Trash2 } from "lucide-react";
 import { useTranslation } from "../../i18n";
@@ -115,6 +116,7 @@ export function TodoListItem({
       )}
       {isTodayMode && (
         <>
+          <ReminderDeviceStatusBadge todo={todo} />
           {isUpdateTodo(todo) ? <UpdateTodoAction /> : <TodoStartControl
             todo={todo}
             isActive={isActive}

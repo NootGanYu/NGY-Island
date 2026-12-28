@@ -1,5 +1,5 @@
-// Preserve the lock name used by the original project writer. A sync can write
-// projects and bookkeeping together, so both editors must enter the same lock.
+// Preserve the original lock name. Sync can write projects, bookkeeping and
+// manual quota resets together, so their editors must all take the same lock.
 const LOCK_NAME = "fly-island-projects";
 
 /** Older WebViews without Web Locks serialize via an empty IndexedDB store.

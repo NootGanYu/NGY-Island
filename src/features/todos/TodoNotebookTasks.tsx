@@ -96,7 +96,7 @@ export function TodoNotebookTasks({
         className="todo-form todo-form--dated"
         onSubmit={(event) => {
           event.preventDefault();
-          onAddTodo(scheduledReminders ? time : undefined);
+          onAddTodo(time || undefined);
           setTime("");
         }}
       >
@@ -110,9 +110,9 @@ export function TodoNotebookTasks({
           onChange={(event) => onDraftChange(event.currentTarget.value)}
         />
         <TodoDatePicker value={draftDate} today={currentDate} disabled={false} onChange={onDraftDateChange} />
-        {scheduledReminders && <input type="time" className="todo-reminder-time"
-          aria-label={t.notebook.reminderTime} title={t.notebook.reminderTime}
-          value={time} onChange={(event) => setTime(event.currentTarget.value)} />}
+        <input type="time" className="todo-reminder-time"
+          aria-label={t.notebook.reminderTime}
+          value={time} onChange={(event) => setTime(event.currentTarget.value)} />
       </form>
       {scheduledReminders && reminderTitles.length > 0 && <div className="todo-reminder-banner" role="status">
         {t.notebook.reminderDue(reminderTitles.join(t.localeTag.startsWith("zh") || t.localeTag.startsWith("ja") ? "、" : ", "))}

@@ -41,6 +41,15 @@ export async function checkTodoSync(openPage: (category: string) => Promise<void
   check(todoSyncCalls.some((call) => call.command === "todo_sync_register" && call.args.email === "user@example.com"),
     "sync: register sends the native command");
   check(row("当前账号")?.textContent?.includes("user@example.com"), "sync: the signed-in account is displayed");
+  const device = () => row("Xiaomi 14 (Android · 12345678)");
+  check(device()?.textContent?.includes("权限正常") && device()?.textContent?.includes("手机已安排 1/1"),
+    "sync: a phone shows permissions and current-version registration coverage");
+  await act(async () => button("撤销此设备")!.click());
+  await flush();
+  check(todoSyncCalls.some(call => call.command === "todo_sync_mobile_revoke_device" && call.args.installId === "ngy-12345678") &&
+    !todoSyncCalls.some(call => call.command === "todo_sync_mobile_revoke_access") &&
+    device()?.textContent?.includes("已退出或授权失效") && Boolean(button("撤销小程序授权")),
+    "sync: revoking the selected phone keeps mini-program access separate");
   const toggleRow = [...panel.querySelectorAll<HTMLElement>(".settings-row")]
     .find((item) => item.textContent?.includes("启用跨设备同步"))!;
   const toggle = toggleRow.querySelector<HTMLInputElement>("input[role=switch]")!;

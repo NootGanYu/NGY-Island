@@ -23,6 +23,8 @@ export function normalizeTodo(todo: Partial<TodoItem>): TodoItem {
     title: todo.title?.trim() ?? "",
     completed: Boolean(todo.completed),
     ...normalizeReminderAt(todo.remindAt),
+    ...(typeof todo.carriedFrom?.id === "string" && typeof todo.carriedFrom.date === "string"
+      ? { carriedFrom: { id: todo.carriedFrom.id, date: todo.carriedFrom.date } } : {}),
     createdAt: typeof todo.createdAt === "number" ? todo.createdAt : Date.now(),
   };
 }
@@ -108,4 +110,3 @@ export function parseTodoArchives(stored: string | null): TodoArchive[] {
     return [];
   }
 }
-

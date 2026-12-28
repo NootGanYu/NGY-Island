@@ -351,6 +351,13 @@ pub async fn post_operation(
             let (cy, cm, cd) = civil_date_from_ms(now, offset);
             let today = format_ymd(cy, cm, cd);
 
+            let mut req = req;
+            if req.entity=="todo" && req.action=="update" && req.changes.len()==1 && req.changes.get("completed")==Some(&Value::Bool(true)) {
+                if let Some(date)=req.date.as_deref().filter(|date| *date < today.as_str()) {
+                    req.id=super::carryover::resolve(&tx, session.user_id, &req.id, date, &today)?;
+                    req.date=Some(today.clone());
+                }
+            }
             let outcome = match req.entity.as_str() {
                 "ledgerRecord" => apply_ledger_op(&mut doc, &req, current_rev)?,
                 "todo" => apply_todo_op(&mut doc, &req, &today, now, current_rev)?,
@@ -376,6 +383,14 @@ pub async fn post_operation(
                     params![session.user_id, bumped_i64, now, serialized],
                 )
                 .map_err(|_| ApiError::internal())?;
+                if req.entity == "todo" || req.entity == "scheduledTodo" {
+                    crate::mobile::reminders::sync_reminder_plans_in_tx(
+                        &tx,
+                        session.user_id,
+                        &doc,
+                        now,
+                    )?;
+                }
                 bumped
             } else {
                 current_rev

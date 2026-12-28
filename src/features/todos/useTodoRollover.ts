@@ -48,7 +48,8 @@ export function useTodoRollover({
         .filter((todo) => !todo.completed && (carryOverIncompleteTodos || timerTodoIds.includes(todo.id)))
         .map((todo, index) => ({
           ...todo,
-          id: timerTodoIds.includes(todo.id) || linkedIds.has(todo.id) ? todo.id : createTodoId(),
+          id: todo.remindAt !== undefined || timerTodoIds.includes(todo.id) || linkedIds.has(todo.id) ? todo.id : createTodoId(),
+          carriedFrom: { id: todo.id, date: currentTodoDate },
           completed: false,
           createdAt: carryOverCreatedAt + index,
         }));

@@ -237,6 +237,11 @@ export function getAntigravityUsage() {
   return invoke<AgentUsage | null>("get_antigravity_usage");
 }
 
+/** agent_status/antigravity_account.rs AccountReset. Cached readings identify the local login only. */
+export function readAntigravityReset(force: boolean) {
+  return invoke<{ id: string; alias: string; resetsAt: number; cached: boolean } | null>("read_antigravity_reset", { force });
+}
+
 export const ZCODE_USAGE_CHANGED = "zcode-usage-changed";
 export function notifyZcodeUsageChanged(usage: AgentUsage | null) {
   return emit(ZCODE_USAGE_CHANGED, usage);

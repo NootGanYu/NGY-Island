@@ -71,10 +71,6 @@ export type DianguanjiaStateSnapshot = {
   liveEvent?: DianguanjiaEvent | null;
 };
 
-export type DianguanjiaSettings = {
-  notifyFilter: DianguanjiaNotifyFilter;
-};
-
 export const EMPTY_DIANGUANJIA_SNAPSHOT: DianguanjiaStateSnapshot = {
   enabled: false,
   status: "disabled",

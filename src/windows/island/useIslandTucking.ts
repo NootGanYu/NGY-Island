@@ -16,6 +16,7 @@ type IslandTuckingOptions = {
   settings: IslandSettings;
   navigation: ReturnType<typeof useIslandNavigation>;
   hasMessagePreview: boolean;
+  briefAlert?: boolean;
   onHoverEnter?: () => void;
   /** What "Stay visible while…" looks at (keepVisible.ts). */
   activity: Parameters<typeof keepVisibleReason>[1];
@@ -28,7 +29,7 @@ type IslandTuckingOptions = {
  * Collapsing the open island once the cursor has been away long enough (A), tucking the
  * collapsed island away when idle (B), sliding it out for what needs to be seen, and ending a peek.
  */
-export function useIslandTucking({ settings, navigation, hasMessagePreview, onHoverEnter, activity, gameHolds, browserOnIslandMonitor }: IslandTuckingOptions) {
+export function useIslandTucking({ settings, navigation, hasMessagePreview, briefAlert, onHoverEnter, activity, gameHolds, browserOnIslandMonitor }: IslandTuckingOptions) {
   const { mode, page, isTucked, isPeeking, peekRetractDelayMs, tuckSource, idleTuck, collapseIsland, tuckForBrowser, revealIsland, revealForMessage, endPeek } = navigation;
   const browserEnabled = canAutoTuck(settings, "browser");
   const browserActive = browserEnabled && browserOnIslandMonitor === true;
@@ -63,6 +64,13 @@ export function useIslandTucking({ settings, navigation, hasMessagePreview, onHo
   useEffect(() => () => window.clearTimeout(browserLeaveTimerRef.current), []);
   const pickerOpen = useIslandPickerOpen();
   const revealForBrowser = useCallback(() => revealIsland("browser"), [revealIsland]);
+  // A timed alert already includes its dwell time. Skip the extra hover grace
+  // only for the peek it opened, until the user or a longer preview takes over.
+  const [briefPeek, setBriefPeek] = useState(false);
+  useEffect(() => {
+    if (isTucked && briefAlert) setBriefPeek(true);
+    else if (!isPeeking || isHovering || mode === "expanded" || (hasMessagePreview && !briefAlert)) setBriefPeek(false);
+  }, [isTucked, briefAlert, isPeeking, isHovering, mode, hasMessagePreview]);
   useRevealOnMessage(hasMessagePreview, isTucked, revealForMessage);
   useBrowserAutoTuck(browserState, tuckForBrowser, revealForBrowser);
   const tuckState = {
@@ -105,7 +113,7 @@ export function useIslandTucking({ settings, navigation, hasMessagePreview, onHo
   // A preview holds the peek; the island slides back once it has gone and the cursor is away.
   const retractDelay = mode === "expanded"
     ? Math.max(settings.hoverCollapseDelayMs + 80, peekRetractDelayMs ?? 300)
-    : peekRetractDelayMs ?? undefined;
+    : briefPeek ? 0 : peekRetractDelayMs ?? undefined;
   useTuckPeek(!releaseIdle && tuckSource !== "browser" && retractsPeek(tuckState), endPeek, retractDelay);
   return nativeHoverRef;
 }

@@ -5,6 +5,7 @@ import {
   pendingDianguanjiaCount,
   countUnreadEvents,
   filterDianguanjiaEvents,
+  isImportantEvent,
   isPanelExpired,
   isSafeHttpsUrl,
   shouldPreviewLiveEvent,
@@ -69,16 +70,17 @@ test("isPanelExpired checks updatedAt + ttlSeconds boundary", () => {
   assert.equal(isPanelExpired(null, 9_999_999), false);
 });
 
-test("shouldPreviewLiveEvent blocks cold-start events and applies notifyFilter", () => {
+test("shouldPreviewLiveEvent only allows live warning and critical alerts", () => {
   const info = sampleEvent({ level: "info" });
   const warn = sampleEvent({ level: "warning" });
   const crit = sampleEvent({ level: "critical" });
 
-  assert.equal(shouldPreviewLiveEvent(warn, false, "all"), false);
-  assert.equal(shouldPreviewLiveEvent(info, true, "all"), true);
-  assert.equal(shouldPreviewLiveEvent(info, true, "important"), false);
-  assert.equal(shouldPreviewLiveEvent(warn, true, "important"), true);
-  assert.equal(shouldPreviewLiveEvent(crit, true, "important"), true);
+  assert.equal(shouldPreviewLiveEvent(warn, false), false);
+  assert.equal(shouldPreviewLiveEvent(crit, false), false);
+  assert.equal(shouldPreviewLiveEvent(undefined, true), false);
+  assert.equal(shouldPreviewLiveEvent(info, true), false);
+  assert.equal(shouldPreviewLiveEvent(warn, true), true);
+  assert.equal(shouldPreviewLiveEvent(crit, true), true);
 });
 
 test("filterDianguanjiaEvents, countUnreadEvents, and appendReadIds enforce 500-item cap", () => {
@@ -93,6 +95,7 @@ test("filterDianguanjiaEvents, countUnreadEvents, and appendReadIds enforce 500-
     ["e2", "e3"],
   );
   assert.equal(countUnreadEvents(events, ["e1"]), 2);
+  assert.equal(countUnreadEvents(events.filter(isImportantEvent), ["e2"]), 1);
 
   const many = Array.from({ length: 520 }, (_, i) => `id_${i}`);
   const capped = appendReadIds([], many);

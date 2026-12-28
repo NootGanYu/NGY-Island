@@ -332,7 +332,7 @@ pub async fn push(
     let response = client
         .put(endpoint(&session.server_url, "/api/v1/sync")?)
         .headers(auth_headers(&session.token)?)
-        .header("X-Sync-Capabilities", "field-conflict-v1")
+        .header("X-Sync-Capabilities", "field-conflict-v1,shared-reminders-v1")
         .header(CONTENT_TYPE, "application/json")
         .json(&PushRequest {
             base_revision,

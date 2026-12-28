@@ -5,6 +5,7 @@ export type TodoItem = {
   title: string;
   completed: boolean;
   remindAt?: number;
+  carriedFrom?: { id: string; date: string };
   createdAt: number;
   /** The update reminder, derived from the updater state and never stored. */
   kind?: "update";

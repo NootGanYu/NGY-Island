@@ -2,6 +2,7 @@ import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { I18nProvider } from "../../src/i18n";
+import { MANUAL_RESETS_KEY, loadManualResets, updateManualResets } from "../../src/features/agent-status";
 import type { PluginSnapshot } from "../../src/features/sync/data/index.ts";
 import { useCloudSync } from "../../src/features/sync";
 import { useTodos } from "../../src/features/todos/useTodos";
@@ -21,6 +22,8 @@ const futureDate = "2099-01-01";
 const serverUrl = "https://sync.example/ngy-sync";
 const accountKey = `${serverUrl}#7`;
 localStorage.setItem("fly-island-current-date", today);
+const manual = { id: "quota", alias: "Studio", note: "备用", resetsAt: 1_950_000_000_123 };
+localStorage.setItem(MANUAL_RESETS_KEY, JSON.stringify({ antigravity: [manual] }));
 localStorage.setItem("fly-island-todos", JSON.stringify([{ id: "a", title: "Alpha", completed: false, createdAt: 7 }]));
 
 type Snapshot = {
@@ -78,8 +81,8 @@ const check = (condition: unknown, label: string) => {
   messages.push(`PASS ${label}`);
 };
 const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 15)); });
-const waitFor = async (condition: () => boolean, label: string) => {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
+const waitFor = async (condition: () => boolean, label: string, attempts = 100) => {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
     if (condition()) return;
     await flush();
   }
@@ -132,13 +135,18 @@ try {
   check(baselineAfter?.revision === revision, "baseline advances after a pushed merge");
   check(JSON.parse(localStorage.getItem("fly-island-todo-sync-state") ?? "null")?.lastSyncedAt > 0, "state keeps a timestamp after syncing");
 
-  check(serverData?.v === 1, "an existing todo-only account has not opted in to plugin data");
+  check(serverData?.v === 1 && !JSON.stringify(serverData).includes(manual.alias),
+    "a todo-only account never uploads manual quota records");
   localStorage.setItem("fly-island-sync-account", accountKey);
   localStorage.setItem("fly-island-clipboard-history", "private-history-marker");
   localStorage.setItem("fly-island-translation-settings", JSON.stringify({ customBaseUrl: "private-provider-marker" }));
   await act(async () => requestTodoSyncNow());
   await waitFor(() => serverData?.v === 2, "opt-in did not upgrade the existing server document");
   const cloud = clone(serverData) as Snapshot;
+  const quota = cloud.plugins!.preferences.manualQuotaResets!;
+  check(quota.records.antigravity?.[0]?.resetsAt === manual.resetsAt, "opting in includes existing manual reset times");
+  const extended = manual.resetsAt + 604_800_000;
+  quota.records.antigravity = [{ ...manual, resetsAt: extended }];
   check(!JSON.stringify(cloud).includes("private-") && !("sync" in cloud.plugins!.switches),
     "the device's private data and the sync switch stay local");
   cloud.plugins!.switches.projects = "on";
@@ -159,6 +167,16 @@ try {
     "restores active and paused installations and preserves the sync plugin");
   check(JSON.parse(localStorage.getItem("fly-island-bookkeeping") ?? "null")?.records[0]?.id === "food",
     "paused plugins retain restored records");
+  check(loadManualResets().antigravity?.[0]?.resetsAt === extended,
+    "a remote extension is restored even when the tool is inactive");
+  await act(async () => {
+    updateManualResets("antigravity", { kind: "delete", id: manual.id });
+    window.dispatchEvent(new StorageEvent("storage", { key: MANUAL_RESETS_KEY }));
+  });
+  await waitFor(() => !!serverData?.plugins?.preferences.manualQuotaResets?.removed.antigravity?.includes(manual.id),
+    "the manual quota storage event did not sync the deletion", 300);
+  check(!serverData.plugins?.preferences.manualQuotaResets?.records.antigravity,
+    "deleting the last account syncs without a manual sync request");
   await act(async () => root.unmount());
   document.documentElement.dataset.testResult = "passed";
 } catch (error) {

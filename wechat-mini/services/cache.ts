@@ -58,6 +58,11 @@ export function loadSession(): MobileSession | null {
   return session;
 }
 
+export function expiredSession(): MobileSession | null {
+  const prior = activeStorage.get<MobileSession>(SESSION_KEY);
+  return prior?.token === "" && prior.user?.id ? prior : null;
+}
+
 export function saveSession(session: MobileSession): void {
   activeStorage.set(SESSION_KEY, session);
 }

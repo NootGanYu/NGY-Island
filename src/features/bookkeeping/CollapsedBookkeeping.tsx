@@ -16,7 +16,6 @@ export function CollapsedBookkeeping({ onOpen }: { onOpen: () => void }) {
       className="bookkeeping__collapsed"
       type="button"
       aria-label={label}
-      title={label}
       onClick={(event) => {
         event.stopPropagation();
         onOpen();

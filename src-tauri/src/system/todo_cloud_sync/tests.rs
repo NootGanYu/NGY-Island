@@ -195,6 +195,7 @@ fn session_info_serializes_without_token() {
             server_url: "https://fbkjsj.cn/ngy-sync".to_string(),
             email: "u@example.com".to_string(),
             user_id: 7,
+            temporary: false,
         }
     );
     let info = serde_json::to_value(stored.info()).unwrap();

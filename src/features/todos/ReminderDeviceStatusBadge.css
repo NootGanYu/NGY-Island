@@ -1,0 +1,52 @@
+.todo-phone-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  min-width: 0;
+  max-width: 48%;
+  overflow-wrap: anywhere;
+}
+.todo-item > .todo-phone-meta {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  max-width: 100%;
+}
+.todo-item:not(:focus-within) > .todo-phone-meta[data-empty="true"] { display: none; }
+.scheduled-list__item > .todo-phone-meta {
+  grid-column: 1;
+  grid-row: 2;
+  max-width: 100%;
+}
+.todo-phone-meta input {
+  flex: 0 0 auto;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  min-width: 0;
+  padding: 1px;
+}
+.todo-phone-meta time { white-space: nowrap; }
+.todo-phone-status {
+  max-width: 100%;
+  border: 0;
+  padding: 2px;
+  background: transparent;
+  color: inherit;
+  opacity: .76;
+  font: inherit;
+  font-size: 10px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  cursor: pointer;
+}
+.todo-phone-status[data-warning="true"] {
+  opacity: 1;
+  font-weight: 600;
+  text-decoration: underline dotted;
+}
+.todo-phone-status[aria-expanded="true"] { max-width: 100%; }
+.todo-phone-status span { display: block; white-space: pre-line; }
+.todo-phone-status:focus-visible { outline: 1px solid currentColor; }

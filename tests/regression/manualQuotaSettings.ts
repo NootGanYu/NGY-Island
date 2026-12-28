@@ -1,10 +1,18 @@
 import { act } from "react";
+import { pluginStore, SYNC_INPUT_KEYS } from "../../src/features/sync/storage";
+import { mergePluginSnapshots } from "../../src/features/sync/data";
 import { TRANSLATIONS, type LocaleCode } from "../../src/i18n";
+import { withPluginDataLock } from "../../src/lib/pluginDataLock";
 
 const key = "fly-island-agent-manual-quota-resets";
 const records = (): { id: string; alias: string; resetsAt: number; note?: string }[] =>
   JSON.parse(localStorage.getItem(key) ?? "{}").antigravity ?? [];
-const click = async (button: HTMLElement) => { await act(async () => button.click()); };
+const click = async (button: HTMLElement) => {
+  await act(async () => {
+    button.click();
+    await withPluginDataLock(() => {});
+  });
+};
 const dialog = () => document.querySelector<HTMLDialogElement>("dialog[open]")!;
 function action(label: string, root: Element = dialog()) {
   const found = [...root.querySelectorAll("button")].find((button) => button.textContent === label);
@@ -42,6 +50,11 @@ export async function checkManualEditor(row: HTMLElement, locale: LocaleCode, ch
     "An embedded save immediately updates the existing ring in the same window");
   check(first?.id && first.alias === "Studio" && first.resetsAt === new Date(2031, 4, 6, 8, 9, 42).getTime() && first.note === "备用"
     && summary().includes("08:09:42") && dialog().textContent?.includes("Studio"), "Save persists the trimmed alias, local second and note and refreshes the summary");
+  const store = await pluginStore(() => false);
+  const initial = store.capture();
+  const saved = initial.preferences.manualQuotaResets?.records.antigravity?.[0];
+  check(SYNC_INPUT_KEYS.has(key) && saved?.id === first.id && saved.resetsAt === first.resetsAt && saved.note === first.note,
+    "The plugin sync snapshot includes the account saved in the editor and listens for changes");
   await click(action(TRANSLATIONS[locale].common.close));
   await open();
   await click(action(t.edit));
@@ -76,6 +89,28 @@ export async function checkManualEditor(row: HTMLElement, locale: LocaleCode, ch
     await click(action(t.confirmDelete, item(name)));
   }
   check(!records().length && summary() === t.empty, "Confirmed deletion of the last record restores the empty state");
+  // The account can be removed before the very first upload finishes and saves a baseline.
+  const cleared = store.capture();
+  const merged = mergePluginSnapshots(initial, cleared, initial).data;
+  check(merged.preferences.manualQuotaResets?.removed.antigravity?.includes(first.id),
+    "Removing the last account propagates its deletion");
+  await act(async () => {
+    check(await store.apply(initial, cleared) === "saved", "A downloaded manual account is written to local storage");
+  });
+  check(item("Studio") && summary().includes("08:09:42")
+    && document.querySelector("#quota-probe .agent-quota__agent--antigravity .quota-rings__badge")?.textContent === "1",
+    "A download updates the open account list, settings summary and ring together");
+  await click(action(t.edit));
+  await fill("alias", "Old draft");
+  await act(async () => {
+    const current = store.capture(initial);
+    check(await store.apply(merged, current) === "saved", "Remote removal clears the final record");
+  });
+  await click(save());
+  check(!records().length && summary() === t.empty && dialog().textContent?.includes(t.saveFailed)
+    && !document.querySelector("#quota-probe .agent-quota__agent--antigravity .quota-rings__badge"),
+    "A stale editor cannot resurrect a remotely deleted account");
+  await click(action(t.cancel));
   await click(action(t.add));
   const input = dialog().querySelector("input")!;
   let escapedWindow = false;

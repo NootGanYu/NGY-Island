@@ -1,7 +1,7 @@
 <view class="page-wrap login-wrap">
   <view class="login-hero">
     <view class="login-logo">岛</view>
-    <text class="login-title">登录灵动岛</text>
+    <text class="login-title">登录 ngy-island</text>
     <text class="muted login-sub">使用桌面端「跨设备同步」的同一服务器和账号登录</text>
   </view>
 
@@ -30,15 +30,15 @@
     />
 
     <view class="login-advanced-toggle" bindtap="onToggleServer">
-      <text class="muted">同步服务器：{{serverUrl || '请填写桌面端的地址'}}</text>
-      <text class="login-link">{{showServer ? '收起' : '修改'}}</text>
+      <text class="muted">{{usingDefaultServer ? '使用内置同步服务器' : '使用自定义同步服务器'}}</text>
+      <text class="login-link">{{showServer ? '收起' : '自定义'}}</text>
     </view>
 
     <input
       wx:if="{{showServer}}"
       class="input-box login-field"
       type="text"
-      placeholder="https://fbkjsj.cn/ngy-sync"
+      placeholder="https://example.com/ngy-sync"
       value="{{serverUrl}}"
       bindinput="onServerInput"
     />

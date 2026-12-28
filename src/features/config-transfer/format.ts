@@ -14,6 +14,7 @@ export type ConfigBackup = {
 export const APP_STORAGE_PREFIXES = ["fly-island-"] as const;
 export const DEVICE_STORAGE_KEYS = [
   "fly-island-position", "fly-island-sync-account", "fly-island-sync-migrated", "fly-island-agent-manual-quota-resets",
+  "fly-island-antigravity-dismissed-accounts",
 ] as const;
 export const TRANSIENT_STORAGE_KEYS = [
   "fly-island-settings-focus", "fly-island-position-reset", "fly-island-panel-preview",

@@ -20,6 +20,7 @@ export function setMockPlatformCapabilities(next: PlatformCapabilities) {
 let revision = 0;
 export const commands: string[] = [];
 export const todoIconTemplate = { location: null as string | null };
+let phoneRevoked = false;
 let todoSyncSession: { serverUrl: string; email: string; userId: number } | null = null;
 export const todoSyncCalls: { command: string; args: Record<string, unknown> }[] = [];
 export function setMockTodoSyncSession(next: { serverUrl: string; email: string; userId: number } | null) { todoSyncSession = next; }
@@ -97,7 +98,25 @@ mockIPC((command, payload) => {
     case "set_media_shortcuts": mediaShortcutCalls.push({ enabled: Boolean(args.enabled), shortcuts: args.shortcuts as MusicShortcuts }); return null;
     case "set_launch_at_startup": return null;
     case "get_default_todo_save_directory": return "";
+    case "read_antigravity_reset": return null;
     case "todo_sync_status": return todoSyncSession;
+    case "todo_sync_mobile_access": return {
+      serverEnabled: true, eligible: true, enabled: true, blockReason: null, activeSessions: 1, timezone: "Asia/Shanghai",
+    };
+    case "todo_sync_mobile_devices": return {
+      devices: [{ installId: "ngy-12345678", clientType: "android-app", deviceLabel: "Xiaomi 14",
+        active: !phoneRevoked, lastSyncAt: Date.now(), permissionState: "ok", revokedAt: phoneRevoked ? Date.now() : null }],
+      plans: [{ todoId: "sample", reminderVersion: 2, remindAt: Date.now() + 60_000, completed: false, deleted: false }],
+      receipts: [{ installId: "ngy-12345678", todoId: "sample", confirmedVersion: 2,
+        status: "registered", reason: null, confirmedAt: Date.now() }],
+    };
+    case "todo_sync_mobile_revoke_device":
+      todoSyncCalls.push({ command, args });
+      phoneRevoked = true;
+      return null;
+    case "todo_sync_mobile_revoke_access":
+      todoSyncCalls.push({ command, args });
+      return null;
     case "todo_sync_login":
     case "todo_sync_register":
       todoSyncCalls.push({ command, args });
@@ -128,6 +147,9 @@ mockIPC((command, payload) => {
     case "dianguanjia_open_url": return null;
     case "save_todo_icon_template": return todoIconTemplate.location;
     case "get_clipboard_history": return { settings: clipboardSettings, items: [] };
+    case "sync_clipboard_enabled":
+      if (typeof args.enabled === "boolean") clipboardSettings.enabled = args.enabled;
+      return clipboardSettings.enabled;
     case "set_clipboard_history_settings":
       clipboardSettings = { ...clipboardSettings, ...(args.settings as object | undefined) };
       return { settings: clipboardSettings, items: [] };

@@ -63,8 +63,8 @@ function pushConflict(
   });
 }
 
-function buildTodo(id: string, title: string | null, completed: boolean, remindAt: number | undefined, createdAt: number): TodoItem {
-  return stableTodo({ id, title: title ?? "", completed, ...(remindAt !== undefined ? { remindAt } : {}), createdAt });
+function buildTodo(id: string, title: string | null, completed: boolean, remindAt: number | undefined, createdAt: number, carriedFrom?: TodoItem["carriedFrom"]): TodoItem {
+  return stableTodo({ id, carriedFrom, title: title ?? "", completed, ...(remindAt !== undefined ? { remindAt } : {}), createdAt });
 }
 
 function mergeTodo(
@@ -96,7 +96,7 @@ function mergeTodo(
           ? local.createdAt
           : preferLocal ? local.createdAt : remote.createdAt;
     return {
-      value: buildTodo(base.id, title.value, completed.value, remindAt.value, createdAt),
+      value: buildTodo(base.id, title.value, completed.value, remindAt.value, createdAt, base.carriedFrom ?? local.carriedFrom ?? remote.carriedFrom),
       conflicted: title.conflict || completed.conflict || remindAt.conflict,
     };
   }
@@ -110,6 +110,7 @@ function mergeTodo(
       completed.value,
       remindAt.value,
       preferLocal ? local.createdAt : remote.createdAt,
+      local.carriedFrom ?? remote.carriedFrom,
     ),
     conflicted: title.conflict || completed.conflict || remindAt.conflict,
   };

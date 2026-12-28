@@ -446,6 +446,15 @@ pub async fn put_sync(
             raw.split(',')
                 .any(|item| item.trim() == crate::mobile::DESKTOP_CAPABILITY_FIELD_CONFLICT)
         });
+    let has_shared_reminders_cap = headers
+        .get(crate::mobile::DESKTOP_CAPABILITY_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|raw| {
+            raw.split(',').any(|item| {
+                item.trim() == crate::mobile::reminders::DESKTOP_CAPABILITY_SHARED_REMINDERS
+            })
+        });
+    let incoming_doc = request.data.clone();
     let protect_desktop_writes = state.mobile.protect_desktop_writes;
     let (revision, updated_at) = state
         .db
@@ -466,6 +475,20 @@ pub async fn put_sync(
                     return Err(ApiError::status(
                         StatusCode::UPGRADE_REQUIRED,
                         "upgrade_required",
+                    ));
+                }
+                if mobile_enabled == Some(1)
+                    && is_v2
+                    && crate::mobile::reminders::detect_legacy_reminder_hazard(
+                        &transaction,
+                        user_id,
+                        &incoming_doc,
+                        has_shared_reminders_cap,
+                    )?
+                {
+                    return Err(ApiError::status(
+                        StatusCode::UPGRADE_REQUIRED,
+                        "legacy_reminder_overwrite",
                     ));
                 }
             }
@@ -517,6 +540,14 @@ pub async fn put_sync(
                     params![user_id, next_revision_i64, timestamp, serialized],
                 )
                 .map_err(|_| ApiError::internal())?;
+            if is_v2 {
+                crate::mobile::reminders::sync_reminder_plans_in_tx(
+                    &transaction,
+                    user_id,
+                    &incoming_doc,
+                    timestamp,
+                )?;
+            }
             transaction.commit().map_err(|_| ApiError::internal())?;
             Ok((next_revision, timestamp))
         })

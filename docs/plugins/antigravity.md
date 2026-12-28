@@ -6,6 +6,15 @@ Antigravity 是内置原生插件（作者 [lilipeng0615-cyber](https://github.c
 - `~/.gemini/antigravity`、`antigravity-cli`、`antigravity-ide` 下的 `conversation_summaries.db` 和各会话 `transcript.jsonl` 的末尾部分（读法见下一节）。
 - 额度：读取 `~/.gemini/antigravity/daemon/hub_*.json` 的连接信息，向 `127.0.0.1` 上的 Antigravity 语言服务器请求 `RetrieveUserQuotaSummary` 读取明确命名的 5 小时／每周窗口（各窗口取启用池的最紧值），旧服务器回退 `GetUserStatus` 的模型余额仅用于原有模型信息，不冒充时间窗口。端口必须确认由 Antigravity 进程监听，请求不走代理、不跟随重定向、最长 3 秒，失败时保留上次成功的额度；成功快照写入岛屿自己的缓存目录 `antigravity-quota.json`，不保存 token 或账号凭据。关闭 Antigravity、暂时没有对话或重启岛屿时，额度环仍在；没有成功快照或模型窗口已重置时显示暗色弧和「暂无数据」。旧快照保留原始时间，超过 7 天不从磁盘恢复。
 
+## 自动记录当前 agy 账号
+
+在 Mac 和 Windows 上使用同一个 `agy` 切换登录。小岛每次只读取当前账号，切号后保留旧账号。在小岛点 Antigravity 额度环，或到「设置 → AI 工具 → Antigravity → 账号与重置时间」查看列表。切号后可点「立即读取」。时间对应 Gemini 的每周额度重置，与 5 小时窗口、其他模型组和订阅到期日分开。
+
+- 开启该来源的额度展示或额度提醒后，小岛启动时检查一次，此后每 3 分钟检查登录身份。账号未变且时间仍有效时，完整额度查询间隔约 15 分钟。打开账号面板也会检查，手动读取可立即更新。
+- Windows 优先检查用户目录下的 `AppData/Local/agy/bin/agy.exe`。两端还会依次查找用户目录下 `.local/bin`、`.gemini/bin`、`.gemini/antigravity-cli/bin` 内的 `agy` 或 `agy.exe`。在 `agy usage --json` 前后分别运行 `agy login --status`，账号一致且存在有效的 `gemini-weekly` 时间才写入。读取失败、未登录或切号中途不会清除旧记录，也不为未登录的账号推算下一个周期。
+- 记录用邮箱摘要区分，默认别名是邮箱 @ 前的名称。重读只更新变化的时间，保留别名和备注。删除后自动检查会跳过该账号，主动读取可恢复记录。[跨设备同步](../todo-sync.md)合并两端记录，各台电脑独立登录 agy。
+
+On macOS and Windows, switching the active agy login adds that account to the list and keeps the others. Open the Antigravity ring and choose **Read now** to refresh immediately. Each entry tracks the Gemini weekly reset. Desktop sync shares the account ID, alias, reset time and note. Each device keeps its own agy login.
 
 ## 读取方式与延迟
 

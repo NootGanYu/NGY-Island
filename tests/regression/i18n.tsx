@@ -127,7 +127,9 @@ else {
     check(document.querySelector(".daily-note")?.getAttribute("aria-label") === TRANSLATIONS.en.notebook.dailyNoteLabel, "Daily notes follow the selected language");
     check(document.querySelector(".todo-view-switch__segment--active")?.textContent === "Notes", "The todo view switch is translated");
     await click(".todo-view-switch__segment[data-view='today']");
-    check(document.querySelectorAll("[title]").length === 0, "No hover tooltips on the island");
+    const tooltips = [...document.querySelectorAll("[title]")];
+    check(tooltips.length === 0, "No hover tooltips on the island" +
+      tooltips.map(node => ` [${node.tagName}.${node.getAttribute("class")}]`).join(""));
     await click("button.dot-button--messages[aria-label^='Messages']");
     check(document.querySelector(".qq-panel__empty")?.textContent?.includes("No messages"), "QQ panel uses English copy");
     await click(".message-sources button[aria-label='WeChat reminders']");

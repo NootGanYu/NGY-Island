@@ -285,17 +285,55 @@ pub async fn updater_download(on_event: Channel<DownloadEvent>) -> Result<(), St
     Ok(())
 }
 
-/// Installs the pending update, downloading it first unless `updater_download`
-/// already did. On Windows the installer exits the app and relaunches it.
-#[tauri::command]
-pub async fn updater_install(on_event: Channel<DownloadEvent>) -> Result<(), String> {
-    let update = pending()?.take().ok_or("No update to install")?;
-    if let Some(bytes) = downloaded()?.take() {
-        let _ = on_event.send(DownloadEvent::Finished);
-        return update.install(bytes).map_err(|error| error.to_string());
+/// Returns whether `exe` points to an executable inside a macOS `.app/Contents/MacOS/` bundle.
+/// Installing an updater bundle on macOS swaps the enclosing `.app` directory, so bare
+/// development binaries must never attempt an in-place swap.
+#[cfg(any(target_os = "macos", test))]
+pub(crate) fn is_macos_app_bundle(exe: &std::path::Path) -> bool {
+    let Some(macos_dir) = exe.parent() else { return false };
+    if macos_dir.file_name().and_then(|name| name.to_str()) != Some("MacOS") {
+        return false;
     }
-    let bytes = download_package(&update, &on_event).await?;
-    update.install(bytes).map_err(|error| error.to_string())
+    let Some(contents_dir) = macos_dir.parent() else { return false };
+    if contents_dir.file_name().and_then(|name| name.to_str()) != Some("Contents") {
+        return false;
+    }
+    let Some(bundle_dir) = contents_dir.parent() else { return false };
+    bundle_dir.extension().and_then(|ext| ext.to_str()) == Some("app")
+}
+
+/// Installs the pending update, downloading it first unless `updater_download`
+/// already did. On Windows the installer exits the app and relaunches it; on
+/// macOS the bundle is swapped in place and Tauri requests a clean restart.
+#[tauri::command]
+pub async fn updater_install(app: AppHandle, on_event: Channel<DownloadEvent>) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        let exe = std::env::current_exe().map_err(|error| error.to_string())?;
+        if !is_macos_app_bundle(&exe) {
+            return Err("In-app updates on macOS require running from an installed .app bundle".to_string());
+        }
+    }
+    #[cfg(windows)]
+    let _ = app;
+
+    let update = pending()?.take().ok_or("No update to install")?;
+    let cached = downloaded()?.take();
+    let bytes = if let Some(bytes) = cached {
+        let _ = on_event.send(DownloadEvent::Finished);
+        bytes
+    } else {
+        download_package(&update, &on_event).await?
+    };
+
+    tauri::async_runtime::spawn_blocking(move || update.install(bytes).map_err(|error| error.to_string()))
+        .await
+        .map_err(|error| error.to_string())??;
+
+    #[cfg(not(windows))]
+    app.request_restart();
+
+    Ok(())
 }
 
 #[cfg(test)]
@@ -369,6 +407,14 @@ mod tests {
                 (vec![beta_mirror, beta.to_owned(), stable_mirror, stable.to_owned()], None),
             ]
         );
+    }
+
+    #[test]
+    fn macos_app_bundle_check_accepts_installed_apps_only() {
+        use std::path::Path;
+        assert!(is_macos_app_bundle(Path::new("/Applications/ngy-island.app/Contents/MacOS/ngy-island")));
+        assert!(!is_macos_app_bundle(Path::new("/Users/dev/target/release/ngy-island")));
+        assert!(!is_macos_app_bundle(Path::new("/Applications/ngy-island/Contents/MacOS/ngy-island")));
     }
 
     #[test]

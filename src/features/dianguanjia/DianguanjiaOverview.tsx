@@ -1,11 +1,11 @@
 import { AlertTriangle, Clock, ExternalLink, Lock, RefreshCw, ServerOff, Store, UserX, WifiOff } from "lucide-react";
 import { useTranslation } from "../../i18n";
-import { isSafeHttpsUrl } from "./model.ts";
-import type { DianguanjiaPanel, DianguanjiaStatus } from "./types";
+import { isSafeHttpsUrl, type DianguanjiaDisplayStatus } from "./model.ts";
+import type { DianguanjiaPanel } from "./types";
 import "./DianguanjiaOverview.css";
 
 type DianguanjiaOverviewProps = {
-  status: DianguanjiaStatus;
+  status: DianguanjiaDisplayStatus;
   panel: DianguanjiaPanel | null;
   expired: boolean;
   onReconnect: () => void;
@@ -23,14 +23,16 @@ export function DianguanjiaOverview({
 }: DianguanjiaOverviewProps) {
   const t = useTranslation().dianguanjia;
 
-  if (status === "signed_out") {
+  if (status === "signed_out" || status === "credential_required") {
+    const paused = status === "credential_required";
+    const Icon = paused ? Lock : UserX;
     return (
       <div className="dgj-empty">
-        <UserX className="dgj-empty__icon" size={22} strokeWidth={1.7} aria-hidden="true" />
-        <div className="dgj-empty__title">{t.overview.signedOutTitle}</div>
-        <p className="dgj-empty__hint">{t.overview.signedOutHint}</p>
+        <Icon className="dgj-empty__icon" size={22} strokeWidth={1.7} aria-hidden="true" />
+        <div className="dgj-empty__title">{paused ? t.status.credentialRequired : t.overview.signedOutTitle}</div>
+        <p className="dgj-empty__hint">{paused ? t.overview.credentialHint : t.overview.signedOutHint}</p>
         <button type="button" className="dgj-btn dgj-btn--primary" onClick={onOpenSyncSettings}>
-          {t.overview.goSignIn}
+          {paused ? t.settings.openSyncSettings : t.overview.goSignIn}
         </button>
       </div>
     );
@@ -79,7 +81,7 @@ export function DianguanjiaOverview({
       <div className="dgj-empty">
         <WifiOff className="dgj-empty__icon" size={22} strokeWidth={1.7} aria-hidden="true" />
         <div className="dgj-empty__title">{t.overview.reconnectingTitle}</div>
-        <p className="dgj-empty__hint">{t.overview.reconnectingHint}</p>
+        {status === "reconnecting" && <p className="dgj-empty__hint">{t.overview.reconnectingHint}</p>}
         <button type="button" className="dgj-btn dgj-btn--primary" onClick={onReconnect}>
           <RefreshCw size={12} strokeWidth={2} aria-hidden="true" />
           <span>{t.overview.reconnect}</span>

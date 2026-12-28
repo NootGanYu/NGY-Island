@@ -101,6 +101,15 @@ pub struct DianguanjiaStateSnapshot {
 }
 
 impl DianguanjiaStateSnapshot {
+    pub fn signed_out(error_code: Option<&str>) -> Self {
+        Self {
+            enabled: true,
+            status: DianguanjiaStatus::SignedOut,
+            error_code: error_code.map(str::to_owned),
+            ..Self::disabled()
+        }
+    }
+
     pub fn disabled() -> Self {
         Self {
             enabled: false,

@@ -114,6 +114,8 @@ type ExpandedHeightInput = {
   agentShowActivity?: boolean;
   /** Actual measured height of up to `agentVisibleRows` sessions and their group headings, or null before measured. */
   agentListHeight?: number | null;
+  /** The quota panel replaces the list and reports its own height, even with zero sessions. */
+  agentQuotaPanelOpen?: boolean;
   fontScale?: number;
   /** How many usage lines (Claude, Codex) sit above the Agent page's rows. */
   agentUsageLines: number;
@@ -157,6 +159,7 @@ export function getExpandedIslandHeight({
   agentSessionGroup = "computer",
   agentShowActivity = true,
   agentListHeight = null,
+  agentQuotaPanelOpen = false,
   fontScale = 1,
   agentUsageLines,
   agentAlertRowHeight,
@@ -223,7 +226,7 @@ export function getExpandedIslandHeight({
               agentUsageLines,
               agentSessionView,
               fontScale,
-              agentSessionCount ?? agentSessions?.length,
+              agentQuotaPanelOpen && agentListHeight ? undefined : agentSessionCount ?? agentSessions?.length,
               agentListHeight ?? (agentSessions
                 ? estimateAgentListHeight(agentSessions, {
                     maxRows: agentVisibleRows,

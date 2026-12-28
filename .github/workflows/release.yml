@@ -1,4 +1,4 @@
-name: Release (Windows signed)
+name: Release (Windows & macOS signed)
 
 on:
   workflow_dispatch:
@@ -13,11 +13,11 @@ permissions:
   checks: read
 
 concurrency:
-  group: release-windows
+  group: release-signed
   cancel-in-progress: false
 
 jobs:
-  release-windows:
+  build-windows:
     runs-on: windows-latest
     timeout-minutes: 35
     env:
@@ -73,21 +73,147 @@ jobs:
           }
           "pubkey=$pubkey" >> $env:GITHUB_OUTPUT
 
-      - name: Build, sign, verify and publish Windows release
+      - name: Build and sign Windows installers
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           TAURI_UPDATER_PUBKEY: ${{ steps.keys.outputs.pubkey }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          BASE_URL: ${{ inputs.base_url }}
         run: |
           if (-not $env:TAURI_SIGNING_PRIVATE_KEY) {
             throw "Missing secret TAURI_SIGNING_PRIVATE_KEY."
           }
-          $argsList = @("scripts/release/release.mjs")
-          if ($env:BASE_URL -and $env:BASE_URL.Trim()) {
-            $argsList += @("--base-url", $env:BASE_URL.Trim())
-          }
-          node @argsList
+          node scripts/release/release.mjs --no-upload
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Stage Windows release assets
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP "release-windows"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "src-tauri/target/release/bundle/nsis/*-setup.exe" $stage
+          Copy-Item "src-tauri/target/release/bundle/nsis/*-setup.exe.sig" $stage
+          Copy-Item "src-tauri/target/release/bundle/msi/*.msi" $stage
+          Copy-Item "src-tauri/target/release/bundle/msi/*.msi.sig" $stage
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: ${{ runner.temp }}/release-windows/
+          if-no-files-found: error
+
+  build-macos:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/src-tauri/target
+
+    steps:
+      - name: Require main branch
+        shell: bash
+        run: |
+          if [ "${{ github.ref }}" != "refs/heads/main" ]; then
+            echo "Releases must run from refs/heads/main (got ${{ github.ref }})." >&2
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+
+      # Same version as rust-toolchain.toml and ci.yml.
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Resolve updater public key
+        id: keys
+        shell: bash
+        env:
+          SECRET_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
+        run: |
+          pubkey="$(printf '%s' "${SECRET_PUBKEY}" | tr -d '\r\n')"
+          if [ -z "$pubkey" ]; then
+            pubkey="$(node -e 'const c = JSON.parse(require("fs").readFileSync("src-tauri/tauri.conf.json","utf8")); process.stdout.write((c.plugins?.updater?.pubkey ?? "").trim());')"
+          fi
+          if [ -z "$pubkey" ]; then
+            echo "Updater public key is missing in both secrets.TAURI_UPDATER_PUBKEY and src-tauri/tauri.conf.json." >&2
+            exit 1
+          fi
+          echo "pubkey=$pubkey" >> "$GITHUB_OUTPUT"
+
+      - name: Build and sign macOS release artifacts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAURI_UPDATER_PUBKEY: ${{ steps.keys.outputs.pubkey }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "Missing secret TAURI_SIGNING_PRIVATE_KEY." >&2
+            exit 1
+          fi
+          node scripts/release/build-macos-release.mjs --out-dir "${{ runner.temp }}/release-macos"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos-aarch64
+          path: |
+            ${{ runner.temp }}/release-macos/*.dmg
+            ${{ runner.temp }}/release-macos/*.app.tar.gz
+            ${{ runner.temp }}/release-macos/*.app.tar.gz.sig
+          if-no-files-found: error
+
+  publish:
+    needs: [build-windows, build-macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-windows
+          path: ${{ runner.temp }}/release-assets
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-macos-aarch64
+          path: ${{ runner.temp }}/release-assets
+
+      - name: Verify, generate unified latest.json and publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_URL: ${{ inputs.base_url }}
+        run: |
+          args=(scripts/release/publish-release.mjs --assets-dir "${{ runner.temp }}/release-assets" --require-platforms windows,macos-aarch64)
+          if [ -n "${BASE_URL// }" ]; then
+            args+=(--base-url "${BASE_URL}")
+          fi
+          node "${args[@]}"

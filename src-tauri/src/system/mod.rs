@@ -65,6 +65,8 @@ macro_rules! tauri_commands {
             crate::system::todo_cloud_sync::todo_sync_push,
             crate::system::todo_cloud_sync::todo_sync_mobile_access,
             crate::system::todo_cloud_sync::todo_sync_mobile_revoke_access,
+            crate::system::todo_cloud_sync::todo_sync_mobile_devices,
+            crate::system::todo_cloud_sync::todo_sync_mobile_revoke_device,
             crate::system::dianguanjia_push::dianguanjia_snapshot,
             crate::system::dianguanjia_push::dianguanjia_set_enabled,
             crate::system::dianguanjia_push::dianguanjia_reconnect,

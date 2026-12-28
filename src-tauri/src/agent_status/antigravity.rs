@@ -232,13 +232,21 @@ pub(super) fn cli_session(home: &Path, id: &str) -> bool {
 }
 
 pub(super) fn cli_executable(home: &Path) -> Option<PathBuf> {
-    let bin = app_root(home, ".gemini/bin")?;
     #[cfg(windows)]
     let name = "agy.exe";
     #[cfg(not(windows))]
     let name = "agy";
-    let (path, metadata) = entry(&bin, name)?;
-    metadata.is_file().then_some(path)
+    // The GUI does not normally inherit the user's interactive shell PATH.
+    let folders = [
+        #[cfg(windows)]
+        "AppData/Local/agy/bin",
+        ".local/bin", ".gemini/bin", ".gemini/antigravity-cli/bin",
+    ];
+    folders.into_iter().find_map(|folder| {
+        let bin = app_root(home, folder)?;
+        let (path, metadata) = entry(&bin, name)?;
+        metadata.is_file().then_some(path)
+    })
 }
 
 #[cfg(test)]

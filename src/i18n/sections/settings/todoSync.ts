@@ -22,7 +22,7 @@ export type SettingsTodoSyncText = {
   readAccount: string;
   syncPaused: string;
   restoreHint: string;
-  resumeSync: string;
+  temporarySession: string;
   errorCredential: string;
   enableSync: string;
   enableDescription: string;
@@ -41,12 +41,18 @@ export type SettingsTodoSyncText = {
   errorVersion: string;
   errorStorage: string;
   errorConflict: string;
+  errorManualQuotaLimit: string;
   errorInvalidUrl: string;
   errorUpgradeRequired: string;
   errorMobileDisabled: string;
   errorV2SyncRequired: string;
   errorRateLimited: string;
   errorGeneric: string;
+  phoneRevoke: string;
+  phoneRevoked: string;
+  phoneInactive: string;
+  phoneWaiting: string;
+  phoneSync: string;
   mobileTitle: string;
   mobileDescription: string;
   mobileStatusLabel: string;
@@ -79,7 +85,7 @@ export type SettingsTodoSyncText = {
 export const zhCN: SettingsTodoSyncText = {
   title: "跨设备同步",
   description: "登录后先拉取云端，再合并本机数据。数据通过 HTTPS 传输，服务端未额外加密，请使用独立密码。",
-  pluginScope: "同步插件开关、待办与笔记、项目、记账和常用配置（含天气城市、上下班及薪资设置）。不上传剪贴板历史、消息正文、凭据或本机路径。请先更新所有设备，旧版将暂停同步。",
+  pluginScope: "同步插件开关、待办与笔记、项目、记账、AI 额度记录（含 Antigravity 自动记录的账号别名和重置时间，以及备注）及常用配置（含天气城市、上下班和薪资）。不上传剪贴板历史、消息正文、凭据或本机路径。请先更新所有设备，旧版将暂停同步。",
   upgradeTitle: "目前仅同步待办和笔记",
   upgrade: "开启插件同步",
   serverUrl: "服务器地址",
@@ -98,10 +104,10 @@ export const zhCN: SettingsTodoSyncText = {
   savedAccount: "已保存的账号",
   noSavedAccount: "没有找到已保存的账号，请登录或注册。",
   readAccount: "读取账号",
-  syncPaused: "同步已暂停",
-  restoreHint: "读取本机保存的账号可能需要系统授权。",
-  resumeSync: "授权并恢复",
-  errorCredential: "无法访问系统凭据，请检查授权后重试。",
+  syncPaused: "请重新登录小岛",
+  restoreHint: "未能自动恢复登录。登录后，已启用的店管家会自动连接。",
+  temporarySession: "本次登录有效。未能保存登录状态，退出小岛后需重新登录。",
+  errorCredential: "未能恢复上次登录，请重新登录。",
   enableSync: "启用跨设备同步",
   enableDescription: "开启后会把本机待办、每日笔记、计划待办和归档并入当前账号，并按云端最新版本合并。",
   syncNowTitle: "立即同步",
@@ -119,13 +125,19 @@ export const zhCN: SettingsTodoSyncText = {
   errorVersion: "数据版本较新，请先升级应用后再同步。",
   errorStorage: "本机存储空间不足，无法保存同步状态。",
   errorConflict: "多台设备同时写入冲突，请稍后重试。",
+  errorManualQuotaLimit: "合并后有 AI 工具的手动账号超过 20 条。请清理多余记录后再同步。",
   errorInvalidUrl: "请输入有效的 HTTPS 服务器地址。",
   errorUpgradeRequired: "当前桌面端版本过旧，已暂停写入以防覆盖小程序修改，请先升级应用。",
   errorMobileDisabled: "服务端尚未开启小程序同步功能。",
   errorV2SyncRequired: "请先开启插件同步并完成一次同步，再使用小程序。",
   errorRateLimited: "操作过于频繁，请稍后再试。",
   errorGeneric: "同步失败，请稍后重试。",
-  mobileTitle: "微信小程序",
+  phoneRevoke: "撤销此设备",
+  phoneRevoked: "已撤销此设备授权",
+  phoneInactive: "已退出或授权失效",
+  phoneWaiting: "尚未同步",
+  phoneSync: "最近同步",
+  mobileTitle: "手机与微信小程序",
   mobileDescription: "在微信小程序使用当前同步账号的邮箱和密码登录。仅同步账单、待办与项目数据，不暴露每日笔记、薪资与桌面配置。",
   mobileStatusLabel: "授权状态",
   mobileStatusDisabled: "服务端未开启小程序访问",
@@ -135,7 +147,7 @@ export const zhCN: SettingsTodoSyncText = {
   mobileStatusSessions: (count) => `已授权 ${count} 个小程序会话`,
   mobileRevokeTitle: "撤销小程序授权",
   mobileRevokeHint: "立即使所有小程序会话失效，不影响桌面端登录。",
-  mobileRevoke: "撤销全部授权",
+  mobileRevoke: "撤销小程序授权",
   mobileRevokeConfirm: "确认撤销",
   mobileRevokeCancel: "取消",
   mobileRevokedNotice: "已撤销所有小程序授权。",
@@ -157,7 +169,7 @@ export const zhCN: SettingsTodoSyncText = {
 export const en: SettingsTodoSyncText = {
   title: "Cross-device sync",
   description: "Signing in fetches cloud data first and merges it with this device. HTTPS protects transfers. The server stores data without extra encryption. Use a unique password.",
-  pluginScope: "Includes plugin switches, todos, notes, projects, bookkeeping and preferences such as weather city, work hours and salary. Clipboard history, message bodies, credentials and device paths stay local. Update every device first. Older versions will pause sync.",
+  pluginScope: "Syncs plugin switches, todos, notes, projects, bookkeeping, AI quota records (account aliases, reset times and notes, including automatic Antigravity records) and preferences such as weather city, work hours and salary. Clipboard history, message bodies, credentials and device paths stay local. Update every device first. Older versions will pause sync.",
   upgradeTitle: "Currently syncing todos and notes only",
   upgrade: "Include plugins",
   serverUrl: "Server URL",
@@ -176,10 +188,10 @@ export const en: SettingsTodoSyncText = {
   savedAccount: "Saved account",
   noSavedAccount: "No saved account found. Sign in or register.",
   readAccount: "Load account",
-  syncPaused: "Sync paused",
-  restoreHint: "Accessing your saved account may require system approval.",
-  resumeSync: "Authorize and resume",
-  errorCredential: "Cannot access system credentials. Check permissions and try again.",
+  syncPaused: "Sign in again",
+  restoreHint: "Your last session could not be restored. Dianguanjia will reconnect after sign-in if enabled.",
+  temporarySession: "You’re signed in for this session. Sign in again the next time you start the island.",
+  errorCredential: "Could not restore the previous session. Sign in again.",
   enableSync: "Enable cross-device sync",
   enableDescription: "Turning this on merges this computer's todos, daily notes, scheduled todos and archives into the current account using the latest cloud version.",
   syncNowTitle: "Sync now",
@@ -197,13 +209,19 @@ export const en: SettingsTodoSyncText = {
   errorVersion: "The cloud data uses a newer format. Update the app before syncing.",
   errorStorage: "Not enough local storage to save the sync state.",
   errorConflict: "Concurrent writes conflicted. Try again shortly.",
+  errorManualQuotaLimit: "Merging would exceed 20 manual accounts for an AI tool. Remove extra records and sync again.",
   errorInvalidUrl: "Enter a valid HTTPS server URL.",
   errorUpgradeRequired: "This desktop version is too old to write safely alongside the mini program. Update the app first.",
   errorMobileDisabled: "WeChat Mini Program sync is not enabled on the server.",
   errorV2SyncRequired: "Enable plugin sync and complete one sync before using the mini program.",
   errorRateLimited: "Too many attempts. Try again shortly.",
   errorGeneric: "Sync failed. Try again shortly.",
-  mobileTitle: "WeChat Mini Program",
+  phoneRevoke: "Revoke this device",
+  phoneRevoked: "Device access revoked",
+  phoneInactive: "Signed out or inactive",
+  phoneWaiting: "Not synced yet",
+  phoneSync: "Last sync",
+  mobileTitle: "Phones and WeChat Mini Program",
   mobileDescription: "Sign in on the WeChat Mini Program with this sync account's email and password. Only ledger, todos and projects are shared; daily notes, salary and desktop preferences stay private.",
   mobileStatusLabel: "Access status",
   mobileStatusDisabled: "Mini program access is disabled on the server",
@@ -213,7 +231,7 @@ export const en: SettingsTodoSyncText = {
   mobileStatusSessions: (count) => `${count} active mini program session${count === 1 ? "" : "s"}`,
   mobileRevokeTitle: "Revoke mini program access",
   mobileRevokeHint: "Immediately invalidates all mini program sessions without signing out desktop.",
-  mobileRevoke: "Revoke all",
+  mobileRevoke: "Revoke mini program access",
   mobileRevokeConfirm: "Confirm revoke",
   mobileRevokeCancel: "Cancel",
   mobileRevokedNotice: "All mini program sessions have been revoked.",

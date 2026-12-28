@@ -1,4 +1,7 @@
 import { readJson, removeItem, writeJson } from "../../lib/storage.ts";
+import {
+  isManualQuotaSource, readManualResetsForMutation, updateManualResets, type ManualQuotaSource,
+} from "../agent-status/index.ts";
 import { BOOKKEEPING_STORAGE_KEY, normalizeBookkeepingState } from "../bookkeeping/data/index.ts";
 import { PROJECTS_STORAGE_KEY, normalizeProjectsState } from "../projects/data/index.ts";
 import {
@@ -12,6 +15,7 @@ import {
 import { loadSyncFutureDays, requestTodoSyncNow, saveSyncFutureDays } from "./storage.ts";
 
 export type SyncConflictEntity =
+  | "manualReset"
   | "ledgerRecord"
   | "todo"
   | "scheduledTodo"
@@ -22,6 +26,7 @@ export type SyncFieldConflict = {
   id: string;
   entity: SyncConflictEntity;
   recordId: string;
+  source?: ManualQuotaSource;
   date?: string;
   label: string;
   field: string;
@@ -43,9 +48,9 @@ export function makeConflictId(
   entity: SyncConflictEntity,
   recordId: string,
   field: string,
-  date?: string,
+  scope?: string,
 ) {
-  return date ? `${entity}:${date}:${recordId}:${field}` : `${entity}:${recordId}:${field}`;
+  return scope ? `${entity}:${scope}:${recordId}:${field}` : `${entity}:${recordId}:${field}`;
 }
 
 function isConflictItem(value: unknown): value is SyncFieldConflict {
@@ -53,6 +58,8 @@ function isConflictItem(value: unknown): value is SyncFieldConflict {
   const item = value as Record<string, unknown>;
   return typeof item.id === "string"
     && typeof item.entity === "string"
+    && (item.entity !== "manualReset" || (typeof item.source === "string" && isManualQuotaSource(item.source)
+      && (item.field === "alias" || item.field === "resetsAt" || item.field === "note")))
     && typeof item.recordId === "string"
     && typeof item.label === "string"
     && typeof item.field === "string"
@@ -138,7 +145,16 @@ export function resolveSyncConflict(
     return removeSyncConflict(accountKey, conflict.id);
   }
   let applied = false;
-  if (conflict.entity === "ledgerRecord") {
+  if (conflict.entity === "manualReset") {
+    const { source, field, localValue } = conflict;
+    if (!source || !isManualQuotaSource(source) || !["alias", "resetsAt", "note"].includes(field)) return false;
+    const all = readManualResetsForMutation();
+    if (!all) return false;
+    const current = all[source]?.find((record) => record.id === conflict.recordId);
+    applied = !current || Boolean(updateManualResets(source, {
+      kind: "edit", original: current, record: patchObjectField(current, field, localValue),
+    }));
+  } else if (conflict.entity === "ledgerRecord") {
     const raw = readJson(BOOKKEEPING_STORAGE_KEY);
     const state = normalizeBookkeepingState(raw);
     const idx = state.records.findIndex((r) => r.id === conflict.recordId);

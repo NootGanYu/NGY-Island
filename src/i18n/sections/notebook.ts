@@ -19,6 +19,27 @@ export type NotebookText = {
   clearDate: string;
   dateToday: string;
   dateTomorrow: string;
+  phoneStatus: {
+    scheduled: string;
+    pending_sync: string;
+    reschedule_pending: string;
+    cancel_pending: string;
+    restricted: string;
+    disconnected: string;
+    cancelled: string;
+    fired: string;
+    missed: string;
+    saved: string;
+    saving: string;
+    confirmed: string;
+    ok: string;
+    unknown: string;
+    local_switch_off: string;
+    notification_permission_denied: string;
+    channel_disabled: string;
+    exact_alarm_denied: string;
+    schedule_failed: string;
+  };
   reminderTime: string;
   reminderDue: (titles: string) => string;
   upcomingTab: string;
@@ -76,6 +97,27 @@ export const zhCN: NotebookText = {
   clearDate: "清除日期",
   dateToday: "今天",
   dateTomorrow: "明天",
+  phoneStatus: {
+    scheduled: "手机已安排",
+    pending_sync: "待手机同步",
+    reschedule_pending: "改期待确认，旧计划可能仍响",
+    cancel_pending: "取消待确认，旧计划可能仍响",
+    restricted: "手机提醒受限",
+    disconnected: "未连接手机",
+    cancelled: "手机已取消",
+    fired: "手机已通知",
+    missed: "已逾期",
+    saved: "云端已保存",
+    saving: "待云端保存",
+    confirmed: "最近确认",
+    ok: "权限正常",
+    unknown: "权限待确认",
+    local_switch_off: "本机提醒关闭",
+    notification_permission_denied: "通知权限未授权",
+    channel_disabled: "通知渠道关闭",
+    exact_alarm_denied: "精确闹钟未授权",
+    schedule_failed: "系统调度失败",
+  },
   reminderTime: "提醒时间（可选）",
   reminderDue: (titles) => `待办提醒：${titles}`,
   upcomingTab: "已安排",
@@ -129,6 +171,27 @@ export const en: NotebookText = {
   clearDate: "Clear date",
   dateToday: "Today",
   dateTomorrow: "Tomorrow",
+  phoneStatus: {
+    scheduled: "Phone scheduled",
+    pending_sync: "Waiting for phone",
+    reschedule_pending: "Rescheduling, old alarm may ring",
+    cancel_pending: "Cancelling, old alarm may ring",
+    restricted: "Phone restricted",
+    disconnected: "No phone connected",
+    cancelled: "Cancelled on phone",
+    fired: "Notified",
+    missed: "Overdue",
+    saved: "Saved to cloud",
+    saving: "Pending upload",
+    confirmed: "Last confirmed",
+    ok: "Permissions granted",
+    unknown: "Permissions unconfirmed",
+    local_switch_off: "Local reminders off",
+    notification_permission_denied: "Notifications denied",
+    channel_disabled: "Channel disabled",
+    exact_alarm_denied: "Exact alarms denied",
+    schedule_failed: "Scheduling failed",
+  },
   reminderTime: "Reminder time (optional)",
   reminderDue: (titles) => `Task reminder: ${titles}`,
   upcomingTab: "Upcoming",

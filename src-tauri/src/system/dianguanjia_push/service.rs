@@ -103,6 +103,10 @@ pub fn set_enabled(app: &AppHandle, enabled: bool) -> DianguanjiaStateSnapshot {
 }
 
 pub fn reconnect(app: &AppHandle) -> DianguanjiaStateSnapshot {
+    restart(app, false)
+}
+
+fn restart(app: &AppHandle, account_changed: bool) -> DianguanjiaStateSnapshot {
     let (generation, snapshot) = {
         let mut inner = lock_inner();
         if !inner.snapshot.enabled {
@@ -111,6 +115,9 @@ pub fn reconnect(app: &AppHandle) -> DianguanjiaStateSnapshot {
         inner.generation = inner.generation.wrapping_add(1);
         if let Some(handle) = inner.task.take() {
             handle.abort();
+        }
+        if account_changed {
+            inner.snapshot = DianguanjiaStateSnapshot::signed_out(None);
         }
         inner.snapshot.status = DianguanjiaStatus::Connecting;
         inner.snapshot.error_code = None;
@@ -125,10 +132,7 @@ pub fn reconnect(app: &AppHandle) -> DianguanjiaStateSnapshot {
 }
 
 pub fn on_session_changed(app: &AppHandle) {
-    let enabled = lock_inner().snapshot.enabled;
-    if enabled {
-        let _ = reconnect(app);
-    }
+    restart(app, true);
 }
 
 pub fn shutdown() {
@@ -184,26 +188,17 @@ async fn run_worker(app: AppHandle, generation: u64) {
             return;
         }
 
-        let session = match todo_cloud_sync::load_current_session(false).await {
+        let session = match todo_cloud_sync::load_current_session().await {
             Ok(Some(session)) => session,
             Ok(None) => {
                 update_and_emit(&app, generation, |snap| {
-                    snap.status = DianguanjiaStatus::SignedOut;
-                    snap.email = None;
-                    snap.server_url = None;
-                    snap.panel = None;
-                    snap.events.clear();
-                    snap.cursor = 0;
-                    snap.error_code = None;
+                    *snap = DianguanjiaStateSnapshot::signed_out(None);
                 });
                 return;
             }
             Err(_) => {
                 update_and_emit(&app, generation, |snap| {
-                    snap.status = DianguanjiaStatus::SignedOut;
-                    snap.email = None;
-                    snap.server_url = None;
-                    snap.error_code = Some("dianguanjia:credential_access".to_string());
+                    *snap = DianguanjiaStateSnapshot::signed_out(Some("dianguanjia:credential_access"));
                 });
                 return;
             }
@@ -289,13 +284,7 @@ async fn handle_client_error(
         ClientError::Unauthorized => {
             todo_cloud_sync::invalidate_session(session.clone()).await;
             update_and_emit(app, generation, |snap| {
-                snap.status = DianguanjiaStatus::SignedOut;
-                snap.email = None;
-                snap.server_url = None;
-                snap.panel = None;
-                snap.events.clear();
-                snap.cursor = 0;
-                snap.error_code = Some("dianguanjia:unauthorized".to_string());
+                *snap = DianguanjiaStateSnapshot::signed_out(Some("dianguanjia:unauthorized"));
             });
             false
         }

@@ -10,6 +10,7 @@ import { useManualResets } from "./useManualResets";
 export function ManualQuotaSettingsRow({ source }: { source: ManualQuotaSource }) {
   const t = useTranslation();
   const text = t.settings.agent.tools.manual;
+  const title = source === "antigravity" ? text.antigravity.title : text.title;
   const [all, setAll] = useManualResets();
   const [open, setOpen] = useState(false);
   const formId = useId();
@@ -25,12 +26,12 @@ export function ManualQuotaSettingsRow({ source }: { source: ManualQuotaSource }
   const nearest = sorted.find((item) => item.resetsAt >= now) ?? sorted[sorted.length - 1];
   const summary = nearest && dates ? text.summary(records.length, dates.format(nearest.resetsAt)) : text.empty;
   return <div data-settings-row="manual-resets" data-settings-search-labels={JSON.stringify([
-    text.alias, text.time, text.note,
+    text.title, text.alias, text.time, text.note,
     text.add, text.save, text.cancel, text.edit, text.extend, text.delete, text.confirmDelete,
   ])}>
-    <SettingsRow title={text.title} description={<span role="status">{summary}</span>}
+    <SettingsRow title={title} description={<span role="status">{summary}</span>}
       control={<SettingsLinkButton onClick={() => setOpen(true)}>{text.manage}</SettingsLinkButton>} />
-    {open && <SettingsDialog title={`${t.settings.agent.quotaRings.sources[source]} · ${text.title}`} onClose={close}
+    {open && <SettingsDialog title={`${t.settings.agent.quotaRings.sources[source]} · ${title}`} onClose={close}
       actions={draft ? <>
         <SettingsLinkButton onClick={reset}>{text.cancel}</SettingsLinkButton>
         <button className="settings-dialog__primary" type="submit" form={formId} disabled={!!invalid}>{text.save}</button>

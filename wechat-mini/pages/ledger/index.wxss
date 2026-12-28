@@ -46,3 +46,6 @@
 .ledger-cat-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .ledger-cat-pill { display: inline-block; margin-right: 14rpx; vertical-align: middle; }
 .ledger-cat-pill:last-child { margin-right: 0; }
+.category-filters { white-space: nowrap; padding: 16rpx 0; }
+.category-filter { display: inline-block; padding: 10rpx 20rpx; font-size: 24rpx; color: #526b75; border-radius: 30rpx; }
+.category-filter.picked { background: #dbeee9; color: #116255; font-weight: 600; }
