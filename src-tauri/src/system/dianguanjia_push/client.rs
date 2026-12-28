@@ -1,6 +1,5 @@
 //! HTTPS snapshot & SSE streaming client for Dianguanjia push.
 
-use std::sync::OnceLock;
 use std::time::Duration;
 
 use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, AUTHORIZATION, CACHE_CONTROL};
@@ -9,13 +8,14 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::system::todo_cloud_sync::StoredSession;
+use crate::system::updater::{apply_proxy, CachedProxyClient};
 
 use super::types::{DianguanjiaEvent, DianguanjiaPanel};
 
 const MAX_SNAPSHOT_BYTES: usize = 2 * 1024 * 1024;
 
-static SNAPSHOT_CLIENT: OnceLock<Result<Client, String>> = OnceLock::new();
-static STREAM_CLIENT: OnceLock<Result<Client, String>> = OnceLock::new();
+static SNAPSHOT_CLIENT: CachedProxyClient = CachedProxyClient::new();
+static STREAM_CLIENT: CachedProxyClient = CachedProxyClient::new();
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum ClientError {
@@ -34,31 +34,31 @@ pub struct ServerSnapshot {
     pub events: Vec<DianguanjiaEvent>,
 }
 
-fn snapshot_client() -> Result<&'static Client, ClientError> {
+fn snapshot_client() -> Result<Client, ClientError> {
     SNAPSHOT_CLIENT
-        .get_or_init(|| {
-            Client::builder()
+        .get(|proxy| {
+            let builder = Client::builder()
                 .connect_timeout(Duration::from_secs(5))
                 .timeout(Duration::from_secs(20))
-                .redirect(reqwest::redirect::Policy::none())
-                .build()
+                .redirect(reqwest::redirect::Policy::none());
+            apply_proxy(builder, proxy)
+                .and_then(reqwest::ClientBuilder::build)
                 .map_err(|_| "dianguanjia:network".to_string())
         })
-        .as_ref()
-        .map_err(|code| ClientError::Network(code.clone()))
+        .map_err(ClientError::Network)
 }
 
-fn stream_client() -> Result<&'static Client, ClientError> {
+fn stream_client() -> Result<Client, ClientError> {
     STREAM_CLIENT
-        .get_or_init(|| {
-            Client::builder()
+        .get(|proxy| {
+            let builder = Client::builder()
                 .connect_timeout(Duration::from_secs(10))
-                .redirect(reqwest::redirect::Policy::none())
-                .build()
+                .redirect(reqwest::redirect::Policy::none());
+            apply_proxy(builder, proxy)
+                .and_then(reqwest::ClientBuilder::build)
                 .map_err(|_| "dianguanjia:network".to_string())
         })
-        .as_ref()
-        .map_err(|code| ClientError::Network(code.clone()))
+        .map_err(ClientError::Network)
 }
 
 fn endpoint(base_url: &str, path: &str) -> Result<reqwest::Url, ClientError> {

@@ -1,4 +1,6 @@
-//! Updater support: proxy discovery and whether this build can check for updates.
+//! Updater support: proxy discovery, proxy-aware HTTP client caching, and whether this build can check for updates.
+
+use std::sync::{Mutex, PoisonError};
 
 use tauri::AppHandle;
 #[cfg(windows)]
@@ -113,6 +115,55 @@ pub fn get_updater_proxy() -> Option<String> {
     }
 }
 
+/// Reuses a pooled `reqwest::Client` while the active proxy setting is unchanged,
+/// and rebuilds it as soon as the environment or OS proxy changes.
+pub(crate) struct CachedProxyClient {
+    slot: Mutex<Option<(Option<String>, reqwest::Client)>>,
+}
+
+impl CachedProxyClient {
+    pub(crate) const fn new() -> Self {
+        Self { slot: Mutex::new(None) }
+    }
+
+    pub(crate) fn get_or_build<E>(
+        &self,
+        proxy: Option<String>,
+        build: impl FnOnce(Option<&str>) -> Result<reqwest::Client, E>,
+    ) -> Result<reqwest::Client, E> {
+        let mut guard = self.slot.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((cached_proxy, client)) = guard.as_ref() {
+            if *cached_proxy == proxy {
+                return Ok(client.clone());
+            }
+        }
+        let client = build(proxy.as_deref())?;
+        *guard = Some((proxy, client.clone()));
+        Ok(client)
+    }
+
+    pub(crate) fn get<E>(
+        &self,
+        build: impl FnOnce(Option<&str>) -> Result<reqwest::Client, E>,
+    ) -> Result<reqwest::Client, E> {
+        self.get_or_build(get_updater_proxy(), build)
+    }
+}
+
+/// Applies the resolved proxy (honoring `NO_PROXY`) or disables implicit env proxies when `None`.
+pub(crate) fn apply_proxy(
+    builder: reqwest::ClientBuilder,
+    proxy: Option<&str>,
+) -> reqwest::Result<reqwest::ClientBuilder> {
+    match proxy {
+        Some(url) => {
+            let config = reqwest::Proxy::all(url)?.no_proxy(reqwest::NoProxy::from_env());
+            Ok(builder.proxy(config))
+        }
+        None => Ok(builder.no_proxy()),
+    }
+}
+
 /// Whether this build carries an updater public key. tauri.conf.json ships the
 /// fork's key, so every build can update; a build whose config clears it (for
 /// example another fork's) cannot, and the settings panel hides the action.
@@ -210,5 +261,27 @@ mod tests {
 
         assert_eq!(parsed.pubkey, "RWQtest-only-release-public-key");
         assert!(!parsed.endpoints.is_empty());
+    }
+
+    #[test]
+    fn cached_proxy_client_reuses_same_proxy_and_rebuilds_on_change() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let cache = super::CachedProxyClient::new();
+        let builds = AtomicUsize::new(0);
+        let build = |_: Option<&str>| -> Result<reqwest::Client, reqwest::Error> {
+            builds.fetch_add(1, Ordering::SeqCst);
+            reqwest::Client::builder().no_proxy().build()
+        };
+
+        cache.get_or_build(Some("http://127.0.0.1:7890".into()), build).unwrap();
+        cache.get_or_build(Some("http://127.0.0.1:7890".into()), build).unwrap();
+        assert_eq!(builds.load(Ordering::SeqCst), 1);
+
+        cache.get_or_build(Some("http://127.0.0.1:7897".into()), build).unwrap();
+        assert_eq!(builds.load(Ordering::SeqCst), 2);
+
+        cache.get_or_build(None, build).unwrap();
+        cache.get_or_build(None, build).unwrap();
+        assert_eq!(builds.load(Ordering::SeqCst), 3);
     }
 }

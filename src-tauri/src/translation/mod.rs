@@ -53,13 +53,15 @@ const CHANGE_HOTKEY_MESSAGE: u32 = WM_APP + 0x52;
 #[cfg(any(windows, target_os = "macos"))]
 const TRANSLATION_ISLAND_SHORTCUT_EVENT: &str = "translation-island-shortcut";
 const MAX_CHARACTERS: usize = 5_000;
-static CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
+static CLIENT: crate::system::updater::CachedProxyClient =
+    crate::system::updater::CachedProxyClient::new();
 
-fn client() -> Result<&'static reqwest::Client, String> {
-    CLIENT.get_or_init(|| reqwest::Client::builder()
-        .build()
-        .map_err(|error| format!("无法创建翻译请求：{error}")))
-        .as_ref().map_err(String::clone)
+fn client() -> Result<reqwest::Client, String> {
+    CLIENT.get(|proxy| {
+        crate::system::updater::apply_proxy(reqwest::Client::builder(), proxy)
+            .and_then(reqwest::ClientBuilder::build)
+            .map_err(|error| format!("无法创建翻译请求：{error}"))
+    })
 }
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
@@ -285,7 +287,7 @@ pub async fn translate_text(
     let automatic_pair = matches!(direction.as_str(), "auto" | "auto/auto");
     if provider.kind != ProviderKind::Chat {
         let source = if automatic_pair && provider.kind == ProviderKind::Google { "auto" } else { source };
-        return free::translate(client()?, provider, text, source, target).await;
+        return free::translate(&client()?, provider, text, source, target).await;
     }
     let request = chat::Request::new(provider, base_url.as_deref(), model.as_deref())?;
     let source = (!automatic_pair && source != "auto").then(|| direction::language_name(source));
