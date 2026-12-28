@@ -100,6 +100,8 @@ export const PAGES = [
   "island-tour.html?test=1&update=1",
   "island-tour.html?test=1&cycle=1",
   "island-tour.html?test=1&autoWidth=1&features=enabled",
+  "island-tour.html?test=1&dgjBadge=1&empty=1&features=enabled",
+  "island-tour.html?test=1&dgjBadge=1&empty=1&features=enabled&manual=1&font=130&theme=light",
   "island-tour.html?test=1&musicWaveform=1",
   "island-tour.html?test=1&pageButtons=iconLabel",
   "island-tour.html?test=1&pageButtons=iconLabel&lang=en",

@@ -1584,7 +1584,7 @@ const es: Translations = {
           bookkeeping: { name: "Contabilidad", description: "Registra gastos e ingresos rápidamente en la isla, consulta el gasto de hoy en la barra contraída y gestiona registros, categorías y resúmenes mensuales en Ajustes." },
           sync: { name: "Sincronización entre dispositivos", description: "Recupera el estado de los complementos, tareas, proyectos, cuentas y preferencias con la misma cuenta." },
           projects: { name: "Proyectos", description: "Gestiona las tareas de cada proyecto en la isla con estados Por hacer, En curso, Verificar y Hecho, y administra o exporta/importa los datos en Ajustes." },
-          dianguanjia: { name: "Dianguanjia", description: "Consulta el estado y los avisos de Dianguanjia. Al recibir una advertencia o alerta crítica, la isla muestra brevemente el total de alertas sin leer." },
+          dianguanjia: { name: "Dianguanjia", description: "Recibe alertas en tiempo real y consulta el número de alertas pendientes si hay espacio. Amplía para ver el resumen y las alertas." },
           offWorkCountdown: {
             name: "Cuenta regresiva fuera del trabajo",
             description: "Consulta la cuenta atrás para faltar al trabajo, fin de semana, día de pago y festivos en la isla, con días laborables y salario configurables.",

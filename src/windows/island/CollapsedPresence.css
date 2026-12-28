@@ -5,6 +5,15 @@
   height: 100%;
 }
 
+/* Keep the real button measurable without reserving a flex/grid slot or gap. */
+.island__collapsed:not([data-optional-fits]) .island__status-slot--optional {
+  position: absolute;
+  inset-inline-start: 0;
+  width: max-content;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .island__collapsed[data-under-notice] {
   visibility: hidden;
 }

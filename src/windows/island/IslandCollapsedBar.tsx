@@ -36,7 +36,7 @@ import { CollapsedGoldPrice } from "../../features/gold-price/GoldPrice";
 import { useNativePlugins } from "../../features/plugins";
 import { CollapsedCountdown, useWorkCountdownSettings } from "../../features/off-work-countdown";
 import { CollapsedBookkeeping, shouldShowCollapsedBookkeeping, useBookkeeping } from "../../features/bookkeeping";
-import { DianguanjiaAlertPopup } from "../../features/dianguanjia";
+import { CollapsedDianguanjia, DianguanjiaAlertPopup } from "../../features/dianguanjia";
 import { isCenteredClockPosition } from "../../features/appearance/collapsedLayout";
 import { useUpdatePending } from "../../features/updater/useUpdatePending";
 import { isTodoTimerEndingSoon, type TodoTimer } from "../../features/todos/timer";
@@ -242,13 +242,9 @@ export function IslandCollapsedBar({
       !collapsedLayout.includes("bookkeeping"),
     ) && !preview && !quotaAlert && !batteryAlert && !rainAlert
       && <CollapsedBookkeeping onOpen={() => onOpenPage("bookkeeping")} />,
-    dianguanjia: dgjAlert && dianguanjia && (
-      <button className="island__open-button" type="button" aria-label={dgjAlert.count === null ? undefined : t.dianguanjia.preview.openReminder(dgjAlert.count)}
-        {...drag} onClick={(event) => {
-          if (event.detail === 0 || !didDragRef.current) dianguanjia.openReminders();
-        }}>
-        <DianguanjiaAlertPopup count={dgjAlert.count} level={dgjAlert.level} />
-      </button>
+    dianguanjia: dianguanjia && dianguanjia.pendingCount > 0 && !preview && !quotaAlert && !batteryAlert && !rainAlert && !dgjAlert && (
+      <CollapsedDianguanjia count={dianguanjia.pendingCount} danger={dianguanjia.controller.snapshot.panel?.tone === "danger"}
+        onOpen={dianguanjia.openReminders} />
     ),
     todoIcon: todoBadge && !preview && !quotaAlert && !batteryAlert && (
       <button type="button" className="island__todo-icon"
@@ -356,8 +352,9 @@ export function IslandCollapsedBar({
   const textIndex = collapsedOrder.indexOf("text");
   const leadingSlots = textIndex < 0 ? collapsedOrder : collapsedOrder.slice(0, textIndex);
   const trailingSlots = textIndex < 0 ? [] : collapsedOrder.slice(textIndex + 1);
-  const renderStatus = (slot: CollapsedSlot) => slot !== "text" && slot !== "dianguanjia" && (
-    <CollapsedPresence key={slot} className="island__status-slot" animate={animateWidth}>{collapsedLayout.includes(slot) && slots[slot]}</CollapsedPresence>
+  const renderStatus = (slot: CollapsedSlot) => slot !== "text" && (
+    <CollapsedPresence key={slot} className={slot === "dianguanjia" ? "island__status-slot island__status-slot--optional" : "island__status-slot"}
+      animate={animateWidth && slot !== "dianguanjia"}>{collapsedLayout.includes(slot) && slots[slot]}</CollapsedPresence>
   );
 
   return <>
@@ -373,7 +370,14 @@ export function IslandCollapsedBar({
           || (event.target instanceof HTMLElement && event.target.classList.contains("island__clock-side")))) onOpenPage(page);
       }}
     >
-      {slots.dianguanjia}
+      {dgjAlert && dianguanjia && (
+        <button className="island__open-button" type="button" aria-label={dgjAlert.count === null ? undefined : t.dianguanjia.preview.openReminder(dgjAlert.count)}
+          {...drag} onClick={(event) => {
+            if (event.detail === 0 || !didDragRef.current) dianguanjia.openReminders();
+          }}>
+          <DianguanjiaAlertPopup count={dgjAlert.count} level={dgjAlert.level} />
+        </button>
+      )}
       <div className="island__clock-side" {...blankDrag}>{leadingSlots.map(renderStatus)}</div>
       <div className="island__clock-lane">{slots.text}{centerClock && clock}</div>
       <div className="island__clock-side island__clock-side--end" {...blankDrag}>{trailingSlots.map(renderStatus)}</div>

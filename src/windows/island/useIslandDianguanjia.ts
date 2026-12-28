@@ -3,6 +3,7 @@ import type { IslandSettings } from "../../features/appearance/types";
 import {
   countUnreadEvents,
   isImportantEvent,
+  pendingDianguanjiaCount,
   useDianguanjia,
   type DianguanjiaEvent,
   type DianguanjiaSubTab,
@@ -75,12 +76,16 @@ export function useIslandDianguanjia({
     openIslandPage("dianguanjia", "plugin_alert");
   }, [openIslandPage]);
 
+  const { installed, snapshot, expired } = controller;
+  const pendingCount = pendingDianguanjiaCount(installed, snapshot.status, snapshot.panel, expired);
+
   return {
     controller,
     subTab,
     setSubTab,
     alert,
     openReminders,
+    pendingCount,
   };
 }
 

@@ -59,6 +59,9 @@ export type DianguanjiaText = {
     alertCount: (count: number) => string;
     openReminder: (count: number) => string;
   };
+  collapsed: {
+    label: (count: number) => string;
+  };
   settings: {
     title: string;
     accountGroup: string;
@@ -139,6 +142,9 @@ export const zhCN: DianguanjiaText = {
     alertCount: (count) => `${count} 条报警`,
     openReminder: (count) => `店管家有 ${count} 条未读报警，点击查看提醒`,
   },
+  collapsed: {
+    label: (count) => `店管家有 ${count} 条待处理异常，查看提醒`,
+  },
   settings: {
     title: "店管家",
     accountGroup: "账号与通道",
@@ -150,7 +156,7 @@ export const zhCN: DianguanjiaText = {
     reconnect: "重新连接",
     displayGroup: "展示与提醒",
     collapsedHintTitle: "收起时显示报警数",
-    collapsedHintDescription: "收到新预警或严重报警时，显示未读报警条数，1 秒后收回。点击可查看提醒。",
+    collapsedHintDescription: "新预警或严重报警会显示未读报警数，1 秒后收回。平时仅在有待处理异常且空间充足时显示图标和数量。点击可查看提醒。",
     contractGroup: "下游推送契约（只读）",
     contractHint: "店管家后端通过同机内网 127.0.0.1:18091 推送，公网仅暴露 HTTPS 订阅流。",
     copyContract: "复制示例",
@@ -219,6 +225,9 @@ export const en: DianguanjiaText = {
     alertCount: (count) => `${count} ${count === 1 ? "alert" : "alerts"}`,
     openReminder: (count) => `Open Dianguanjia alerts (${count} unread)`,
   },
+  collapsed: {
+    label: (count) => `Open Dianguanjia alerts (${count} pending)`,
+  },
   settings: {
     title: "Dianguanjia",
     accountGroup: "Account & channel",
@@ -230,7 +239,7 @@ export const en: DianguanjiaText = {
     reconnect: "Reconnect",
     displayGroup: "Display & alerts",
     collapsedHintTitle: "Show alerts on the collapsed island",
-    collapsedHintDescription: "New warnings and critical alerts show the unread alert count for one second. Click to view alerts.",
+    collapsedHintDescription: "New warnings and critical alerts show the unread alert count for one second. When space allows, an icon shows the pending count. Click to view alerts.",
     contractGroup: "Push contract (read-only)",
     contractHint: "Downstream pushes over loopback 127.0.0.1:18091; desktop subscribes via HTTPS SSE.",
     copyContract: "Copy sample",
@@ -292,6 +301,7 @@ export const es: DianguanjiaText = {
     alertCount: (count) => `${count} ${count === 1 ? "alerta" : "alertas"}`,
     openReminder: (count) => `Abrir alertas de Dianguanjia (${count} sin leer)`,
   },
+  collapsed: { label: (count) => `Ver alertas de Dianguanjia (${count} pendientes)` },
   settings: {
     title: "Dianguanjia",
     accountGroup: "Cuenta y canal",
@@ -303,7 +313,7 @@ export const es: DianguanjiaText = {
     reconnect: "Reconectar",
     displayGroup: "Visualización y alertas",
     collapsedHintTitle: "Mostrar alertas en la isla contraída",
-    collapsedHintDescription: "Los avisos y las alertas críticas muestran el total de alertas sin leer durante un segundo. Haz clic para verlas.",
+    collapsedHintDescription: "Los avisos y las alertas críticas muestran el total sin leer durante un segundo. Si hay espacio, un icono indica cuántas alertas siguen pendientes. Pulsa para verlas.",
     contractGroup: "Contrato de envío (solo lectura)",
     contractHint: "El backend envía por 127.0.0.1:18091; el escritorio se suscribe por HTTPS SSE.",
     copyContract: "Copiar ejemplo",
@@ -365,6 +375,7 @@ export const ja: DianguanjiaText = {
     alertCount: (count) => `警告 ${count} 件`,
     openReminder: (count) => `店管家の未読の警告 ${count} 件を表示`,
   },
+  collapsed: { label: (count) => `店管家の通知を表示（未対応 ${count} 件）` },
   settings: {
     title: "店管家",
     accountGroup: "アカウントとチャンネル",
@@ -376,7 +387,7 @@ export const ja: DianguanjiaText = {
     reconnect: "再接続",
     displayGroup: "表示と通知",
     collapsedHintTitle: "折りたたみ時に警告数を表示",
-    collapsedHintDescription: "新しい警告または重大な通知を受信すると、未読の警告数を1秒間表示します。クリックすると通知を確認できます。",
+    collapsedHintDescription: "新しい警告や重大な通知を受信すると、未読の警告数を1秒間表示します。スペースに余裕があれば、未対応件数をアイコンとともに表示します。クリックで通知を確認できます。",
     contractGroup: "プッシュ契約（読み取り専用）",
     contractHint: "同一ホストの 127.0.0.1:18091 へ送信し、デスクトップは HTTPS SSE で購読します。",
     copyContract: "サンプルをコピー",
@@ -438,6 +449,7 @@ export const ko: DianguanjiaText = {
     alertCount: (count) => `경보 ${count}건`,
     openReminder: (count) => `점관가의 읽지 않은 경보 ${count}건 보기`,
   },
+  collapsed: { label: (count) => `점관가 알림 보기 (미처리 ${count}건)` },
   settings: {
     title: "점관가",
     accountGroup: "계정 및 채널",
@@ -449,7 +461,7 @@ export const ko: DianguanjiaText = {
     reconnect: "다시 연결",
     displayGroup: "표시 및 알림",
     collapsedHintTitle: "접힌 섬에 경보 수 표시",
-    collapsedHintDescription: "새 경고나 심각한 알림을 받으면 읽지 않은 경보 수를 1초간 표시합니다. 클릭하면 알림을 볼 수 있습니다.",
+    collapsedHintDescription: "새 경고나 심각한 알림을 받으면 읽지 않은 경보 수를 1초간 표시합니다. 공간이 충분하면 미처리 건수와 아이콘이 표시됩니다. 클릭하면 알림이 열립니다.",
     contractGroup: "푸시 계약 (읽기 전용)",
     contractHint: "동일 호스트 127.0.0.1:18091로 푸시하며 데스크톱은 HTTPS SSE로 구독합니다.",
     copyContract: "예시 복사",

@@ -1,7 +1,7 @@
 import { isUpdateTodo } from "../../features/todos/updateTodo";
 import { useMemo, useState } from "react";
 import { useClockWeather, useCurrentWeather } from "../../features/weather";
-import { useCollapsedChrome } from "./useCollapsedChrome";
+import { useCollapsedChrome, useOptionalStatusVisibility } from "./useCollapsedChrome";
 import { fitClockWeather } from "../../features/weather";
 import { idleTextDisplay } from "../../features/appearance/idleText";
 import { isCenteredClockPosition } from "../../features/appearance/collapsedLayout";
@@ -13,7 +13,7 @@ import { formatCenteredClock, useCenteredClock } from "../../features/centered-c
 import { useTodoRotation } from "./useIslandAutomation";
 import { getCollapsedTextUnits } from "../../utils/text";
 import { clamp } from "../../utils/number";
-import { collapsedWidthTarget, type CollapsedWidthContent } from "./collapsedWidth";
+import { fitOptionalStatus, type CollapsedWidthContent } from "./collapsedWidth";
 import { nextCollapsedItem, resolveCollapsedItem } from "./collapsedItem";
 import { selectRotatingTodos } from "../../features/todos/todoRotation";
 import type { RunningAgent } from "../../features/agent-status/session";
@@ -49,11 +49,11 @@ export function useCollapsedTodo(
   settings: IslandSettings,
   isRotationPaused: boolean,
   agentTitle: string | null = null,
-  { lyricsPlaying = false, lyricsAvailable = false, lyricsPreview = false, todoIconPreview = false, centeredClockPreview = false, widthPreview,
+  { lyricsPlaying = false, lyricsAvailable = false, lyricsPreview = false, todoIconPreview = false, centeredClockPreview = false, widthPreview, optionalStatus = false,
     agentActive = false, coverWanted = false, timer = null, activeIds, timers, notice = null, alertText = null, runningAgents = NO_RUNNING_AGENTS, agentPeekAllowed = false }: {
     lyricsPlaying?: boolean; coverWanted?: boolean; timer?: TodoTimer | null; activeIds?: string[]; timers?: TodoTimer[];
     lyricsAvailable?: boolean; lyricsPreview?: boolean; todoIconPreview?: boolean; agentActive?: boolean;
-    centeredClockPreview?: boolean; widthPreview?: number;
+    centeredClockPreview?: boolean; widthPreview?: number; optionalStatus?: boolean;
     notice?: CollapsedWidthContent | null; alertText?: string | null;
     runningAgents?: readonly RunningAgent[]; agentPeekAllowed?: boolean;
   } = {},
@@ -72,8 +72,8 @@ export function useCollapsedTodo(
     clockWeather.settings.location);
   // Measure chrome for automatic width, and also while lyrics are active so a newly visible
   // file-shelf badge can expand fixed-width lyrics without squeezing the lyric text.
-  const chrome = useCollapsedChrome(settings.collapsedAutoWidth || lyricsPlaying || lyricsPreview, settings.islandFontPercent / 100,
-    `${settings.fontFamily}:${settings.localFontFamily}`);
+  const chrome = useCollapsedChrome(settings.collapsedAutoWidth || lyricsPlaying || lyricsPreview || optionalStatus, settings.islandFontPercent / 100,
+    `${settings.fontFamily}:${settings.localFontFamily}:${settings.collapsedPadding}`);
   const regularTodos = useMemo(() => todos.filter((todo) => !isUpdateTodo(todo)), [todos]);
   const pendingTodoIds = useMemo(() => regularTodos.filter((todo) => !todo.completed).map((todo) => todo.id), [regularTodos]);
   const rotationTodos = useMemo(() => selectRotatingTodos(todos, activeIds ?? (activeTodoId ? [activeTodoId] : [])), [todos, activeIds, activeTodoId]);
@@ -177,13 +177,14 @@ export function useCollapsedTodo(
   const coverWidth = coverWanted && showingLyrics ? ARTWORK_WIDTH : 0;
   const uncountedWidth = widthPreview === undefined && showingLyrics ? chrome.shelfWidth : 0;
   const replacement = notice ?? (alertText === null ? null : { text: alertText, extraWidth: ALERT_CHROME });
-  const collapsedIslandWidth = collapsedWidthTarget({
+  const { width: collapsedIslandWidth, minimum } = fitOptionalStatus({
     manual: widthPreview ?? settings.collapsedWidth,
     range: widthPreview === undefined && settings.collapsedAutoWidth ? { min: settings.collapsedAutoWidthMin, max: settings.collapsedAutoWidthMax } : null,
     content: { ...content, extraWidth: content.extraWidth + coverWidth, uncountedWidth },
     preview: replacement,
     fontScale, chrome: chrome.width, measure: chrome.measure,
     stageWidth: window.innerWidth, devicePixelRatio: window.devicePixelRatio,
-  });
+  }, optionalStatus ? chrome.withOptional : undefined);
+  useOptionalStatusVisibility(minimum);
   return { collapsedTaskTitle, collapsedTodoCount, todoBadge, collapsedItem, peekedAgent, switchCollapsedItem, collapsedIslandWidth, statusFit, idleDisplay, todoRotation, collapsedTimer };
 }

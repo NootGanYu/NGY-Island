@@ -173,6 +173,7 @@ export function IslandApp() {
       agentSession?.title ?? null,
       { lyricsPlaying: songPlaying, lyricsAvailable: Boolean(media.mediaState.smtcLyricTrackTitle || collapsedLyrics?.some((line) => line.text.trim())), lyricsPreview, todoIconPreview, widthPreview,
         centeredClockPreview: previewAllowed && navigation.previewMode === "centeredClock",
+        optionalStatus: dianguanjia.pendingCount > 0 && !settings.collapsedHidden.includes("dianguanjia"),
         agentActive: activeAgentSessionCount > 0 || agentVisualState === "running" || Boolean(agentStatus.others?.some((agent) => agent.phase === "running")),
         runningAgents, agentPeekAllowed: collapsed && !hasMessagePreview,
         coverWanted: Boolean(cover), timer: settings.todoEnabled ? timer : null,

@@ -79,3 +79,19 @@ export function appendReadIds(
   }
   return next.length > limit ? next.slice(next.length - limit) : next;
 }
+
+/** The inbox total is independent of unread events and of the number of promotion accounts. */
+export function pendingDianguanjiaCount(
+  installed: boolean,
+  status: DianguanjiaStatus,
+  panel: DianguanjiaPanel | null,
+  expired: boolean,
+): number {
+  if (!installed || !panel || expired || (status !== "connected" && status !== "reconnecting")) return 0;
+  const metric = panel.metrics.find(({ label }) => label.trim() === "待处理");
+  // Older snapshots can omit the metric. Only accept the explicit pending summary, never a balance.
+  const raw = metric ? metric.value.trim() : /^(\d+)\s*条待处理$/.exec(panel.collapsedText?.trim() ?? "")?.[1];
+  if (!raw || !/^\d+$/.test(raw)) return 0;
+  const count = Number(raw);
+  return Number.isSafeInteger(count) ? count : 0;
+}
