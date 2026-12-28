@@ -8,6 +8,7 @@ use crate::app_log::{event, Category};
 use crate::system::updater::{apply_proxy, get_updater_proxy, CachedProxyClient};
 
 const QUOTE_ENDPOINT: &str = "https://hq.sinajs.cn/list=gds_AU9999";
+const TREND_KLINE_ENDPOINT: &str = "https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=118.AU9999&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f53&klt=1&fqt=0&end=20500101&lmt=1000";
 const TREND_ENDPOINT: &str = "https://push2his.eastmoney.com/api/qt/stock/trends2/get?fields1=f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13&fields2=f51,f53&secid=118.AU9999&ndays=1";
 const QUOTE_UNAVAILABLE: &str = "gold_quote_unavailable";
 const TREND_UNAVAILABLE: &str = "gold_trend_unavailable";
@@ -57,8 +58,12 @@ struct EastMoneyTrendData {
     pre_close: Option<f64>,
     #[serde(rename = "prePrice")]
     pre_price: Option<f64>,
+    #[serde(rename = "preKPrice")]
+    pre_k_price: Option<f64>,
     #[serde(default)]
     trends: Option<Vec<String>>,
+    #[serde(default)]
+    klines: Option<Vec<String>>,
 }
 
 fn valid_price(value: f64) -> Option<f64> {
@@ -98,8 +103,9 @@ fn parse_trend(bytes: &[u8]) -> Option<GoldTrend> {
         return None;
     }
     let prev_close = data.pre_close.and_then(valid_price)
-        .or_else(|| data.pre_price.and_then(valid_price))?;
-    let rows = data.trends?;
+        .or_else(|| data.pre_price.and_then(valid_price))
+        .or_else(|| data.pre_k_price.and_then(valid_price))?;
+    let rows = data.trends.or(data.klines)?;
     let mut points: Vec<GoldTrendPoint> = Vec::with_capacity(rows.len());
     for row in &rows {
         let Some((timestamp, rest)) = row.split_once(',') else {
@@ -330,11 +336,10 @@ pub(crate) async fn get_gold_quote() -> Result<GoldQuote, &'static str> {
     })
 }
 
-#[tauri::command]
-pub(crate) async fn get_gold_trend() -> Result<GoldTrend, &'static str> {
+async fn fetch_and_parse_trend(url: &'static str) -> Result<GoldTrend, &'static str> {
     let bytes = fetch_bytes(
         "trend",
-        TREND_ENDPOINT,
+        url,
         "https://quote.eastmoney.com/",
         MAX_TREND_BYTES,
         TREND_UNAVAILABLE,
@@ -344,6 +349,15 @@ pub(crate) async fn get_gold_trend() -> Result<GoldTrend, &'static str> {
         log_failure("trend", "parse", "parse", get_updater_proxy().is_some(), None);
         TREND_UNAVAILABLE
     })
+}
+
+#[tauri::command]
+pub(crate) async fn get_gold_trend() -> Result<GoldTrend, &'static str> {
+    // Prefer 1-minute kline/get because trends2/get frequently drops connections server-side.
+    if let Ok(trend) = fetch_and_parse_trend(TREND_KLINE_ENDPOINT).await {
+        return Ok(trend);
+    }
+    fetch_and_parse_trend(TREND_ENDPOINT).await
 }
 
 macro_rules! tauri_commands {
@@ -387,6 +401,9 @@ mod tests {
             chrono::DateTime::from_timestamp_millis(trend.points[0].at).unwrap().to_rfc3339(),
             "2026-12-15T12:00:00+00:00"
         );
+        let kline = r#"{"data":{"code":"AU9999","market":118,"preKPrice":782.25,"klines":["2026-12-25 20:01,783.00","2026-12-28 15:30,775.94"]}}"#;
+        let parsed = parse_trend(kline.as_bytes()).unwrap();
+        assert_eq!((parsed.prev_close, parsed.points.len(), parsed.points[1].price), (782.25, 2, 775.94));
     }
 
     #[test]
