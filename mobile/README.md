@@ -9,6 +9,8 @@
 - [自建服务](../sync-server/) 保持桌面 v2 快照接口。App 和小程序走受限移动会话，App 按安装实例管理。先在隔离环境启用移动权限和桌面扩展同步。
 - [小程序](../wechat-mini/) 提供业务对照和本地资源。构建时需要同仓的 `wechat-mini/assets` 目录。
 
+界面采用[晴屿方案](../docs/design/android.md)。底栏中央加号可快速记账、新建待办、项目或项目事项。
+
 ## 本地验证
 
 使用 [项目配置](.mise.toml) 指定的 JDK 21、Android SDK Platform 35 和 Build Tools 35，SDK 路径写入本机的 `mobile/local.properties`。Gradle Wrapper 固定在 8.11.1。无需修改全局 Java 配置。
@@ -22,7 +24,7 @@ cargo clippy --locked --manifest-path sync-server/Cargo.toml --all-targets -- -D
 $env:NGY_SYNC_TEST_BIN = (Resolve-Path sync-server/target/debug/ngy-sync-server.exe).Path
 Set-Location mobile
 mise exec -- .\gradlew.bat :shared:jvmTest --rerun-tasks
-mise exec -- .\gradlew.bat :androidApp:assembleDebug :androidApp:assembleRelease
+mise exec -- .\gradlew.bat :androidApp:testDebugUnitTest :androidApp:lintDebug :androidApp:assembleDebug :androidApp:assembleRelease
 ```
 
 - [LoopbackSyncTest](shared/src/jvmTest/kotlin/com/ngyisland/mobile/shared/sync/LoopbackSyncTest.kt) 检查本地事务回滚、离线重开、登录、上传、改期、回执、冲突选择、完成及撤销。缺少 `NGY_SYNC_TEST_BIN` 时联调用例会跳过。换服务二进制后应重新执行，不沿用 Gradle 的上一次测试结果。检查 `shared/build/test-results/jvmTest` 的跳过计数。

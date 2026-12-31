@@ -1,116 +1,120 @@
 package com.ngyisland.mobile.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import com.ngyisland.mobile.shared.domain.SceneryHeaderEngine
-import com.ngyisland.mobile.shared.domain.SceneryHeaderState
-import kotlinx.coroutines.delay
-import androidx.compose.runtime.produceState
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.caverock.androidsvg.SVG
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.ngyisland.mobile.shared.domain.SceneryHeaderEngine
+import com.ngyisland.mobile.ui.theme.Sunny
+import java.time.LocalDate
 import java.util.TimeZone
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
-/**
- * Ticket 22: 分时风景顶栏（与微信小程序 services/header.ts 对齐）
- * - 首页与我的共享同一时钟帧；退到后台时 Compose 离开生命周期自动停止轮播，恢复后按系统时钟续播。
- * - 不展示昵称与头像。
- */
+private fun sceneDate(value: String): String {
+    val date = LocalDate.parse(value)
+    return "${date.monthValue} 月 ${date.dayOfMonth} 日 · 星期${"一二三四五六日"[date.dayOfWeek.value - 1]}"
+}
+
 @Composable
-fun SceneryHeaderBanner(
+private fun rememberScene(name: String): android.graphics.Picture? {
+    val assets = LocalContext.current.assets
+    val picture by produceState<android.graphics.Picture?>(null, name) {
+        value = withContext(Dispatchers.Default) {
+            try {
+                SVG.getFromAsset(assets, "$name.svg").renderToPicture()
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                android.util.Log.w("IslandScene", "Unable to render $name", e)
+                null
+            }
+        }
+    }
+    return picture
+}
+
+@Composable
+internal fun SceneryHeaderBanner(
     todayDate: String,
     isActive: Boolean,
-    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    login: Boolean = false,
+    bannerHeight: Dp = 216.dp,
+    tools: @Composable RowScope.() -> Unit = {},
 ) {
     val deviceTz = TimeZone.getDefault().id
-    var header by remember {
-        mutableStateOf(SceneryHeaderEngine.headerAt(System.currentTimeMillis(), deviceTz))
-    }
-
-    LaunchedEffect(isActive,deviceTz) {
-        if (!isActive) return@LaunchedEffect
+    var header by remember { mutableStateOf(SceneryHeaderEngine.headerAt(System.currentTimeMillis(), deviceTz)) }
+    // Start with the lighthouse. Subsequent frames follow the shared local-time scenery clock.
+    var lighthouse by remember { mutableStateOf(true) }
+    LaunchedEffect(isActive, deviceTz, login) {
+        if (!isActive || login) return@LaunchedEffect
+        lighthouse = true
+        header = SceneryHeaderEngine.headerAt(System.currentTimeMillis(), deviceTz)
+        delay(SceneryHeaderEngine.SLIDE_DURATION_MS)
         while (true) {
             val now = System.currentTimeMillis()
-            val next = SceneryHeaderEngine.headerAt(now, deviceTz)
-            header = next
-            delay(next.nextTickDelayMs)
+            header = SceneryHeaderEngine.headerAt(now, deviceTz)
+            lighthouse = false
+            delay(header.nextTickDelayMs)
         }
     }
 
-    val bgColor = when (header.skyHex) {
-        "#d9f1f1" -> Color(0xFFD9F1F1)
-        "#cbecfb" -> Color(0xFFCBECFB)
-        else -> Color(0xFF172846)
+    val picture = rememberScene(if (lighthouse) "sunny-coast" else header.pictureName)
+    val night = header.isNight && !lighthouse
+    val fg = if (night) Color.White else Color(0xFF153F47)
+    val wash = if (night) Color(0xFF112444) else Color(0xFFEFFAF5)
+    val height = when {
+        compact -> 78.dp
+        login -> 184.dp
+        else -> bannerHeight
     }
-    val fgColor = if (header.isNight) Color.White else Color(0xFF11262B)
-    val assets = LocalContext.current.assets
-    val scene by produceState<android.graphics.Picture?>(null,header.pictureName) {
-        val name = header.pictureName
-        value = withContext(Dispatchers.Default) {
-            runCatching { SVG.getFromAsset(assets,"$name.svg").renderToPicture() }.getOrNull()
-        }
-    }
-
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 156.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(bgColor)
+        Modifier.fillMaxWidth().heightIn(min = height).clipToBounds()
+            .background(if (night) Color(0xFF304C72) else Color(0xFFB4E1E8))
             .drawBehind {
-                scene?.let { picture ->
-                    drawIntoCanvas { it.nativeCanvas.drawPicture(picture,android.graphics.RectF(0f,0f,size.width,size.height)) }
+                picture?.let { p ->
+                    val h = if (compact) size.width / 2f else size.height
+                    val top = (size.height - h) * .48f
+                    drawIntoCanvas {
+                        it.nativeCanvas.drawPicture(p, android.graphics.RectF(0f, top, size.width, top + h))
+                    }
                 }
-            }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+                drawRect(Brush.horizontalGradient(listOf(
+                    wash.copy(alpha = if (compact) .94f else if (night) .5f else .46f),
+                    Color.Transparent,
+                ), endX = size.width * .78f))
+                if (!compact && !login) {
+                    drawRect(Brush.verticalGradient(listOf(Color.Transparent, Sunny.Background),
+                        startY = size.height * .80f))
+                }
+            }.padding(horizontal = if (compact) 16.dp else 20.dp, vertical = if (compact) 12.dp else 6.dp),
+        verticalArrangement = if (compact || login) Arrangement.Center else Arrangement.Top,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "ngy-island",
-                style = MaterialTheme.typography.labelLarge,
-                color = fgColor.copy(alpha = 0.8f),
-            )
-
+        if (!compact) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("ngy-island", Modifier.weight(1f), fg, if (login) 28.sp else 15.sp, fontWeight = FontWeight.Bold)
+                CompositionLocalProvider(LocalContentColor provides fg) { tools() }
+            }
         }
-        Text(
-            text = header.greeting,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = fgColor,
-        )
-        Text(
-            text = todayDate,
-            style = MaterialTheme.typography.bodyMedium,
-            color = fgColor.copy(alpha = 0.85f),
-        )
+        if (!login) {
+            Text(header.greeting, color = fg, fontWeight = FontWeight.Bold, fontSize = if (compact) 18.sp else 30.sp)
+            Text(sceneDate(todayDate), Modifier.padding(top = 3.dp), fg, if (compact) 12.sp else 13.sp,
+                fontWeight = FontWeight.Medium)
+        }
     }
 }

@@ -19,6 +19,7 @@ internal class FormDraft(
     private val edits = mutableStateMapOf<String, String>().apply { putAll(store.loadDraft(installId,slot)) }
     private var discarded = false
     val restored = edits.isNotEmpty()
+    val hasChanges get() = edits.isNotEmpty()
 
     fun discard() {
         discarded = true

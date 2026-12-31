@@ -46,6 +46,10 @@ class AndroidKeystoreSessionStore(context: Context) {
     }
 
     @Synchronized
+    fun draftCount(installId: String) =
+        if (isCurrent(installId)) prefs.all.keys.count { it.startsWith("draft:") } else 0
+
+    @Synchronized
     fun loadDraft(installId: String, slot: String): Map<String, String> {
         if (!isCurrent(installId)) return emptyMap()
         val raw = prefs.getString("draft:$slot", null) ?: return emptyMap()
