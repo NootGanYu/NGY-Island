@@ -35,10 +35,8 @@ internal fun CategoryRow(
                 })
             }
         }
-        if (names.isEmpty() || names.first() == null) {
-            TextButton(create) { Text("＋ 新建分类") }
-        } else {
-            FilledTonalIconButton(onClick = create) { Icon(Icons.Filled.Add, "新建分类") }
+        FilledTonalIconButton(onClick = create) {
+            Icon(Icons.Filled.Add, contentDescription = "新建分类")
         }
     }
 }
