@@ -79,43 +79,90 @@ class LocalChanges(
     }
 
     suspend fun todo(session: MobileAccountSession, input: TodoRecordModel, expectedVersion: Long? = null) {
+        writeTodos(session, listOf(input), expectedVersion)
+    }
+
+    suspend fun deleteTodos(session: MobileAccountSession, selected: List<TodoRecordModel>) {
+        require(selected.isNotEmpty() && selected.distinctBy { it.id }.size == selected.size) { "请选择待办" }
+        writeTodos(session, selected.map { it.copy(deleted = true) }, null)
+    }
+
+    private suspend fun writeTodos(session: MobileAccountSession, inputs: List<TodoRecordModel>, expectedVersion: Long?) {
         val key = session.accountKey
-        val today = OfflineSyncRules.accountBusinessDate(now(), session.timezone)
         engine.serialized {
             db.write {
-                val old = dao.listTodos(key).firstOrNull { it.id == input.id }
-                val plan = alarms.findPlan(key, input.id)
-                if (expectedVersion != null) {
-                    require(plan != null && !plan.completed && !plan.deleted && plan.remindAtMs != null &&
-                        plan.reminderVersion == expectedVersion) { "这条提醒已失效" }
-                }
-                val source = old?.businessDate ?: input.businessDate
-                require(source >= today && input.businessDate >= today) { "历史只读" }
-                require(!input.completed || input.businessDate == today) { "计划待办到期后可完成" }
-                val scheduled = source > today
-                val changed = plan?.remindAtMs != input.remindAtMs
-                val version = (plan?.reminderVersion ?: old?.reminderVersion ?: 0L) + if (changed) 1 else 0
-                val row = TodoItemEntity(input.id, key, input.businessDate, input.title.trim(), input.completed,
-                    input.remindAtMs, version, input.deleted, now())
-                require(row.title.isNotEmpty() || expectedVersion != null) { "请填写待办" }
-                val before = old?.fields() ?: if (expectedVersion != null)
-                    row.copy(completed = false).fields() else null
-                queue(key, if (scheduled) "scheduledTodo" else "todo", row.id, before, row.fields(),
-                    row.deleted, if (scheduled) null else source)
-                dao.upsertTodo(row)
-                if (plan != null || row.remindAtMs != null) {
-                    val retain = !changed && !row.completed && !row.deleted && plan?.completed == false && !plan.deleted
-                    alarms.upsertPlan(ReminderPlanEntity(
-                        "$key::${row.id}",key,row.id,row.title,row.businessDate,row.remindAtMs,version,row.completed,row.deleted,
-                        if (retain) plan!!.registrationState else "PENDING",
-                        if (retain) plan?.registeredVersion else null, if (retain) plan?.registeredAtMs else null,
-                        if (changed) null else plan?.lastFiredVersion, plan?.lastFiredAtMs,
-                        retain && plan?.overdueFlag == true, now(),
-                    ))
+                val today = OfflineSyncRules.accountBusinessDate(now(), session.timezone)
+                val existing = dao.listTodos(key).associateBy { it.id }
+                for (input in inputs) {
+                    val old = existing[input.id]
+                    if (input.deleted) {
+                        require(old != null && old.businessDate == input.businessDate && old.title == input.title &&
+                            old.completed == input.completed && old.remindAtMs == input.remindAtMs) {
+                            "待办已变更，请重新选择"
+                        }
+                    }
+                    writeTodo(key, today, input, old, expectedVersion)
                 }
             }
         }
         engine.reconcileAll(key)
+    }
+
+    private suspend fun writeTodo(
+        key: String, today: String, input: TodoRecordModel, old: TodoItemEntity?, expectedVersion: Long?,
+    ) {
+        val plan = alarms.findPlan(key, input.id)
+        if (expectedVersion != null) {
+            require(plan != null && !plan.completed && !plan.deleted && plan.remindAtMs != null &&
+                plan.reminderVersion == expectedVersion) { "这条提醒已失效" }
+        }
+        val source = old?.businessDate ?: input.businessDate
+        require(source >= today && input.businessDate >= today) { "历史只读" }
+        require(!input.completed || input.businessDate == today) { "计划待办到期后可完成" }
+        val scheduled = source > today
+        val changed = plan?.remindAtMs != input.remindAtMs
+        val version = (plan?.reminderVersion ?: old?.reminderVersion ?: 0L) + if (changed) 1 else 0
+        val row = TodoItemEntity(input.id, key, input.businessDate, input.title.trim(), input.completed,
+            input.remindAtMs, version, input.deleted, now())
+        require(row.title.isNotEmpty() || expectedVersion != null) { "请填写待办" }
+        val before = old?.fields() ?: if (expectedVersion != null)
+            row.copy(completed = false).fields() else null
+        queue(key, if (scheduled) "scheduledTodo" else "todo", row.id, before, row.fields(),
+            row.deleted, if (scheduled) null else source)
+        dao.upsertTodo(row)
+        if (plan != null || row.remindAtMs != null) {
+            val retain = !changed && !row.completed && !row.deleted && plan?.completed == false && !plan.deleted
+            alarms.upsertPlan(ReminderPlanEntity(
+                "$key::${row.id}",key,row.id,row.title,row.businessDate,row.remindAtMs,version,row.completed,row.deleted,
+                if (retain) plan!!.registrationState else "PENDING",
+                if (retain) plan?.registeredVersion else null, if (retain) plan?.registeredAtMs else null,
+                if (changed) null else plan?.lastFiredVersion, plan?.lastFiredAtMs,
+                retain && plan?.overdueFlag == true, now(),
+            ))
+        }
+    }
+
+    suspend fun addCategory(key: String, kind: LedgerKind, raw: String, existing: List<String>): String = db.write {
+        val name = LedgerDomainRules.newCategoryName(raw, existing)
+        queue(key, "ledgerCategory", nextId(), null, buildJsonObject {
+            put("kind", kind.name.lowercase())
+            put("name", name)
+        }, false)
+        name
+    }
+
+    // A page fetched during an offline edit must not hide a category still waiting to upload.
+    suspend fun withPendingCategories(key: String, cached: Map<String,List<String>>): Map<String,List<String>> {
+        val merged = cached.toMutableMap()
+        for (entry in dao.listPendingOps(key)) {
+            if (entry.entity != "ledgerCategory") continue
+            val fields = entry.decode().changes
+            val kind = fields.getValue("kind").jsonPrimitive.content
+            val name = fields.getValue("name").jsonPrimitive.content
+            val names = merged[kind].orEmpty()
+            if (name !in names) merged[kind] = names + name
+        }
+        return merged
     }
 
     suspend fun ledger(key: String, value: LedgerEntryModel) = db.write {

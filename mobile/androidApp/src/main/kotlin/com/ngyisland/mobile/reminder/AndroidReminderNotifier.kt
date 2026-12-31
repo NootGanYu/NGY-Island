@@ -57,6 +57,9 @@ class AndroidReminderNotifier(
     override fun showBatch(batch: ReminderNotificationBatch) {
         ensureChannels()
         val manager = NotificationManagerCompat.from(context)
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) throw SecurityException()
         if (!manager.areNotificationsEnabled() || !permissions.currentState().channelEnabled) throw SecurityException()
         val active = context.getSystemService(NotificationManager::class.java).activeNotifications
             .filter { it.notification.group == batch.groupKey }

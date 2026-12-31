@@ -63,6 +63,21 @@ data class LedgerMonthAggregate(
  * - 整期合计始终以完整汇总为准，不受分页截断影响
  */
 object LedgerDomainRules {
+    fun newCategoryName(raw: String, existing: List<String>): String {
+        val name = raw.trim()
+        require(name.isNotEmpty()) { "请输入分类名称" }
+        require(name.length <= 32 && name.none { it.isISOControl() }) { "请输入不超过 32 个字符的单行名称" }
+        require(name !in existing) { "该分类已存在" }
+        return name
+    }
+
+    fun categoryOptions(
+        entries: List<LedgerEntryModel>, filter: LedgerFilter, categories: Map<String,List<String>>,
+    ): List<String> {
+        val kinds = if (filter == LedgerFilter.ALL) listOf("expense", "income") else listOf(filter.name.lowercase())
+        return (availableCategories(entries, filter) + kinds.flatMap { categories[it].orEmpty() }).distinct()
+    }
+
     fun summarizeEntries(entries: List<LedgerEntryModel>): LedgerPeriodSummary {
         var expense = 0L
         var income = 0L

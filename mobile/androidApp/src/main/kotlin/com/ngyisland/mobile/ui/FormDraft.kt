@@ -1,6 +1,7 @@
 package com.ngyisland.mobile.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -16,9 +17,13 @@ internal class FormDraft(
     private val slot: String,
 ) {
     private val edits = mutableStateMapOf<String, String>().apply { putAll(store.loadDraft(installId,slot)) }
+    private var discarded = false
     val restored = edits.isNotEmpty()
 
-    fun discard() = store.saveDraft(installId,slot,emptyMap())
+    fun discard() {
+        discarded = true
+        store.saveDraft(installId,slot,emptyMap())
+    }
 
     fun text(key: String, initial: String) = field(key,initial) { it }
 
@@ -29,6 +34,8 @@ internal class FormDraft(
         }
 
         override fun setValue(thisRef: Any?, property: KProperty<*>, value: T) {
+            // Closing an editor can deliver a final IME callback after the draft was cleared.
+            if (discarded) return
             if (value == initial) edits.remove(key) else edits[key] = value?.toString().orEmpty()
             store.saveDraft(installId,slot,edits.toMap())
         }
@@ -38,7 +45,7 @@ internal class FormDraft(
 @Composable
 internal fun rememberFormDraft(type: String, existingId: String?): FormDraft {
     val app = LocalContext.current.applicationContext as NgyIslandApp
-    val instance = app.account.current.value?.installId.orEmpty()
+    val instance = app.account.current.collectAsState().value?.installId.orEmpty()
     val slot = if (existingId == null) "$type:new" else "$type:edit:$existingId"
     return remember(instance,slot) { FormDraft(app.sessionStore,instance,slot) }
 }

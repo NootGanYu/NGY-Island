@@ -4,6 +4,8 @@
 
 Android 私有目录下的 Room 数据库 `ngy_island.db` 保存业务缓存、待上传操作、冲突、提醒轮次和稍后计划。调试样例独立存表。Keystore 支持的加密偏好 `ngy_island_secure_session` 保存安装标识、会话与表单草稿。普通私有偏好 `ngy_sync_state` 与 `ngy_reminder_prefs` 分别保存同步进度、缓存范围和通知设置。自然到期仅锁定本机内容，同账号重新认证后恢复。退出和获知撤销时清理账号数据、通知、草稿和同步进度。
 
+Android 的 `ngy_sync_state` 沿用 `expense` 和 `income` 缓存分类。新分类先写入 Room 的 `pending_operations`，重开或刷新时合并未确认的分类。批量删除沿用每条待办的删除操作及提醒计划，无新增表。
+
 桌面端通过 `ngy-island-desktop-fired-reminders` 持久化本机已响轮次，保留 v2 文档中的提醒时间。服务端通过 [004](../../sync-server/migrations/004_mobile_reminders.sql) 和 [005](../../sync-server/migrations/005_carryover_dates.sql) 维护实例、计划、回执和跨日关系。升级时从既有文档回填计划。
 
 ## ngy-island 双端开发版

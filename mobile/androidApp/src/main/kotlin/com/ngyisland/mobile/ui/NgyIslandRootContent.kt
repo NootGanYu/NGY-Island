@@ -2,9 +2,15 @@ package com.ngyisland.mobile.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.currentStateAsState
@@ -187,19 +193,26 @@ fun NgyIslandRootContent(
         Scaffold(
             bottomBar = {
                 if (subRoute == AppSubRoute.NONE) {
-                    NavigationBar {
-                        NavigationBarItem(
-                            selected = selectedTab == 0,
-                            onClick = { selectedTab = 0 },
-                            icon = { Text("首") },
-                            label = { Text("首页") },
-                        )
-                        NavigationBarItem(
-                            selected = selectedTab == 1,
-                            onClick = { selectedTab = 1 },
-                            icon = { Text("我") },
-                            label = { Text("我的") },
-                        )
+                    val colors = MaterialTheme.colorScheme
+                    NavigationBar(containerColor = colors.surface, tonalElevation = 0.dp) {
+                        for (index in 0..1) {
+                            val selected = selectedTab == index
+                            val icon = if (index == 0) {
+                                if (selected) Icons.Filled.Home else Icons.Outlined.Home
+                            } else {
+                                if (selected) Icons.Filled.Person else Icons.Outlined.Person
+                            }
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { selectedTab = index },
+                                icon = { Icon(icon, if (index == 0) "首页" else "我的", Modifier.size(28.dp)) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = colors.primary,
+                                    indicatorColor = colors.primaryContainer,
+                                    unselectedIconColor = colors.onSurfaceVariant,
+                                ),
+                            )
+                        }
                     }
                 }
             }
@@ -214,12 +227,14 @@ fun NgyIslandRootContent(
                         todayDate, session.timezone, ledgerEntries, categories, months,
                         { month -> account.requestedMonth = month; account.request() },
                         { year -> app.syncApiClient.readAnnual(session,requireNotNull(app.sessionStore.loadToken()),year) },
-                        { entry -> save { app.changes.ledger(accountKey, entry) } }, back,
+                        { entry -> save { app.changes.ledger(accountKey, entry) } },
+                        { kind, name -> account.addCategory(accountKey, kind, name) }, back,
                     )
                     subRoute == AppSubRoute.TODOS -> TodoViewsScreen(
                         todayDate, yesterdayDate, todos, overdue, historyAsOf == todayDate, inspect, { inspect = null },
                         { account.history = true; account.request() },
-                        { row -> save { app.changes.todo(session,row) } }, back,
+                        { row -> save { app.changes.todo(session,row) } },
+                        { rows -> save { app.changes.deleteTodos(session, rows) } }, back,
                     )
                     subRoute == AppSubRoute.PROJECTS -> ProjectsScreen(
                         projects, projectItems, months.isNotEmpty(), { project -> save { app.changes.project(accountKey, project) } },

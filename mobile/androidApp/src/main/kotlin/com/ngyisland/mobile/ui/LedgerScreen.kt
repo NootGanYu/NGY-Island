@@ -4,14 +4,15 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.ngyisland.mobile.shared.domain.*
-import kotlinx.coroutines.launch
 import java.time.*
 import java.util.UUID
 
@@ -19,7 +20,7 @@ import java.util.UUID
 fun LedgerScreen(
     todayDate: String, timezone: String, entries: List<LedgerEntryModel>, categories: Map<String,List<String>>,
     cachedMonths: Set<String>, openMonth: (String) -> Unit, loadYear: suspend (Int) -> List<LedgerMonthAggregate>,
-    save: suspend (LedgerEntryModel) -> Unit, back: () -> Unit,
+    save: suspend (LedgerEntryModel) -> Unit, addCategory: suspend (LedgerKind, String) -> Unit, back: () -> Unit,
 ) {
     val today = LocalDate.parse(todayDate)
     val zone = runCatching { ZoneId.of(timezone) }.getOrDefault(ZoneId.of("Asia/Shanghai"))
@@ -27,8 +28,9 @@ fun LedgerScreen(
     var annual by remember { mutableStateOf(false) }
     var selected by remember(month) { mutableStateOf<String?>(null) }
     var filter by remember { mutableStateOf(LedgerFilter.ALL) }
-    var category by remember(month,filter) { mutableStateOf<String?>(null) }
+    var category by remember(month) { mutableStateOf<String?>(null) }
     var edit by remember { mutableStateOf<LedgerEntryModel?>(null) }
+    var creatingCategory by remember { mutableStateOf(false) }
     var yearSummary by remember(month.year) { mutableStateOf<List<LedgerMonthAggregate>?>(null) }
     val period = entries.filter { it.businessDate.startsWith(month.toString()) }
     val kinds = listOf(LedgerFilter.ALL,LedgerFilter.EXPENSE,LedgerFilter.INCOME)
@@ -49,7 +51,9 @@ fun LedgerScreen(
             SectionTitle("账单",back) {
                 val day = selected ?: if (month == YearMonth.from(today)) todayDate else month.atDay(1).toString()
                 val at = LocalDate.parse(day).atTime(LocalTime.now(zone).withNano(0)).atZone(zone).toInstant().toEpochMilli()
-                edit = LedgerEntryModel(UUID.randomUUID().toString(),LedgerKind.EXPENSE,"",0L,"",day,at)
+                val kind = if (filter == LedgerFilter.INCOME) LedgerKind.INCOME else LedgerKind.EXPENSE
+                val name = category?.takeIf { it in categories[kind.name.lowercase()].orEmpty() }.orEmpty()
+                edit = LedgerEntryModel(UUID.randomUUID().toString(),kind,name,0L,"",day,at)
             }
             Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween,verticalAlignment = Alignment.CenterVertically) {
                 TextButton({ month = if (annual) month.minusYears(1) else month.minusMonths(1) }) { Text("‹ 上期") }
@@ -75,11 +79,15 @@ fun LedgerScreen(
                     Text("${row.month} 月    支出 ${MoneyMath.formatCents(row.expenseCents)}    收入 ${MoneyMath.formatCents(row.incomeCents)}")
                 }
             }
-        } else if (hasRecords) {
+        } else {
             item {
-                Choices(kinds,filter,{ listOf("全部","支出","收入")[it.ordinal] }) { filter = it }
-                val options = LedgerDomainRules.availableCategories(period,filter)
-                Choices(listOf(null) + options,category,{ it ?: "全部分类" }) { category = it }
+                Choices(kinds,filter,{ listOf("全部","支出","收入")[it.ordinal] }) {
+                    if (filter != it) category = null
+                    filter = it
+                }
+                val options = LedgerDomainRules.categoryOptions(period, filter, categories)
+                CategoryRow(listOf(null) + options, category, { category = it }, { creatingCategory = true })
+                if (!hasRecords) return@item
                 Row(Modifier.fillMaxWidth()) {
                     for (d in "一二三四五六日") Box(Modifier.weight(1f),contentAlignment = Alignment.Center) { Text(d.toString()) }
                 }
@@ -111,17 +119,31 @@ fun LedgerScreen(
             }
         }
     }
+    if (creatingCategory) {
+        NewCategoryDialog(
+            if (filter == LedgerFilter.INCOME) LedgerKind.INCOME else LedgerKind.EXPENSE,
+            categories, { creatingCategory = false },
+        ) { kind, name ->
+            addCategory(kind, name)
+            filter = if (kind == LedgerKind.INCOME) LedgerFilter.INCOME else LedgerFilter.EXPENSE
+            category = name
+            creatingCategory = false
+        }
+    }
     val row = edit ?: return
     val original = row.amountCents > 0
     val draft = rememberFormDraft("ledger", row.id.takeIf { original })
     var kind by draft.field("kind",row.kind) { LedgerKind.valueOf(it) }
     var picked by draft.text("category",row.category)
-    var amount by draft.text("amount",if (original) MoneyMath.formatCents(row.amountCents) else "")
+    var amount by draft.field("amount", if (original) MoneyMath.formatCents(row.amountCents) else "") {
+        it.takeIf(MoneyMath::acceptsYuanInput).orEmpty()
+    }
     var note by draft.text("note",row.note)
     val whenLocal = Instant.ofEpochMilli(row.occurredAtMs).atZone(zone)
     var day by draft.field("day",whenLocal.toLocalDate()) { LocalDate.parse(it) }
     var time by draft.field("time",whenLocal.toLocalTime()) { LocalTime.parse(it) }
     val choices = categories[kind.name.lowercase()].orEmpty()
+    var addInForm by remember(row.id) { mutableStateOf(false) }
     EditForm(draft, if (original) "编辑账单" else "记一笔",{ edit = null },{
         require(day <= today) { "不能记入未来日期" }
         val cents = requireNotNull(MoneyMath.parseYuanToCents(amount)) { "请输入有效金额，最多两位小数" }
@@ -134,13 +156,28 @@ fun LedgerScreen(
             if (it != kind) picked = ""
             kind = it
         }
-        OutlinedTextField(amount,{ amount = it }, label = { Text("金额（元）") },singleLine = true)
-        if (choices.isEmpty()) Text("当前无可用分类，请先在电脑设置。")
-        else Choices(choices,picked,{ it }) { picked = it }
+        OutlinedTextField(
+            value = amount,
+            onValueChange = { value ->
+                if (MoneyMath.acceptsYuanInput(value)) amount = if (value.startsWith('.')) "0$value" else value
+            },
+            label = { Text("金额（元）") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+        )
+        CategoryRow(choices, picked, { picked = it.orEmpty() }, { addInForm = true })
         Row {
             DateButton(day,max = today) { day = it }
             TimeButton(time) { time = it }
         }
         OutlinedTextField(note,{ note = it },label = { Text("备注") })
+    }
+    if (addInForm) {
+        NewCategoryDialog(kind, categories, { addInForm = false }) { group, name ->
+            addCategory(group, name)
+            kind = group
+            picked = name
+            addInForm = false
+        }
     }
 }
