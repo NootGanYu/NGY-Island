@@ -3,6 +3,7 @@ package com.ngyisland.mobile.shared.sync
 import com.ngyisland.mobile.shared.db.*
 import com.ngyisland.mobile.shared.reminder.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.jsonPrimitive
 
 data class SyncResult(
     val cursor: Long,
@@ -26,12 +27,17 @@ class AccountSync(
     private suspend fun drain(session: MobileAccountSession, token: String, valid: () -> Boolean): String? {
         val key = session.accountKey
         val blocked = mutableSetOf<String>()
+        val blockedCategories = mutableSetOf<Pair<String, String>>()
         val conflicts = dao.listConflicts(key).map { it.targetId }
         var problem: String? = null
-        for (entry in dao.listPendingOps(key)) {
+        for (entry in dao.listPendingOps(key).sortedBy { it.entity != "ledgerCategory" }) {
             if (!valid()) throw CancellationException()
             val op = entry.decode()
-            if (op.targetId in conflicts || op.targetId in blocked || op.projectId in blocked) {
+            val categoryBlocked = op.entity == "ledgerRecord" && blockedCategories.any { (kind, name) ->
+                op.changes["category"]?.jsonPrimitive?.content == name &&
+                    (op.changes["kind"]?.jsonPrimitive?.content ?: kind) == kind
+            }
+            if (categoryBlocked || op.targetId in conflicts || op.targetId in blocked || op.projectId in blocked) {
                 blocked += op.targetId
                 continue
             }
@@ -58,6 +64,13 @@ class AccountSync(
             blocked += op.targetId
             val code = (failure as? SyncApiError)?.code ?: "retry"
             problem = if (code == "carryover_unresolved") "跨日关联不唯一，待手动核对" else failure.message
+            if (op.entity == "ledgerCategory") {
+                blockedCategories += op.changes.getValue("kind").jsonPrimitive.content to
+                    op.changes.getValue("name").jsonPrimitive.content
+                if (failure is SyncApiError.Http && failure.status == 400) {
+                    problem = "分类尚未同步，请确认同步服务已升级"
+                }
+            }
             db.write {
                 if (failure is SyncApiError.FieldConflict) {
                     for ((field, server) in failure.serverFields) {

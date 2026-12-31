@@ -2,12 +2,37 @@ package com.ngyisland.mobile.shared.domain
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class P3MobileParityTest {
+    @Test
+    fun amountEditingAllowsOnlyDigitsAndOneDecimalPoint() {
+        for (value in listOf("", "0", ".", "0.", ".5", "0.01", "99999999.99")) {
+            assertTrue(MoneyMath.acceptsYuanInput(value), value)
+        }
+        for (value in listOf("中文", "1e3", "1a2", "-1", "1,000", "2.3.", "0.123", " 1", "100000000")) {
+            assertFalse(MoneyMath.acceptsYuanInput(value), value)
+        }
+    }
+
+    @Test
+    fun categoriesIncludeUnusedNamesAndHistoricalRecordsWithoutMixingKinds() {
+        val names = mapOf("expense" to listOf("交通","其他"), "income" to listOf("工资","其他"))
+        val old = LedgerEntryModel("1", LedgerKind.EXPENSE, "旧分类", 5, "", "2026-12-01", 1)
+        val entries = listOf(old, old.copy(id = "2", category = "交通"))
+        assertEquals(listOf("交通", "旧分类", "其他"), LedgerDomainRules.categoryOptions(entries, LedgerFilter.EXPENSE, names))
+        assertEquals(listOf("工资","其他"), LedgerDomainRules.categoryOptions(entries, LedgerFilter.INCOME, names))
+        assertEquals(4, LedgerDomainRules.categoryOptions(entries, LedgerFilter.ALL, names).size)
+        assertEquals("交通", LedgerDomainRules.newCategoryName(" 交通 ", names.getValue("income")))
+        for (name in listOf(" ", " 交通 ", "一\n二", "字".repeat(33))) {
+            assertFailsWith<IllegalArgumentException> { LedgerDomainRules.newCategoryName(name, names.getValue("expense")) }
+        }
+    }
+
     @Test
     fun oversizedMoneyNeverWrapsAround() {
         kotlin.test.assertNull(MoneyMath.parseYuanToCents("184467440737095517"))

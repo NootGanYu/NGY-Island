@@ -1,19 +1,25 @@
 package com.ngyisland.mobile.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import com.ngyisland.mobile.*
+import com.ngyisland.mobile.shared.db.ReminderPlanEntity
 import com.ngyisland.mobile.shared.domain.*
 import com.ngyisland.mobile.shared.sync.*
+import com.ngyisland.mobile.ui.theme.Sunny
+import java.time.LocalDate
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
-import java.time.LocalDate
 
 private enum class AppSubRoute { NONE, LEDGER, TODOS, PROJECTS }
 
@@ -25,6 +31,7 @@ fun NgyIslandRootContent(
     group: List<String>,
     consumed: () -> Unit,
     onOpenReminderSettings: () -> Unit,
+    offline: Boolean,
 ) {
     val account = app.account
     val accountKey = session.accountKey
@@ -37,6 +44,10 @@ fun NgyIslandRootContent(
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val visible = lifecycle.isAtLeast(Lifecycle.State.STARTED)
     var confirmLogout by remember { mutableStateOf(false) }
+    var showQuick by remember { mutableStateOf(false) }
+    var creation by remember { mutableStateOf<Creation?>(null) }
+    var syncDetails by remember { mutableStateOf(false) }
+    var reminders by remember { mutableStateOf(false) }
     var inspect by remember { mutableStateOf<String?>(null) }
     var alert by remember { mutableStateOf("") }
     val permissions = app.reminderPermissions
@@ -58,7 +69,16 @@ fun NgyIslandRootContent(
     var projectItems by remember { mutableStateOf<List<ProjectItemModel>>(emptyList()) }
     var pendingOpsCount by remember { mutableIntStateOf(0) }
     var conflicts by remember { mutableStateOf<List<SyncConflictRecord>>(emptyList()) }
-    var overdue by remember { mutableStateOf(emptySet<String>()) }
+    val reminderDao = remember(database) { database.reminderPlanDao() }
+    val plans by remember(reminderDao, accountKey) {
+        reminderDao.observeActivePlans(accountKey)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val overdue = remember(plans) { plans.filter { it.overdueFlag }.map { it.todoId }.toSet() }
+    val due by produceState(initialValue = emptyList<ReminderPlanEntity>(),
+        plans, group, reminders) {
+        val snoozed = if (plans.isEmpty()) emptyList() else reminderDao.listActiveSnoozes(accountKey)
+        value = dueReminders(plans, snoozed)
+    }
     var loaded by remember { mutableStateOf(false) }
     var savedAt by remember { mutableLongStateOf(0L) }
     suspend fun save(block: suspend () -> Unit) {
@@ -127,7 +147,6 @@ fun NgyIslandRootContent(
                 createdAtMs = it.createdAtMs,
             )
         }
-        overdue = database.reminderPlanDao().listAllForAccount(accountKey).filter { it.overdueFlag }.map { it.todoId }.toSet()
         loaded = true
     }
 
@@ -152,29 +171,76 @@ fun NgyIslandRootContent(
             android.util.Log.i("NgyPerformance", "home_ready_ms=" + android.os.SystemClock.elapsedRealtime())
         }
     }
-    if (group.isNotEmpty()) {
-        ReminderGroup(app, accountKey, group, consumed) { id ->
-            inspect = id
-            subRoute = AppSubRoute.TODOS
-            consumed()
-        }
-    }
-    if (confirmLogout) AlertDialog(
-        onDismissRequest = { confirmLogout = false },
-        title = { Text("退出当前设备？") },
-        text = { Text("本机会清除缓存和 $pendingOpsCount 条待上传操作，其他设备保持登录。离线退出时需在电脑核对授权。") },
-        confirmButton = { TextButton(onClick = { confirmLogout = false; scope.launch { account.logout() } }) { Text("清除并退出") } },
-        dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text("取消") } },
-    )
-    if (alert.isNotEmpty()) AlertDialog(onDismissRequest = { alert = "" }, text = { Text(alert) },
-        confirmButton = { TextButton(onClick = { alert = "" }) { Text("知道了") } })
     val back = {
         inspect = null
+        creation = null
         account.history = false
         account.requestedMonth = null
         subRoute = AppSubRoute.NONE
         account.request()
     }
+    fun inspectTodo(id: String) {
+        inspect = id
+        subRoute = AppSubRoute.TODOS
+    }
+    if (showQuick) CreateSheet(projects.isNotEmpty(), { showQuick = false }) { type ->
+        showQuick = false
+        creation = type
+        subRoute = when (type) {
+            Creation.BILL -> AppSubRoute.LEDGER
+            Creation.TODO -> AppSubRoute.TODOS
+            Creation.PROJECT, Creation.ITEM -> AppSubRoute.PROJECTS
+        }
+    }
+    if (group.isNotEmpty() || reminders) {
+        fun closeGroup() {
+            reminders = false
+            if (group.isNotEmpty()) consumed()
+        }
+        ReminderGroup(app, accountKey, group, due, ::closeGroup, { id ->
+            closeGroup()
+            inspectTodo(id)
+        }, {
+            closeGroup()
+            subRoute = AppSubRoute.TODOS
+        }, {
+            closeGroup()
+            back()
+            selectedTab = 1
+        })
+    }
+    if (syncDetails) SyncSheet(syncStatusText, pendingOpsCount, conflicts, { syncDetails = false },
+        { account.request(force = true) }, { syncDetails = false; back(); selectedTab = 1 }) { id, local ->
+        scope.launch {
+            runCatching { save { app.changes.choose(accountKey, id, local) } }
+                .onSuccess { alert = "已处理同步冲突" }
+                .onFailure { alert = "冲突已变化，请刷新" }
+        }
+    }
+    if (confirmLogout) {
+        val drafts by produceState<Int?>(null, session.installId) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                app.sessionStore.draftCount(session.installId)
+            }
+        }
+        IslandSheet("退出当前设备？", { confirmLogout = false }, footer = {
+            TextButton({ confirmLogout = false }, Modifier.weight(1f)) { Text("取消") }
+            Primary("清除并退出", Modifier.weight(1f), enabled = drafts != null, danger = true) {
+                confirmLogout = false
+                scope.launch { account.logout() }
+            }
+        }) {
+            if (drafts == null) Hint("正在核对本机草稿…")
+            else Text("退出会清除本机缓存、$pendingOpsCount 条待上传操作与 $drafts 份草稿。其他设备保持登录。离线退出时请在电脑核对授权。")
+            if (pendingOpsCount > 0) Primary("先同步") {
+                confirmLogout = false
+                account.request(force = true)
+            }
+        }
+    }
+    if (alert.isNotEmpty()) IslandSheet("同步提示", { alert = "" }, footer = {
+        Primary("知道了") { alert = "" }
+    }) { Text(alert) }
     BackHandler(enabled = subRoute != AppSubRoute.NONE || selectedTab != 0) {
         if (subRoute != AppSubRoute.NONE) {
             back()
@@ -183,47 +249,44 @@ fun NgyIslandRootContent(
         }
     }
 
-    MaterialTheme {
-        Scaffold(
-            bottomBar = {
-                if (subRoute == AppSubRoute.NONE) {
-                    NavigationBar {
-                        NavigationBarItem(
-                            selected = selectedTab == 0,
-                            onClick = { selectedTab = 0 },
-                            icon = { Text("首") },
-                            label = { Text("首页") },
-                        )
-                        NavigationBarItem(
-                            selected = selectedTab == 1,
-                            onClick = { selectedTab = 1 },
-                            icon = { Text("我") },
-                            label = { Text("我的") },
-                        )
-                    }
-                }
+    Scaffold(
+        bottomBar = {
+            if (subRoute == AppSubRoute.NONE) IslandDock(selectedTab, { selectedTab = it }, { showQuick = true })
+        },
+    ) { innerPadding ->
+        Column(Modifier.fillMaxSize().padding(innerPadding)) {
+            if (offline || (pendingOpsCount > 0 && subRoute == AppSubRoute.NONE)) {
+                Hint(if (offline) "当前离线 · $pendingOpsCount 条待上传，联网后自动同步"
+                    else "已保存至本机 · $pendingOpsCount 条待上传",
+                    Modifier.fillMaxWidth().background(Sunny.Sand).clickable { syncDetails = true }
+                        .padding(horizontal = 16.dp, vertical = 8.dp), Sunny.Amber)
             }
-        ) { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            ) {
+            Box(Modifier.fillMaxWidth().weight(1f)) {
+                if (!loaded) {
+                    LoadingScreen()
+                    return@Box
+                }
                 when {
                     subRoute == AppSubRoute.LEDGER -> LedgerScreen(
                         todayDate, session.timezone, ledgerEntries, categories, months,
                         { month -> account.requestedMonth = month; account.request() },
                         { year -> app.syncApiClient.readAnnual(session,requireNotNull(app.sessionStore.loadToken()),year) },
-                        { entry -> save { app.changes.ledger(accountKey, entry) } }, back,
+                        { entry -> save { app.changes.ledger(accountKey, entry) } },
+                        { kind, name -> account.addCategory(accountKey, kind, name) }, back,
+                        quickAdd = creation == Creation.BILL, consumed = { creation = null },
                     )
                     subRoute == AppSubRoute.TODOS -> TodoViewsScreen(
                         todayDate, yesterdayDate, todos, overdue, historyAsOf == todayDate, inspect, { inspect = null },
                         { account.history = true; account.request() },
-                        { row -> save { app.changes.todo(session,row) } }, back,
+                        { row -> save { app.changes.todo(session,row) } },
+                        { rows -> save { app.changes.deleteTodos(session, rows) } }, back,
+                        quickAdd = creation == Creation.TODO, onCreated = { creation = null },
+                        remindersReady = permissions.localRemindersEnabled && diagnostic.canScheduleExactReminders,
                     )
                     subRoute == AppSubRoute.PROJECTS -> ProjectsScreen(
                         projects, projectItems, months.isNotEmpty(), { project -> save { app.changes.project(accountKey, project) } },
                         { item -> save { app.changes.item(accountKey, item) } }, back,
+                        creation = creation, consumed = { creation = null },
                     )
                     selectedTab == 0 -> {
                         val monthPrefix = todayDate.take(7)
@@ -251,11 +314,15 @@ fun NgyIslandRootContent(
                             todayTodos = todayTodos,
                             activeProjectCount = activeProjects,
                             projectProgress = boardProgress,
-                            syncBadgeText = syncStatusText,
+                            needsSync = offline || pendingOpsCount > 0 || conflicts.isNotEmpty(),
+                            hasAlerts = due.isNotEmpty(),
+                            onSync = { syncDetails = true },
+                            inspect = ::inspectTodo,
+                            complete = { row -> save { app.changes.todo(session, row) } },
                             onOpenLedger = { subRoute = AppSubRoute.LEDGER },
                             onOpenTodos = { subRoute = AppSubRoute.TODOS },
                             onOpenProjects = { subRoute = AppSubRoute.PROJECTS },
-                            onOpenReminders = { selectedTab = 1 },
+                            onOpenReminders = { reminders = true },
                         )
                     }
                     else -> {
@@ -274,10 +341,9 @@ fun NgyIslandRootContent(
                             ).joinToString(" · ") { (label, allowed) -> label + if (allowed) "已开启" else "受限" },
                             appVersionName = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                             onRetrySync = { account.request(force = true) },
-                            onResolveConflict = { id, local -> scope.launch {
-                                runCatching { save { app.changes.choose(accountKey,id,local) } }
-                                    .onFailure { alert = "冲突已变化，请刷新" }
-                            } },
+                            onOpenSync = { syncDetails = true },
+                            onReminders = { reminders = true },
+                            permissionsReady = diagnostic.canScheduleExactReminders,
                             onSendTestNotification = {
                                 if (diagnostic.notificationsGranted && diagnostic.channelEnabled) app.reminderNotifier.showTestNotification()
                                 else onOpenReminderSettings()

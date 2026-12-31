@@ -4,6 +4,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
 import com.ngyisland.mobile.NgyIslandApp
+import com.ngyisland.mobile.shared.domain.LedgerKind
 import com.ngyisland.mobile.shared.domain.TodoRecordModel
 import com.ngyisland.mobile.shared.sync.*
 import kotlinx.coroutines.*
@@ -53,7 +54,8 @@ class AccountController(private val app: NgyIslandApp) {
         if (current.value == null && session != null) status.value = "会话到期，请重新登录原账号，待上传内容已保留"
         cachedMonths.value = prefs.getStringSet("cached_months", null).orEmpty()
         historyAsOf.value = prefs.getString("history_day", null)
-        categories.value = listOf("expense","income").associateWith { prefs.getStringSet(it, null)?.toList().orEmpty() }
+        val cached = listOf("expense","income").associateWith { prefs.getStringSet(it, null)?.toList().orEmpty() }
+        categories.value = if (session == null) emptyMap() else app.changes.withPendingCategories(session.accountKey, cached)
         ready.value = true
         configureWorker()
         if (session != null) {
@@ -112,17 +114,21 @@ class AccountController(private val app: NgyIslandApp) {
                     rev, if (background) null else month, includeHistory) { store.loadToken() == token }
                 val edit = prefs.edit().putString("permission",permission).putLong("cursor",result.cursor).putLong("last",now)
                 if (!background) edit.putLong("revision",result.revision).putString("scope",scope)
-                result.categories?.let { cats ->
+                val cats = result.categories
+                if (cats != null) {
                     cachedMonths.value = cachedMonths.value + result.loadedMonths
                     edit.putStringSet("cached_months", cachedMonths.value)
                     if (includeHistory) {
                         historyAsOf.value = today
                         edit.putString("history_day", today)
                     }
-                    categories.value = cats
-                    cats.forEach { (key, values) -> edit.putStringSet(key,values.toSet()) }
-                }
-                edit.apply()
+                    actions.withLock {
+                        val merged = app.changes.withPendingCategories(session.accountKey, cats)
+                        merged.forEach { (key, values) -> edit.putStringSet(key, values.toSet()) }
+                        edit.apply()
+                        categories.value = merged
+                    }
+                } else edit.apply()
                 status.value = result.blockingReason ?: if (result.pending > 0) "待处理 ${result.pending} 条"
                     else "已同步 · " + java.text.DateFormat.getTimeInstance().format(java.util.Date(now))
                 result.pending == 0
@@ -153,6 +159,15 @@ class AccountController(private val app: NgyIslandApp) {
             refresh.update { it + 1 }
         }
         request()
+    }
+
+    suspend fun addCategory(key: String, kind: LedgerKind, raw: String) = save(key) {
+        val group = kind.name.lowercase()
+        val existing = categories.value[group].orEmpty()
+        val name = app.changes.addCategory(key, kind, raw, existing)
+        val names = existing + name
+        prefs.edit().putStringSet(group, names.toSet()).apply()
+        categories.value = categories.value + (group to names)
     }
 
     suspend fun complete(id: String, version: Long) {

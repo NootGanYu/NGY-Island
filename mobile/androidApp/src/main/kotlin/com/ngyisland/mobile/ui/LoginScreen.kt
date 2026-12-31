@@ -2,22 +2,32 @@ package com.ngyisland.mobile.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.ngyisland.mobile.BuildConfig
 import com.ngyisland.mobile.NgyIslandApp
+import com.ngyisland.mobile.shared.sample.SampleDraft
 import com.ngyisland.mobile.shared.sync.MobileSyncApiClient
+import com.ngyisland.mobile.ui.theme.Sunny
 import kotlinx.coroutines.launch
 
 private const val DEFAULT_SERVER_URL = "https://fbkjsj.cn/ngy-sync"
 
 @Composable
 fun LoadingScreen() {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    Surface(Modifier.fillMaxSize(), color = Sunny.Background) {
+        Column(verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            CircularProgressIndicator(Modifier.size(30.dp), strokeWidth = 3.dp)
+            Spacer(Modifier.height(16.dp))
+            Heading("ngy-island", size = 20)
+        }
+    }
 }
 
 @Composable
@@ -32,71 +42,86 @@ fun LoginScreen(app: NgyIslandApp) {
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Spacer(Modifier.height(32.dp))
-        Text("ngy-island", style = MaterialTheme.typography.headlineLarge)
-        Text("使用电脑端的同步账号登录")
-        if (notice.isNotBlank()) Text(notice)
-        OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), enabled = !busy && locked == null,
-            label = { Text("邮箱") }, singleLine = true)
-        OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), enabled = !busy,
-            label = { Text("密码") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-        // Keep the built-in address hidden until the user opts into a custom server.
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                when {
-                    locked != null -> "使用原同步服务器"
-                    customServer -> "自定义同步服务器"
-                    else -> "使用内置同步服务器"
-                },
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            if (locked == null) TextButton(onClick = {
-                customServer = !customServer
-                url = if (customServer) "" else DEFAULT_SERVER_URL
-                error = ""
-            }, enabled = !busy) { Text(if (customServer) "使用内置" else "自定义服务器") }
+    var sample by remember { mutableStateOf(false) }
+
+    fun login() {
+        if (busy) return
+        busy = true
+        error = ""
+        scope.launch {
+            try {
+                val target = locked?.serverUrl ?: if (customServer) url.ifBlank { DEFAULT_SERVER_URL } else DEFAULT_SERVER_URL
+                require(MobileSyncApiClient.validateServerUrl(target).isSuccess) { "请填写有效的 HTTPS 服务地址" }
+                account.login(target, email, password)
+            } catch (e: Exception) {
+                error = e.message ?: "登录失败，请重试"
+            } finally {
+                busy = false
+            }
         }
-        if (customServer && locked == null) {
-            OutlinedTextField(url, { url = it; error = "" }, Modifier.fillMaxWidth(), enabled = !busy,
-                label = { Text("同步服务器地址") }, placeholder = { Text("https://example.com/ngy-sync") }, singleLine = true)
-        }
-        if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
-        Button(onClick = {
-            busy = true
-            scope.launch {
-                try {
-                    val target = when {
-                        locked != null -> locked.serverUrl
-                        customServer -> url.ifBlank { DEFAULT_SERVER_URL }
-                        else -> DEFAULT_SERVER_URL
+    }
+    Surface(color = Sunny.Background) {
+        Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            SceneryHeaderBanner("", isActive = false, login = true)
+            Panel(Modifier.widthIn(max = 560.dp).offset(y = (-22).dp).padding(horizontal = Sunny.Gutter)) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Heading(if (locked == null) "登录同步账号" else "重新登录", size = 22)
+                    Hint("使用电脑端账号，开启扩展同步后即可同步账单、待办和项目。")
+                    if (notice.isNotBlank()) Hint(notice, color = Sunny.Amber)
+                    IslandField("邮箱", email, { email = it }, single = true, enabled = !busy && locked == null,
+                        keyboard = KeyboardOptions(keyboardType = KeyboardType.Email))
+                    IslandField("密码", password, { password = it }, single = true, enabled = !busy, secret = true,
+                        keyboard = KeyboardOptions(keyboardType = KeyboardType.Password))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Hint(when {
+                            locked != null -> "使用原同步服务器"
+                            customServer -> "自定义同步服务器"
+                            else -> "使用内置同步服务器"
+                        }, Modifier.weight(1f))
+                        if (locked == null) TextButton({
+                            customServer = !customServer
+                            url = if (customServer) "" else DEFAULT_SERVER_URL
+                            error = ""
+                        }, enabled = !busy) { Text(if (customServer) "使用内置" else "自定义服务器") }
                     }
-                    require(MobileSyncApiClient.validateServerUrl(target).isSuccess) { "请填写有效的 HTTPS 服务地址" }
-                    account.login(target, email, password)
-                } catch (e: Exception) {
-                    error = e.message ?: "登录失败，请重试"
-                } finally { busy = false }
-            }
-        }, enabled = !busy && email.isNotBlank() && password.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
-            Text(if (busy) "正在登录…" else "登录")
-        }
-        if (com.ngyisland.mobile.BuildConfig.DEBUG && locked == null) {
-            Text("离线存储自检", style = MaterialTheme.typography.titleMedium)
-            val repo = app.isolatedSampleRepository
-            val record by repo.latestRecord.collectAsState(initial = null)
-            var draft by remember { mutableStateOf("") }
-            Text("上次样例  " + (record?.title ?: "无"))
-            OutlinedTextField(draft, { draft = it }, label = { Text("独立样例，不会上传") })
-            Row {
-                TextButton({ scope.launch {
-                    repo.save(com.ngyisland.mobile.shared.sample.SampleDraft(draft))
-                        .onSuccess { draft = ""; error = "" }.onFailure { error = it.message.orEmpty() }
-                } }) { Text("保存样例") }
-                TextButton({ scope.launch { repo.clearAll().onFailure { error = it.message.orEmpty() } } }) { Text("清除样例") }
+                    if (customServer && locked == null) {
+                        IslandField("同步服务器地址", url, { url = it; error = "" }, single = true, enabled = !busy,
+                            keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                    }
+                    if (error.isNotBlank()) Hint(error, color = Sunny.Red)
+                    Primary("登录", enabled = email.isNotBlank() && password.isNotEmpty(), busy = busy, onClick = ::login)
+                    if (BuildConfig.DEBUG && locked == null) {
+                        TextButton({ sample = true }, Modifier.align(Alignment.CenterHorizontally), enabled = !busy) {
+                            Text("离线存储自检")
+                        }
+                    }
+                }
             }
         }
-        Text("仅同步账单、待办和项目。请先在电脑端启用扩展同步。", style = MaterialTheme.typography.bodySmall)
+    }
+    if (sample) SampleSheet(app) { sample = false }
+}
+
+@Composable
+private fun SampleSheet(app: NgyIslandApp, close: () -> Unit) {
+    val repo = app.isolatedSampleRepository
+    val record by repo.latestRecord.collectAsState(initial = null)
+    val scope = rememberCoroutineScope()
+    var draft by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    IslandSheet("离线存储自检", close, error = error, footer = {
+        TextButton({ scope.launch {
+            repo.clearAll().onSuccess { error = "" }.onFailure { error = it.message.orEmpty() }
+        } }) { Text("清除样例") }
+        Primary("保存样例", Modifier.weight(1f)) {
+            scope.launch {
+                repo.save(SampleDraft(draft)).onSuccess { draft = ""; error = "" }
+                    .onFailure { error = it.message.orEmpty() }
+            }
+        }
+    }) {
+        Hint("上次样例  " + (record?.title ?: "无"))
+        IslandField("独立样例，不会上传", draft, { draft = it })
     }
 }

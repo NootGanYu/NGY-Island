@@ -11,6 +11,10 @@ import kotlin.math.abs
  */
 object MoneyMath {
     const val MAX_AMOUNT_CENTS: Long = 9_999_999_999L // 99,999,999.99
+    private val amountInput = Regex("[0-9]{0,8}(?:\\.[0-9]{0,2})?")
+
+    /** 编辑中允许清空和末尾小数点，整次拒绝非法粘贴，避免悄悄改变金额。 */
+    fun acceptsYuanInput(value: String): Boolean = amountInput.matches(value)
 
     fun parseYuanToCents(raw: String): Long? {
         val cleaned = raw.trim().replace(",", "")

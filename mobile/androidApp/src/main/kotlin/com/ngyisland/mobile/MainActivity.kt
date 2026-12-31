@@ -20,6 +20,7 @@ import kotlinx.coroutines.*
 class MainActivity : ComponentActivity() {
     private val app get() = application as NgyIslandApp
     private var incoming by mutableStateOf<Intent?>(null)
+    private var offline by mutableStateOf(false)
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) startActivity(app.reminderPermissions.buildRecoveryIntent(RestrictionReason.NOTIFICATION_PERMISSION_DENIED))
         else recover()
@@ -60,7 +61,7 @@ class MainActivity : ComponentActivity() {
                     val group = request?.takeIf {
                         it.getStringExtra(ReminderActionActivity.EXTRA_ACCOUNT_SCOPE) == signedIn.accountKey
                     }?.getStringArrayListExtra(com.ngyisland.mobile.reminder.AndroidReminderNotifier.EXTRA_GROUP)
-                    NgyIslandRootContent(app, signedIn, target, group.orEmpty(), { incoming = null }, ::recover)
+                    NgyIslandRootContent(app, signedIn, target, group.orEmpty(), { incoming = null }, ::recover, offline)
                 }
             }
         }
@@ -68,8 +69,15 @@ class MainActivity : ComponentActivity() {
             account.restore()
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 val manager = getSystemService(ConnectivityManager::class.java)
+                offline = manager.activeNetwork == null
                 val watcher = object : ConnectivityManager.NetworkCallback() {
-                    override fun onAvailable(network: Network) { account.request() }
+                    override fun onAvailable(network: Network) {
+                        offline = false
+                        account.request()
+                    }
+                    override fun onLost(network: Network) {
+                        offline = true
+                    }
                 }
                 manager.registerDefaultNetworkCallback(watcher)
                 try {

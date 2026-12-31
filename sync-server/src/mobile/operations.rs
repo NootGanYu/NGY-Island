@@ -109,6 +109,37 @@ fn check_field_conflicts(
     Ok(())
 }
 
+fn create_ledger_category(doc: &mut Value, req: &OperationRequest) -> Result<OpOutcome, ApiError> {
+    if req.action != "create"
+        || !req.base.is_empty()
+        || req.date.is_some()
+        || req.project_id.is_some()
+        || req.changes.len() != 2
+    {
+        return Err(ApiError::bad_request());
+    }
+    let kind = req.changes.get("kind").and_then(Value::as_str)
+        .filter(|v| matches!(*v, "expense" | "income"))
+        .ok_or_else(ApiError::bad_request)?;
+    let name = req.changes.get("name").and_then(Value::as_str).map(str::trim)
+        .filter(|v| !v.is_empty() && !v.chars().any(char::is_control) && v.encode_utf16().count() <= 32)
+        .ok_or_else(ApiError::bad_request)?;
+    let categories = doc.pointer_mut("/plugins/bookkeeping/categories")
+        .and_then(Value::as_object_mut)
+        .ok_or_else(ApiError::bad_request)?;
+    let names = categories.entry(kind).or_insert_with(|| json!([]))
+        .as_array_mut().ok_or_else(ApiError::bad_request)?;
+    let changed = !names.iter().any(|v| v.as_str().map(str::trim) == Some(name));
+    if changed {
+        names.push(json!(name));
+    }
+    Ok(OpOutcome {
+        changed,
+        target_id: req.id.clone(),
+        refresh_scopes: vec!["ledger"],
+    })
+}
+
 fn apply_ledger_op(
     doc: &mut Value,
     req: &OperationRequest,
@@ -301,6 +332,18 @@ pub async fn post_operation(
                 }
             }
 
+            if req.entity == "ledgerCategory" {
+                let android: bool = tx.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM mobile_device_instances WHERE user_id=?1 \
+                     AND session_id=?2 AND client_type=?3 AND revoked_at IS NULL)",
+                    params![session.user_id, session.session_id, super::reminders::CLIENT_TYPE_ANDROID_APP],
+                    |row| row.get(0),
+                ).map_err(|_| ApiError::internal())?;
+                if !android {
+                    return Err(ApiError::status(StatusCode::FORBIDDEN, "unknown_device_instance"));
+                }
+            }
+
             // Idempotency / replay check.
             let existing_op: Option<(String, String)> = tx
                 .query_row(
@@ -359,6 +402,7 @@ pub async fn post_operation(
                 }
             }
             let outcome = match req.entity.as_str() {
+                "ledgerCategory" => create_ledger_category(&mut doc, &req)?,
                 "ledgerRecord" => apply_ledger_op(&mut doc, &req, current_rev)?,
                 "todo" => apply_todo_op(&mut doc, &req, &today, now, current_rev)?,
                 "scheduledTodo" => apply_scheduled_op(&mut doc, &req, &today, now, current_rev)?,

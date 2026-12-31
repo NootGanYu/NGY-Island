@@ -9,6 +9,8 @@
 - [自建服务](../sync-server/) 保持桌面 v2 快照接口。App 和小程序走受限移动会话，App 按安装实例管理。先在隔离环境启用移动权限和桌面扩展同步。
 - [小程序](../wechat-mini/) 提供业务对照和本地资源。构建时需要同仓的 `wechat-mini/assets` 目录。
 
+界面采用[晴屿方案](../docs/design/android.md)。底栏中央加号可快速记账、新建待办、项目或项目事项。
+
 ## 本地验证
 
 使用 [项目配置](.mise.toml) 指定的 JDK 21、Android SDK Platform 35 和 Build Tools 35，SDK 路径写入本机的 `mobile/local.properties`。Gradle Wrapper 固定在 8.11.1。无需修改全局 Java 配置。
@@ -22,7 +24,7 @@ cargo clippy --locked --manifest-path sync-server/Cargo.toml --all-targets -- -D
 $env:NGY_SYNC_TEST_BIN = (Resolve-Path sync-server/target/debug/ngy-sync-server.exe).Path
 Set-Location mobile
 mise exec -- .\gradlew.bat :shared:jvmTest --rerun-tasks
-mise exec -- .\gradlew.bat :androidApp:assembleDebug :androidApp:assembleRelease
+mise exec -- .\gradlew.bat :androidApp:testDebugUnitTest :androidApp:lintDebug :androidApp:assembleDebug :androidApp:assembleRelease
 ```
 
 - [LoopbackSyncTest](shared/src/jvmTest/kotlin/com/ngyisland/mobile/shared/sync/LoopbackSyncTest.kt) 检查本地事务回滚、离线重开、登录、上传、改期、回执、冲突选择、完成及撤销。缺少 `NGY_SYNC_TEST_BIN` 时联调用例会跳过。换服务二进制后应重新执行，不沿用 Gradle 的上一次测试结果。检查 `shared/build/test-results/jvmTest` 的跳过计数。
@@ -31,6 +33,10 @@ mise exec -- .\gradlew.bat :androidApp:assembleDebug :androidApp:assembleRelease
 - 运行小程序测试时在仓库根目录使用 `pnpm exec tsc -p wechat-mini/tsconfig.json --noEmit` 和 `node --experimental-strip-types --test "wechat-mini/tests/*.test.mjs"`。桌面验证按 [AGENTS.md](../AGENTS.md) 执行。
 
 ## 提醒及同步
+
+底部通过房子和人像图标切换首页和我的。记账金额使用数字键盘，最多两位小数。点击月账单或记账弹窗中分类栏右侧的「＋」图标即可添加支出或收入分类，创建后自动选中。先升级同步服务以支持 [分类写入](../docs/architecture/contracts.md#ngy-island-独立-app)。离线创建的分类先于关联账单上传，旧服务拒绝时保留待上传数据。
+
+今日和已安排待办可点「批量删除」，逐项选择或全选，今日还可直接选择已完成项。确认后在同一笔本地事务中删除并登记待上传操作，随后逐条同步。普通勾选仍用于完成待办，昨日与历史记录只读。
 
 一次本地提交把业务数据、待上传操作与提醒意图写进同一事务。系统调度成功后才可登记该版本。前台进入、恢复网络、保存及手动刷新触发同步，前台每 30 秒复核。开启提醒后 WorkManager 约每 15 分钟尝试轻量同步，系统可能推迟执行。已登记的本机提醒可以离线触发。
 
